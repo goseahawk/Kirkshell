@@ -1,0 +1,12 @@
+[Unit]
+Description=Kirkshell desktop session
+Documentation=https://github.com/goseahawk/Kirkshell
+Requires=hyprland-session.target
+After=hyprland-session.target
+BindsTo=graphical-session.target
+Wants=kirkshell-shell.service kirkshell-clipboard.service kirkshell-idle.service kirkshell-powerkey.service
+# The same helpers a Plasma session starts
+Wants=plasma-polkit-agent.service plasma-kwallet-pam.service plasma-xembedsniproxy.service plasma-kded6.service kde-baloo.service
+# Apps set to start at login (System Settings > Autostart)
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target

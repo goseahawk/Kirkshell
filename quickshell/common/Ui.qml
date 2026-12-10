@@ -1,0 +1,71 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+
+// Which panel pop-up is open, and on which screen.
+Singleton {
+    id: root
+
+    // Panel pop-ups: "launcher", "calendar", "volume", "network", ...
+    property string popup: ""
+    property var popupScreen: null
+    // Horizontal centre (in screen coordinates) of the button that opened it
+    property real popupX: 0
+    // Extra data for the pop-up (for example the task a menu is for)
+    property var popupData: null
+
+    property bool launcherSearch: false
+    property bool logoutVisible: false
+    // Screen the log out screen's buttons are shown on
+    property var logoutScreen: null
+
+    readonly property bool inHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+
+    function open(name, screen, x, data) {
+        popupData = data === undefined ? null : data;
+        popupScreen = screen;
+        popupX = x;
+        popup = name;
+    }
+
+    function toggle(name, screen, x, data) {
+        if (popup === name && popupScreen === screen) close();
+        else open(name, screen, x, data);
+    }
+
+    function close() {
+        popup = "";
+        popupData = null;
+    }
+
+    // The screen with keyboard focus (where new pop-ups should appear)
+    function focusedScreen() {
+        const mon = Hyprland.focusedMonitor;
+        const screens = Quickshell.screens;
+        if (mon) {
+            for (let i = 0; i < screens.length; i++)
+                if (screens[i].name === mon.name) return screens[i];
+        }
+        return screens.length > 0 ? screens[0] : null;
+    }
+
+    // Open a pop-up from a keyboard shortcut: at the left or right end of
+    // the focused screen's panel.
+    function openFromShortcut(name, side) {
+        const s = focusedScreen();
+        if (!s) return;
+        if (popup === name && popupScreen === s) { close(); return; }
+        open(name, s, side === "left" ? 0 : s.width, null);
+    }
+
+    // Ask Hyprland to run one of the window actions in Kirkshell's config
+    function hypr(call) {
+        Hyprland.dispatch(call);
+    }
+
+    function run(command) {
+        Quickshell.execDetached(["sh", "-c", command]);
+    }
+}

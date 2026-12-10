@@ -1,0 +1,102 @@
+-- Window and panel rules.
+
+-- Apps asking to be maximized on start would cover the tiling layout.
+hl.window_rule({
+    name = "kirkshell-no-maximize-requests",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
+
+-- Do not let the screen go blank while something plays fullscreen.
+hl.window_rule({
+    name = "kirkshell-idle-fullscreen",
+    match = { class = ".*" },
+    idle_inhibit = "fullscreen",
+})
+
+-- Dialogs float in the middle of the screen, like on Plasma.
+hl.window_rule({
+    name = "kirkshell-dialogs",
+    match = { modal = true },
+    float = true,
+    center = true,
+})
+
+local floating = {
+    "^(org\\.kde\\.polkit-kde-authentication-agent-1)$",
+    "^(org\\.kde\\.kdialog|kdialog)$",
+    "^(org\\.kde\\.kwalletd6|kwalletd6|org\\.kde\\.ksecretd|ksecretd)$",
+    "^(org\\.kde\\.plasma\\.emojier)$",
+    "^(org\\.kde\\.kdeconnect\\.handler|org\\.kde\\.kdeconnect\\.daemon)$",
+    "^(org\\.kde\\.kcalc)$",
+    "^(org\\.kde\\.bluedevilwizard|org\\.kde\\.bluedevilsendfile)$",
+    "^(org\\.kde\\.secretprompter)$",
+    "^(xdg-desktop-portal-kde|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde)$",
+    "^(xdg-desktop-portal-gtk)$",
+    "^(org\\.pulseaudio\\.pavucontrol|pavucontrol)$",
+    "^(nm-connection-editor)$",
+    "^(hyprland-share-picker|hyprland-dialog|hyprland-donate-screen)$",
+}
+for i, pattern in ipairs(floating) do
+    hl.window_rule({
+        name = "kirkshell-float-" .. i,
+        match = { class = pattern },
+        float = true,
+        center = true,
+    })
+end
+
+-- File copy progress and similar small Dolphin windows
+hl.window_rule({
+    name = "kirkshell-dolphin-progress",
+    match = { class = "^(org\\.kde\\.dolphin)$", title = "^(Copying|Moving|Deleting|Progress Dialog|Creating).*" },
+    float = true,
+})
+
+-- Picture-in-picture video stays on top in a corner.
+hl.window_rule({
+    name = "kirkshell-pip",
+    match = { title = "^(Picture-in-Picture|Picture in picture)$" },
+    float = true,
+    pin = true,
+    keep_aspect_ratio = true,
+    size = { "30%", "30%" },
+    move = { "68%", "64%" },
+})
+
+-- Fix some dragging issues with XWayland
+hl.window_rule({
+    name = "kirkshell-fix-xwayland-drags",
+    match = {
+        class = "^$",
+        title = "^$",
+        xwayland = true,
+        float = true,
+        fullscreen = false,
+        pin = false,
+    },
+    no_focus = true,
+})
+
+-- The Kirkshell panel, popups and notifications: blur what is behind them.
+for _, ns in ipairs({ "kirkshell-panel", "kirkshell-popup", "kirkshell-notifications", "kirkshell-osd", "kirkshell-launcher", "kirkshell-switcher" }) do
+    hl.layer_rule({
+        name = "kirkshell-blur-" .. ns,
+        match = { namespace = "^" .. ns .. "$" },
+        blur = true,
+        ignore_alpha = 0.4,
+    })
+end
+
+hl.layer_rule({
+    name = "kirkshell-wallpaper",
+    match = { namespace = "^kirkshell-wallpaper$" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name = "kirkshell-logout",
+    match = { namespace = "^kirkshell-logout$" },
+    blur = true,
+    ignore_alpha = 0.1,
+})

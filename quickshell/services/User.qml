@@ -1,0 +1,67 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Who is logged in (name and picture) and their usual folders
+Singleton {
+    id: root
+
+    readonly property string login: Quickshell.env("USER") || ""
+    readonly property string home: Quickshell.env("HOME") || ""
+    property string fullName: ""
+    property string avatar: ""
+    readonly property string name: fullName !== "" ? fullName : login
+    property var dirs: ({})
+
+    // Places in the launcher, like Kickoff's "Computer" list
+    readonly property var places: {
+        const d = dirs;
+        const list = [{ name: "Home", icon: "user-home", url: home }];
+        const known = [
+            ["DESKTOP", "Desktop", "user-desktop"],
+            ["DOCUMENTS", "Documents", "folder-documents"],
+            ["DOWNLOAD", "Downloads", "folder-download"],
+            ["MUSIC", "Music", "folder-music"],
+            ["PICTURES", "Pictures", "folder-pictures"],
+            ["VIDEOS", "Videos", "folder-videos"]
+        ];
+        for (const k of known) {
+            const p = d[k[0]];
+            if (p && p !== home) list.push({ name: k[1], icon: k[2], url: p });
+        }
+        list.push({ name: "Trash", icon: "user-trash", url: "trash:/" });
+        list.push({ name: "Root", icon: "folder-root", url: "/" });
+        return list;
+    }
+
+    function openPlace(url) {
+        if (url.startsWith("trash:")) Quickshell.execDetached(["dolphin", url]);
+        else Quickshell.execDetached(["xdg-open", url]);
+    }
+
+    Process {
+        running: true
+        command: ["sh", "-c", `
+            for f in "$HOME/.face.icon" "$HOME/.face" "/var/lib/AccountsService/icons/$USER"; do
+                if [ -r "$f" ] && [ -s "$f" ]; then printf 'avatar\\t%s\\n' "$f"; break; fi
+            done
+            printf 'name\\t%s\\n' "$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
+            for d in DESKTOP DOCUMENTS DOWNLOAD MUSIC PICTURES VIDEOS; do
+                printf 'dir\\t%s\\t%s\\n' "$d" "$(xdg-user-dir "$d" 2>/dev/null)"
+            done`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const dirs = {};
+                for (const line of text.split("\n")) {
+                    const f = line.split("\t");
+                    if (f[0] === "avatar") root.avatar = f[1];
+                    else if (f[0] === "name") root.fullName = (f[1] || "").trim();
+                    else if (f[0] === "dir" && f[2]) dirs[f[1]] = f[2];
+                }
+                root.dirs = dirs;
+            }
+        }
+    }
+}

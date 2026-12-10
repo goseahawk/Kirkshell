@@ -1,0 +1,173 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs.common
+
+// Open windows, grouped by app the way Plasma's task manager does it, plus
+// the window actions (activate, minimize, close, ...).
+Singleton {
+    id: root
+
+    // Order in which apps first appeared (Plasma adds new tasks at the end).
+    // A plain object, changed in place, so reading it never re-triggers
+    // the bindings that use it.
+    readonly property var seen: ({ count: 0, order: {} })
+
+    readonly property var windows: Hyprland.toplevels.values
+
+    function appIdOf(t) {
+        if (!t) return "";
+        const w = t.wayland;
+        if (w && w.appId) return w.appId;
+        const o = t.lastIpcObject;
+        return o && o["class"] ? o["class"] : "";
+    }
+
+    function titleOf(t) {
+        if (!t) return "";
+        if (t.title) return t.title;
+        const w = t.wayland;
+        return w && w.title ? w.title : "";
+    }
+
+    function entryOf(t) {
+        const id = appIdOf(t);
+        return id ? DesktopEntries.heuristicLookup(id) : null;
+    }
+
+    function keyOf(t) {
+        const e = entryOf(t);
+        return e ? e.id : appIdOf(t);
+    }
+
+    function workspaceName(t) {
+        if (t && t.workspace) return t.workspace.name;
+        const o = t ? t.lastIpcObject : null;
+        return o && o.workspace ? o.workspace.name : "";
+    }
+
+    function isMinimized(t) {
+        const n = workspaceName(t);
+        return n === "special:minimized" || n === "special:desktop";
+    }
+
+    // Task manager entries: pinned apps first, then other open apps
+    readonly property var groups: {
+        const byKey = {};
+        const order = [];
+        const pinned = Settings.pinned;
+        Apps.revision;
+
+        for (let i = 0; i < pinned.length; i++) {
+            const e = Apps.resolve(pinned[i]);
+            if (!e || byKey[e.id]) continue;
+            byKey[e.id] = { key: e.id, entry: e, appId: e.id, windows: [], pinned: true };
+            order.push(e.id);
+        }
+
+        const extra = [];
+        for (const t of windows) {
+            const key = keyOf(t);
+            if (key === "") continue;
+            if (!byKey[key]) {
+                byKey[key] = { key: key, entry: entryOf(t), appId: appIdOf(t), windows: [], pinned: false };
+                extra.push(key);
+            }
+            byKey[key].windows.push(t);
+        }
+        extra.sort((a, b) => root.orderOf(a) - root.orderOf(b));
+        return order.concat(extra).map(k => byKey[k]);
+    }
+
+    function orderOf(key) {
+        if (seen.order[key] === undefined) seen.order[key] = ++seen.count;
+        return seen.order[key];
+    }
+
+    function nameOf(group) {
+        if (group.entry) return group.entry.name;
+        return group.appId;
+    }
+
+    function iconOf(group) {
+        if (group.entry && group.entry.icon) return group.entry.icon;
+        return group.appId;
+    }
+
+    function address(t) {
+        return "0x" + t.address;
+    }
+
+    // Window actions, carried out by Kirkshell's Hyprland config
+    function toggle(t) {
+        Ui.hypr(`kirkshell.toggle("${address(t)}")`);
+    }
+    function activate(t) {
+        Ui.hypr(`kirkshell.activate("${address(t)}")`);
+    }
+    function minimize(t) {
+        Ui.hypr(`kirkshell.minimize("${address(t)}")`);
+    }
+    function toggleMaximize(t) {
+        Ui.hypr(`kirkshell.toggle_maximize("${address(t)}")`);
+    }
+    function close(t) {
+        Ui.hypr(`kirkshell.close("${address(t)}")`);
+    }
+    function moveToDesktop(t, desktop) {
+        Ui.hypr(`kirkshell.move_to_desktop("${address(t)}", ${desktop})`);
+    }
+
+    // Plasma: clicking a group cycles through its windows when one of them
+    // is active; otherwise it brings the most recently used one forward.
+    function activateGroup(group) {
+        const list = group.windows;
+        if (list.length === 0) {
+            if (group.entry) Apps.launch(group.entry);
+            return;
+        }
+        if (list.length === 1) {
+            toggle(list[0]);
+            return;
+        }
+        const active = list.findIndex(t => t.activated);
+        if (active >= 0) {
+            activate(list[(active + 1) % list.length]);
+        } else {
+            let best = list[0];
+            let bestRank = 1e9;
+            for (const t of list) {
+                const o = t.lastIpcObject;
+                const rank = o && o.focusHistoryID !== undefined ? o.focusHistoryID : 1e8;
+                if (rank < bestRank) { bestRank = rank; best = t; }
+            }
+            activate(best);
+        }
+    }
+
+    // Keep Hyprland's details (workspace, position, focus order) fresh
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event.name;
+            if (n.startsWith("openwindow") || n.startsWith("closewindow") || n.startsWith("movewindow")
+                || n.startsWith("changefloatingmode") || n.startsWith("fullscreen") || n.startsWith("activewindow")
+                || n.startsWith("windowtitle") || n === "workspace" || n === "workspacev2"
+                || n.startsWith("createworkspace") || n.startsWith("destroyworkspace") || n.startsWith("focusedmon")) {
+                refresh.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: refresh
+        interval: 80
+        onTriggered: {
+            Hyprland.refreshToplevels();
+            Hyprland.refreshWorkspaces();
+            Hyprland.refreshMonitors();
+        }
+    }
+}

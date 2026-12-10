@@ -1,0 +1,93 @@
+import QtQuick
+import qs.common
+
+// A system tray icon (Kirkshell's own: volume, network, battery, ...)
+Item {
+    id: root
+
+    required property var panel
+    property string icon: ""
+    property string fallbackIcon: ""
+    property string source: ""
+    property string tooltip: ""
+    property string subtext: ""
+    // The pop-up this icon opens, if any
+    property string popupName: ""
+    // A small number shown on the icon (for example unread notifications)
+    property int badge: 0
+    property bool dimmed: false
+    readonly property bool open: popupName !== "" && Ui.popup === popupName && Ui.popupScreen === panel.screen
+    readonly property bool hovered: mouse.containsMouse
+
+    signal clicked(var mouse)
+    signal wheel(int delta)
+
+    implicitWidth: panel.iconSize + 12
+    implicitHeight: panel.thickness
+
+    function togglePopup() {
+        if (popupName !== "") panel.togglePopup(popupName, root);
+    }
+
+    HoverRect {
+        anchors.fill: parent
+        anchors.topMargin: 5
+        anchors.bottomMargin: 5
+        hovered: root.hovered
+        pressed: mouse.pressed
+        checked: root.open
+    }
+
+    KIcon {
+        id: image
+        anchors.centerIn: parent
+        name: root.source !== "" ? root.source : root.icon
+        fallback: root.fallbackIcon
+        implicitSize: root.panel.iconSize
+        opacity: root.dimmed ? 0.55 : 1
+    }
+
+    Rectangle {
+        visible: root.badge > 0
+        anchors.right: image.right
+        anchors.bottom: image.bottom
+        anchors.rightMargin: -5
+        anchors.bottomMargin: -3
+        height: 15
+        width: Math.max(15, count.implicitWidth + 6)
+        radius: 7.5
+        color: Theme.accent
+
+        Text {
+            id: count
+            anchors.centerIn: parent
+            text: root.badge > 99 ? "99+" : String(root.badge)
+            color: Theme.accentText
+            font.family: Theme.fontFamily
+            font.pixelSize: 10
+            font.weight: Font.Bold
+        }
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onClicked: m => {
+            if (m.button === Qt.LeftButton && root.popupName !== "") root.togglePopup();
+            root.clicked(m);
+        }
+        onWheel: w => {
+            const d = w.angleDelta.y !== 0 ? w.angleDelta.y : w.angleDelta.x;
+            if (d !== 0) root.wheel(d);
+        }
+    }
+
+    Tooltip {
+        target: root
+        show: root.hovered && !root.open
+        text: root.tooltip
+        subtext: root.subtext
+    }
+}

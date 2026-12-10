@@ -1,0 +1,123 @@
+#!/bin/bash
+# kirkshell: small helper for the Kirkshell desktop.
+#   kirkshell lock | logout | launcher | restart | reload
+#   kirkshell screenshot region|window|screen
+#   kirkshell brightness up|down     kirkshell kbd-brightness up|down
+#   kirkshell update | uninstall | version
+
+KIRKSHELL_DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+SHELL_DIR="$KIRKSHELL_DIR/quickshell"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell"
+
+ipc() { qs ipc -p "$SHELL_DIR" call "$@" >/dev/null 2>&1; }
+
+notify() {   # notify ICON TITLE BODY
+    notify-send -a Kirkshell -i "$1" "$2" "$3" 2>/dev/null
+}
+
+screenshot() {
+    local mode=${1:-region} dir file geometry json
+    dir=$(xdg-user-dir PICTURES 2>/dev/null)
+    [ -n "$dir" ] && [ "$dir" != "$HOME" ] || dir="$HOME/Pictures"
+    dir="$dir/Screenshots"
+    mkdir -p "$dir"
+    file="$dir/Screenshot_$(date +%Y%m%d_%H%M%S).png"
+    case $mode in
+        region)
+            geometry=$(slurp -d -b 16171b66 -c f2a93bff -s 00000000 -w 2) || exit 0
+            grim -g "$geometry" "$file" ;;
+        window)
+            json=$(hyprctl -j activewindow | tr -d ' \n\t')
+            geometry=$(printf '%s' "$json" | sed -n 's/.*"at":\[\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\)\],"size":\[\([0-9]*\),\([0-9]*\)\].*/\1,\2 \3x\4/p')
+            if [ -n "$geometry" ]; then grim -g "$geometry" "$file"; else grim "$file"; fi ;;
+        screen)
+            local output
+            output=$(hyprctl -j activeworkspace | tr -d ' \n\t' | sed -n 's/.*"monitor":"\([^"]*\)".*/\1/p')
+            if [ -n "$output" ]; then grim -o "$output" "$file"; else grim "$file"; fi ;;
+        *) echo "kirkshell screenshot region|window|screen" >&2; exit 2 ;;
+    esac || { notify dialog-error "Screenshot failed" "Could not take the screenshot."; exit 1; }
+    wl-copy --type image/png < "$file"
+    (
+        action=$(notify-send -a Screenshot -i "$file" -A open=Open -A folder="Show in Folder" \
+            "Screenshot saved" "Saved to ${file/#$HOME/\~} and copied to the clipboard." 2>/dev/null)
+        case $action in
+            open) xdg-open "$file" ;;
+            folder) dolphin --select "$file" ;;
+        esac
+    ) >/dev/null 2>&1 &
+}
+
+brightness() {   # brightness [device-args...] up|down|set N
+    local args=() step=5% out
+    while [ $# -gt 1 ]; do args+=("$1"); shift; done
+    case $1 in
+        up) out=$(brightnessctl -m -e4 -n2 "${args[@]}" set "$step+") ;;
+        down) out=$(brightnessctl -m -e4 -n2 "${args[@]}" set "$step-") ;;
+        *) echo "kirkshell brightness up|down" >&2; exit 2 ;;
+    esac || exit 1
+    # device,class,current,percent,max
+    printf '%s\n' "$out" | head -1 | cut -d, -f4 | tr -d '%'
+}
+
+idle() {
+    case $1 in
+        daemon)
+            local conf="$CONFIG/hypridle.conf"
+            [ -f "$conf" ] || conf="$KIRKSHELL_DIR/hypr/hypridle.conf"
+            exec hypridle -c "$conf" ;;
+        dim)
+            # halve the screen brightness (remembering it), but only if it is not low already
+            local pct
+            pct=$(brightnessctl -m 2>/dev/null | head -1 | cut -d, -f4 | tr -d '%')
+            [ -n "$pct" ] && [ "$pct" -gt 20 ] && brightnessctl -q -s set "$((pct / 2))%"
+            exit 0 ;;
+        undim)
+            brightnessctl -q -r 2>/dev/null; exit 0 ;;
+        on-battery)
+            # exit 0 only when there is mains power that is unplugged
+            local supply found=0
+            for supply in /sys/class/power_supply/*; do
+                [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
+                found=1
+                [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && exit 1
+            done
+            [ $found = 1 ] && exit 0
+            exit 1 ;;
+    esac
+}
+
+case $1 in
+    lock)
+        ipc lock lock || { command -v hyprlock >/dev/null && exec hyprlock; } ;;
+    unlock)
+        ipc lock unlock ;;
+    logout)
+        ipc session logout ;;
+    launcher|search|clipboard|notifications)
+        ipc shell "$1" ;;
+    screenshot)
+        screenshot "$2" ;;
+    brightness)
+        pct=$(brightness "$2") && ipc osd brightness "${pct:-0}" ;;
+    kbd-brightness)
+        pct=$(brightness -d '*::kbd_backlight' "$2") && ipc osd keyboard "${pct:-0}" ;;
+    idle)
+        idle "$2" ;;
+    restart)
+        systemctl --user restart kirkshell-shell.service ;;
+    reload)
+        hyprctl reload >/dev/null ;;
+    exit)
+        # end the session (the logout screen closes apps first)
+        hyprctl dispatch 'hl.dsp.exit()' >/dev/null ;;
+    update)
+        shift; exec "$KIRKSHELL_DIR/install.sh" --update "$@" ;;
+    uninstall)
+        shift; exec "$KIRKSHELL_DIR/install.sh" --uninstall "$@" ;;
+    version)
+        git -C "$KIRKSHELL_DIR" log -1 --format='Kirkshell %h (%cs)' 2>/dev/null || echo Kirkshell ;;
+    ""|-h|--help|help)
+        sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)
+        echo "kirkshell: unknown command '$1' (try: kirkshell help)" >&2; exit 2 ;;
+esac

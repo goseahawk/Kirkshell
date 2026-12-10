@@ -1,0 +1,454 @@
+#!/bin/bash
+# Kirkshell: Hyprland and Quickshell set up to work like KDE Plasma, in the
+# Kirkus style, using the KDE apps you already have.
+#
+#   Install:  curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash
+#   Update:   kirkshell update      (or run the install line again)
+#   Remove:   kirkshell uninstall
+#
+# Everything below runs from main(), called on the very last line, so a
+# download that stops halfway never runs half a script.
+
+REPO_URL=${KIRKSHELL_REPO:-https://github.com/goseahawk/Kirkshell.git}
+KIRKUS_URL=${KIRKSHELL_KIRKUS_REPO:-https://github.com/goseahawk/kirkus.git}
+
+# Packages Kirkshell uses. The KDE ones are already there with Plasma.
+PACKAGES=(
+    'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-kde
+    wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
+    plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
+    systemsettings dolphin konsole breeze breeze-icons noto-fonts upower
+)
+
+usage() {
+    cat <<'EOF'
+Kirkshell installer
+
+  curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- OPTIONS
+
+Options:
+  --update        get the newest version (the same as installing again)
+  --uninstall     remove Kirkshell (your settings and the packages stay)
+  --branch NAME   install another branch of Kirkshell
+  --no-theme      leave your colours, icons and Konsole profile as they are
+  --theme         use the Kirkus theme again after --no-theme
+  --yes           do not ask before installing packages or removing
+EOF
+}
+
+# ---------------------------------------------------------------- output
+
+if [ -t 1 ]; then
+    c_bold=$'\e[1m' c_warn=$'\e[33m' c_err=$'\e[31m' c_off=$'\e[0m'
+else
+    c_bold="" c_warn="" c_err="" c_off=""
+fi
+step() { printf '%s==> %s%s\n' "$c_bold" "$*" "$c_off"; }
+info() { printf '    %s\n' "$*"; }
+warn() { printf '%s    %s%s\n' "$c_warn" "$*" "$c_off" >&2; }
+die() { printf '%sError: %s%s\n' "$c_err" "$*" "$c_off" >&2; exit 1; }
+
+# Is there a keyboard to ask? (stdin is the script itself under curl | bash)
+have_tty() { { : </dev/tty; } 2>/dev/null; }
+
+# ask QUESTION: yes or no, from the keyboard; no if nobody can answer
+ask() {
+    [ "$YES" = 1 ] && return 0
+    have_tty || return 1
+    local reply
+    printf '%s [y/N] ' "$1" >/dev/tty
+    read -r reply </dev/tty || return 1
+    case $reply in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
+# say why the password is needed, unless sudo will not ask for it
+sudo_note() {
+    sudo -n true 2>/dev/null || info "Your password is needed to $1."
+}
+
+update_hint() {
+    if [ -e /etc/kirk-release ]; then
+        echo "Update kirkus first (System Update, or: sudo kirk-update)"
+    else
+        echo "Update your system first (sudo pacman -Syu)"
+    fi
+}
+
+in_kirkshell() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -n "${KIRKSHELL_DIR:-}" ]; }
+
+# ---------------------------------------------------------------- install
+
+preflight() {
+    [ "$(id -u)" != 0 ] || die "Run this as yourself, not as root (no sudo in front). It asks for your password when it needs it."
+    [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set."
+    command -v pacman >/dev/null || die "Kirkshell is made for Arch Linux, and pacman was not found."
+    command -v sudo >/dev/null || die "sudo is needed. Install it and allow your account to use it, then try again."
+}
+
+packages() {
+    local missing=() dep opts=(--needed)
+    while IFS= read -r dep; do
+        [ -n "$dep" ] && missing+=("${dep%%[<>=]*}")
+    done < <(pacman -T "${PACKAGES[@]}")
+    if [ ${#missing[@]} -gt 0 ]; then
+        step "Installing packages: ${missing[*]}"
+        sudo_note "install them"
+        if [ "$YES" = 1 ] || ! have_tty; then
+            opts+=(--noconfirm)
+            sudo pacman -S "${opts[@]}" "${missing[@]}" </dev/null
+        else
+            # pacman asks before installing; answer from the keyboard
+            # shellcheck disable=SC2024
+            sudo pacman -S "${opts[@]}" "${missing[@]}" </dev/tty
+        fi || die "The packages were not installed. If pacman showed an error: $(update_hint), then run this again."
+    fi
+    [ -z "$(pacman -T 'hyprland>=0.57' 'quickshell>=0.3')" ] ||
+        die "Kirkshell needs Hyprland 0.57 and Quickshell 0.3 or newer. $(update_hint), then run this again."
+}
+
+fetch() {
+    local branch aside clone=(--depth 1)
+    if [ -e "$DEST" ] && [ ! -d "$DEST/.git" ]; then
+        aside="$DEST.old-$(date +%Y%m%d-%H%M%S)"
+        mv "$DEST" "$aside" || die "Could not move $DEST out of the way."
+        warn "Moved the old $DEST to $aside"
+    fi
+    if [ -d "$DEST/.git" ]; then
+        step "Getting the newest Kirkshell"
+        branch=$BRANCH
+        [ -n "$branch" ] || branch=$(git -C "$DEST" symbolic-ref --short -q HEAD) || branch=""
+        if [ -n "$(git -C "$DEST" status --porcelain 2>/dev/null)" ]; then
+            git -C "$DEST" stash push -q -u -m "Put aside by the Kirkshell update on $(date '+%F %R')" &&
+                warn "Changes made inside $DEST were put aside (git -C $DEST stash list). Your own settings belong in $CONFIG_HOME/kirkshell."
+        fi
+        git -C "$DEST" fetch -q --depth 1 origin "${branch:-HEAD}" ||
+            die "Could not download Kirkshell. Check the internet connection and try again."
+        if [ -n "$branch" ]; then
+            git -C "$DEST" checkout -q -B "$branch" FETCH_HEAD
+        else
+            git -C "$DEST" reset -q --hard FETCH_HEAD
+        fi || die "Could not update $DEST."
+    else
+        step "Downloading Kirkshell"
+        [ -n "$BRANCH" ] && clone+=(--branch "$BRANCH")
+        mkdir -p "${DEST%/*}"
+        git clone -q "${clone[@]}" "$REPO_URL" "$DEST" ||
+            die "Could not download Kirkshell. Check the internet connection and try again."
+    fi
+}
+
+# ---------------------------------------------------------------- set up
+
+# system_file SOURCE TARGET MODE: put a file outside your home folder
+system_file() {
+    if [ -f "$2" ] && [ "$(sha256sum <"$1")" = "$(sha256sum <"$2")" ] && [ "$(stat -c %a "$2")" = "$3" ]; then
+        return 0
+    fi
+    sudo_note "add Kirkshell to the login screen"
+    sudo install -Dm"$3" "$1" "$2" || die "Could not write $2."
+}
+
+configure() {
+    local units=$CONFIG_HOME/systemd/user portal=$CONFIG_HOME/xdg-desktop-portal/hyprland-portals.conf link unit
+    [ -f "$DEST/quickshell/shell.qml" ] || die "Kirkshell's files are missing from $DEST. Run the installer again."
+    step "Setting up Kirkshell"
+
+    # The "kirkshell" command
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "$DEST/bin/kirkshell" "$HOME/.local/bin/kirkshell"
+
+    # What runs in the session: the panel, clipboard history, screen locking
+    mkdir -p "$units"
+    for link in "$units"/kirkshell-*; do
+        if [ -L "$link" ] && [ ! -e "$link" ]; then rm -f "$link"; fi
+    done
+    for unit in "$DEST"/systemd/*; do
+        ln -sfn "$unit" "$units/${unit##*/}"
+    done
+    systemctl --user daemon-reload 2>/dev/null
+
+    # Your own settings, kept through updates
+    mkdir -p "$CONFIG_HOME/kirkshell"
+    [ -e "$CONFIG_HOME/kirkshell/hyprland.lua" ] || cp "$DEST/share/hyprland-user.lua" "$CONFIG_HOME/kirkshell/hyprland.lua"
+
+    # KDE's file picker and "Open with" window for all apps
+    if [ ! -e "$portal" ] || grep -q '^# Written by Kirkshell' "$portal"; then
+        mkdir -p "${portal%/*}"
+        cp "$DEST/share/hyprland-portals.conf" "$portal"
+    else
+        info "Kept your own $portal"
+    fi
+
+    # "Kirkshell" on the login screen
+    system_file "$DEST/share/kirkshell-session" /usr/local/bin/kirkshell-session 755
+    system_file "$DEST/share/kirkshell.desktop" /usr/share/wayland-sessions/kirkshell.desktop 644
+
+    theme
+    check_config
+
+    # Already in Kirkshell (an update): use the new version straight away
+    if in_kirkshell; then
+        hyprctl reload >/dev/null 2>&1
+        systemctl --user try-restart kirkshell-shell.service kirkshell-idle.service 2>/dev/null
+    fi
+
+    finished
+}
+
+# Hyprland checks the settings, your own file included
+check_config() {
+    local out
+    command -v Hyprland >/dev/null || return 0
+    [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] || return 0
+    if ! out=$(Hyprland --verify-config --config "$DEST/hypr/hyprland.lua" 2>&1); then
+        warn "Hyprland found a problem in the settings:"
+        printf '%s\n' "$out" | sed -n '/Config parsing result/,$p' | sed '1d;/^$/d;s/^/      /' >&2
+        warn "If it is in $CONFIG_HOME/kirkshell/hyprland.lua, fix it there and run: kirkshell reload"
+    fi
+}
+
+finished() {
+    local cmd=kirkshell version
+    case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) cmd="$HOME/.local/bin/kirkshell" ;; esac
+    version=$(git -C "$DEST" log -1 --format='%h, %cs' 2>/dev/null)
+    echo
+    if [ "$ACTION" = update ]; then
+        step "Kirkshell is up to date${version:+ ($version)}."
+        return 0
+    fi
+    step "Kirkshell is installed${version:+ ($version)}."
+    if systemctl is-enabled -q display-manager.service 2>/dev/null; then
+        info "Log out, choose \"Kirkshell\" as the session on the login screen, and log in."
+    else
+        info "To start it, log in on a text console and type: kirkshell-session"
+    fi
+    info "Your own settings go in $CONFIG_HOME/kirkshell/"
+    info "Update: $cmd update      Remove: $cmd uninstall"
+}
+
+# ---------------------------------------------------------------- Kirkus theme
+
+theme() {
+    if [ "$THEME" = 0 ]; then
+        mkdir -p "$STATE" && touch "$STATE/no-theme"
+        return 0
+    fi
+    rm -f "$STATE/no-theme"
+    if [ -e /usr/share/color-schemes/KirkusDark.colors ] && [ ! -e "$STATE/theme-installed" ]; then
+        :   # a kirkus computer: the theme is already there
+    else
+        get_theme || return 0
+    fi
+    apply_theme
+}
+
+# Download the Kirkus colours, icons, wallpaper, Konsole profile and font
+# into ~/.local/share
+get_theme() {
+    local tmp src d latest share=$DATA_HOME
+    # already the newest?
+    latest=$(git ls-remote "$KIRKUS_URL" HEAD 2>/dev/null | cut -f1)
+    if [ -n "$latest" ] && [ "$latest" = "$(cat "$STATE/theme-installed" 2>/dev/null)" ] &&
+        [ -f "$share/color-schemes/KirkusDark.colors" ]; then
+        return 0
+    fi
+    step "Getting the Kirkus theme"
+    tmp=$(mktemp -d) || return 1
+    src=$tmp/kirkus/overlay/installed/usr/share
+    if ! git clone -q --depth 1 "$KIRKUS_URL" "$tmp/kirkus" 2>/dev/null || [ ! -f "$src/color-schemes/KirkusDark.colors" ]; then
+        rm -rf "$tmp"
+        warn "Could not download the Kirkus theme. Kirkshell still uses the Kirkus colours; run the update later to try again."
+        return 1
+    fi
+    mkdir -p "$share/color-schemes" "$share/icons/hicolor/scalable/apps" "$share/wallpapers" "$share/konsole" "$share/fonts"
+    cp -f "$src"/color-schemes/Kirkus*.colors "$share/color-schemes/"
+    for d in kirkus kirkus-light; do
+        if [ -d "$src/icons/$d" ]; then
+            rm -rf "${share:?}/icons/$d" && cp -R "$src/icons/$d" "$share/icons/"
+        fi
+    done
+    cp -f "$src"/icons/hicolor/scalable/apps/kirkus-*.svg "$share/icons/hicolor/scalable/apps/" 2>/dev/null
+    if [ -d "$src/wallpapers/kirkus" ]; then
+        rm -rf "${share:?}/wallpapers/kirkus" && cp -R "$src/wallpapers/kirkus" "$share/wallpapers/"
+    fi
+    cp -f "$src"/konsole/kirkus.* "$share/konsole/" 2>/dev/null
+    if [ -d "$src/fonts/kirkus" ]; then
+        rm -rf "${share:?}/fonts/kirkus" && cp -R "$src/fonts/kirkus" "$share/fonts/"
+        cp -f "$src"/licenses/kirkus-fonts/* "$share/fonts/kirkus/" 2>/dev/null
+        fc-cache -f "$share/fonts/kirkus" >/dev/null 2>&1
+    fi
+    mkdir -p "$STATE" && git -C "$tmp/kirkus" rev-parse HEAD >"$STATE/theme-installed"
+    rm -rf "$tmp"
+}
+
+# ini_value FILE GROUP KEY: a setting from one KDE config file
+ini_value() {
+    [ -r "$1" ] || return 0
+    awk -v group="[$2]" -v want="$3" '
+        /^\[/ { inside = ($0 == group); next }
+        inside {
+            i = index($0, "=")
+            if (i) {
+                key = substr($0, 1, i - 1); sub(/[ \t]+$/, "", key); sub(/\[\$[a-z]+\]$/, "", key)
+                if (key == want) { print substr($0, i + 1); exit }
+            }
+        }' "$1"
+}
+
+# backup NAME: keep a copy of ~/.config/NAME before changing it
+backup() {
+    case " $BACKED_UP " in *" $1 "*) return 0 ;; esac
+    BACKED_UP="$BACKED_UP $1"
+    [ -e "$CONFIG_HOME/$1" ] || return 0
+    [ -n "$BACKUP" ] || BACKUP=$STATE/backup-$(date +%Y%m%d-%H%M%S)
+    mkdir -p "$BACKUP" && cp -a "$CONFIG_HOME/$1" "$BACKUP/$1"
+}
+
+# copy_scheme FILE: put a colour scheme into kdeglobals, as System Settings > Colors does
+copy_scheme() {
+    awk '/^\[/ { group = substr($0, 2, length($0) - 2); next }
+         /=/ && group != "General" && group != "" {
+             i = index($0, "="); printf "%s\t%s\t%s\n", group, substr($0, 1, i - 1), substr($0, i + 1)
+         }' "$1" |
+    while IFS=$'\t' read -r group key value; do
+        case $group in
+            *"]["*) kwriteconfig6 --file kdeglobals --group "${group%%]*}" --group "${group#*[}" --key "$key" "$value" ;;
+            *) kwriteconfig6 --file kdeglobals --group "$group" --key "$key" "$value" ;;
+        esac
+    done
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme --notify KirkusDark
+}
+
+# Switch KDE apps (and so Kirkshell) to the Kirkus colours, icons and Konsole
+# profile, but only where they are still on KDE's defaults (or on Kirkus)
+apply_theme() {
+    local scheme="" f own changed=""
+    command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null || return 0
+    for f in "$DATA_HOME/color-schemes/KirkusDark.colors" /usr/share/color-schemes/KirkusDark.colors; do
+        if [ -f "$f" ]; then scheme=$f; break; fi
+    done
+    [ -n "$scheme" ] || return 0
+
+    own=$(ini_value "$CONFIG_HOME/kdeglobals" General ColorScheme)
+    [ -n "$own" ] || own=$(ini_value "$CONFIG_HOME/kdedefaults/kdeglobals" General ColorScheme)
+    [ -n "$own" ] || own=$(ini_value /etc/xdg/kdeglobals General ColorScheme)
+    case ${own:-Breeze} in
+        KirkusDark) ;;
+        Breeze|BreezeLight|BreezeClassic|BreezeDark)
+            backup kdeglobals
+            copy_scheme "$scheme"
+            changed="colours" ;;
+        *)
+            # a colour scheme picked by hand: leave the whole look alone
+            [ "$ACTION" = update ] || info "Kept your colour scheme ($own). Kirkus Dark is in System Settings > Colors & Themes."
+            return 0 ;;
+    esac
+
+    case $(kreadconfig6 --file kdeglobals --group Icons --key Theme) in
+        ""|breeze|breeze-dark)
+            if [ -d "$DATA_HOME/icons/kirkus" ] || [ -d /usr/share/icons/kirkus ]; then
+                backup kdeglobals
+                kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify kirkus
+                changed="$changed icons"
+            fi ;;
+    esac
+
+    if [ -z "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" ] &&
+        { [ -f "$DATA_HOME/konsole/kirkus.profile" ] || [ -f /usr/share/konsole/kirkus.profile ]; }; then
+        backup konsolerc
+        kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile kirkus.profile
+        changed="$changed konsole"
+    fi
+
+    if [ -n "$changed" ]; then
+        # tell running KDE apps
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null
+        dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null
+        info "Switched KDE apps to the Kirkus theme. Change it any time in System Settings."
+        [ -n "$BACKUP" ] && info "Your earlier settings are kept in $BACKUP"
+    fi
+    return 0
+}
+
+# ---------------------------------------------------------------- remove
+
+uninstall() {
+    local units=$CONFIG_HOME/systemd/user portal=$CONFIG_HOME/xdg-desktop-portal/hyprland-portals.conf link
+    in_kirkshell && die "You are using Kirkshell right now. Log in to Plasma instead, then remove it from there."
+    if [ ! -d "$DEST" ] && [ ! -e /usr/share/wayland-sessions/kirkshell.desktop ]; then
+        info "Kirkshell is not installed."
+        return 0
+    fi
+    if ! ask "Remove Kirkshell?"; then
+        info "Nothing was removed. (To remove it without being asked, add --yes.)"
+        return 0
+    fi
+    step "Removing Kirkshell"
+    for link in "$units"/kirkshell-*; do
+        if [ -L "$link" ]; then
+            case $(readlink "$link") in "$DEST"/*) rm -f "$link" ;; esac
+        fi
+    done
+    systemctl --user daemon-reload 2>/dev/null
+    if [ -L "$HOME/.local/bin/kirkshell" ]; then rm -f "$HOME/.local/bin/kirkshell"; fi
+    if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
+    if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ]; then
+        sudo_note "remove Kirkshell from the login screen"
+        sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session ||
+            warn "Could not remove the login screen entry (/usr/share/wayland-sessions/kirkshell.desktop)."
+    fi
+    if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
+    rm -f "$STATE/theme-installed" "$STATE/no-theme"
+    echo
+    step "Kirkshell is removed."
+    info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files and the packages."
+    if [ -d "$STATE" ] && [ -n "$(ls -A "$STATE" 2>/dev/null)" ]; then
+        info "Copies of the KDE settings Kirkshell changed are in $STATE"
+    fi
+}
+
+# ---------------------------------------------------------------- main
+
+main() {
+    set -uo pipefail
+    ACTION=install STAGE=fetch BRANCH="" THEME="" YES=0 BACKUP="" BACKED_UP=""
+    DEST=$HOME/.local/share/kirkshell
+    CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+    DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+    STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kirkshell
+    local pass=()
+
+    while [ $# -gt 0 ]; do
+        case $1 in
+            --update) ACTION=update; pass+=("$1") ;;
+            --uninstall) ACTION=uninstall ;;
+            --branch) [ -n "${2:-}" ] || die "--branch needs a branch name."; BRANCH=$2; shift ;;
+            --branch=*) BRANCH=${1#*=} ;;
+            --no-theme) THEME=0; pass+=("$1") ;;
+            --theme) THEME=1; pass+=("$1") ;;
+            --yes|-y) YES=1; pass+=("$1") ;;
+            --configure) STAGE=configure ;;
+            -h|--help) usage; return 0 ;;
+            *) usage >&2; die "Unknown option: $1" ;;
+        esac
+        shift
+    done
+    if [ -z "$THEME" ]; then
+        if [ -e "$STATE/no-theme" ]; then THEME=0; else THEME=1; fi
+    fi
+
+    preflight
+    if [ "$ACTION" = uninstall ]; then
+        uninstall
+    elif [ "$STAGE" = configure ]; then
+        configure
+    else
+        packages
+        fetch
+        # carry on with the version just downloaded
+        exec bash "$DEST/install.sh" --configure "${pass[@]}"
+    fi
+}
+
+main "$@"; exit $?
