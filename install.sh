@@ -248,7 +248,7 @@ theme() {
 get_theme() {
     local tmp src d latest share=$DATA_HOME
     # already the newest?
-    latest=$(git ls-remote "$KIRKUS_URL" HEAD 2>/dev/null | cut -f1)
+    latest=$(git ls-remote "$KIRKUS_URL" HEAD 2>/dev/null | awk '$2 == "HEAD" { print $1; exit }')
     if [ -n "$latest" ] && [ "$latest" = "$(cat "$STATE/theme-installed" 2>/dev/null)" ] &&
         [ -f "$share/color-schemes/KirkusDark.colors" ]; then
         return 0
@@ -373,6 +373,15 @@ apply_theme() {
 
 # ---------------------------------------------------------------- remove
 
+# home folders of the other accounts on this computer that have Kirkshell
+others_using() {
+    local home
+    getent passwd | awk -F: -v me="$HOME" '$3 >= 1000 && $3 < 60000 && $6 != me { print $6 }' |
+        while IFS= read -r home; do
+            if sudo test -x "$home/.local/share/kirkshell/bin/kirkshell-start"; then echo "$home"; fi
+        done
+}
+
 uninstall() {
     local units=$CONFIG_HOME/systemd/user portal=$CONFIG_HOME/xdg-desktop-portal/hyprland-portals.conf link
     in_kirkshell && die "You are using Kirkshell right now. Log in to Plasma instead, then remove it from there."
@@ -395,8 +404,12 @@ uninstall() {
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ]; then
         sudo_note "remove Kirkshell from the login screen"
-        sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session ||
-            warn "Could not remove the login screen entry (/usr/share/wayland-sessions/kirkshell.desktop)."
+        if [ -n "$(others_using)" ]; then
+            info "Other accounts on this computer use Kirkshell too, so it stays on the login screen."
+        else
+            sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session ||
+                warn "Could not remove the login screen entry (/usr/share/wayland-sessions/kirkshell.desktop)."
+        fi
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
     rm -f "$STATE/theme-installed" "$STATE/no-theme"
