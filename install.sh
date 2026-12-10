@@ -122,8 +122,15 @@ fetch() {
             git -C "$DEST" stash push -q -u -m "Put aside by the Kirkshell update on $(date '+%F %R')" &&
                 warn "Changes made inside $DEST were put aside (git -C $DEST stash list). Your own settings belong in $CONFIG_HOME/kirkshell."
         fi
-        git -C "$DEST" fetch -q --depth 1 origin "${branch:-HEAD}" ||
-            die "Could not download Kirkshell. Check the internet connection and try again."
+        if ! git -C "$DEST" fetch -q --depth 1 origin "${branch:-HEAD}" 2>/dev/null; then
+            [ -z "$BRANCH" ] || die "Could not download the \"$BRANCH\" version of Kirkshell. Check its name and the internet connection."
+            # the version this followed may be gone (merged): follow the main one
+            branch=$(git -C "$DEST" ls-remote --symref origin HEAD 2>/dev/null |
+                awk '$1 == "ref:" { sub("^refs/heads/", "", $2); print $2; exit }')
+            if [ -z "$branch" ] || ! git -C "$DEST" fetch -q --depth 1 origin "$branch"; then
+                die "Could not download Kirkshell. Check the internet connection and try again."
+            fi
+        fi
         if [ -n "$branch" ]; then
             git -C "$DEST" checkout -q -B "$branch" FETCH_HEAD
         else
@@ -133,8 +140,10 @@ fetch() {
         step "Downloading Kirkshell"
         [ -n "$BRANCH" ] && clone+=(--branch "$BRANCH")
         mkdir -p "${DEST%/*}"
-        git clone -q "${clone[@]}" "$REPO_URL" "$DEST" ||
+        if ! git clone -q "${clone[@]}" "$REPO_URL" "$DEST"; then
+            [ -z "$BRANCH" ] || die "Could not download the \"$BRANCH\" version of Kirkshell. Check its name and the internet connection."
             die "Could not download Kirkshell. Check the internet connection and try again."
+        fi
     fi
 }
 
