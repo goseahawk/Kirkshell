@@ -72,10 +72,11 @@ hl.define_submap("kirkshell-switcher", function()
     hl.bind("Escape", finish("switcher-cancel"))
 end)
 
--- Move windows around (Meta+arrows, like Plasma's quick tiling) and move
--- the focus with Meta+Alt+arrows (Plasma's "Switch to window" shortcuts).
+-- Snap windows to half or a quarter of the screen (Meta+arrows, Plasma's
+-- quick tiling) and move the focus with Meta+Alt+arrows (Plasma's "Switch
+-- to window" shortcuts).
 for key, dir in pairs({ Left = "left", Right = "right", Up = "up", Down = "down" }) do
-    hl.bind("SUPER + " .. key, hl.dsp.window.move({ direction = dir }), { description = "Move window " .. dir })
+    hl.bind("SUPER + " .. key, function() return K.quick_tile(dir) end, { description = "Snap window " .. dir })
     hl.bind("SUPER + ALT + " .. key, hl.dsp.focus({ direction = dir }), { description = "Focus window " .. dir })
 end
 hl.bind("SUPER + SHIFT + Left", hl.dsp.window.move({ monitor = "-1" }), { description = "Window to previous screen" })
@@ -100,6 +101,10 @@ hl.bind("CTRL + SUPER + SHIFT + Left", function() return K.desktop_step(-1, true
 hl.bind("CTRL + SUPER + SHIFT + Right", function() return K.desktop_step(1, true) end, { description = "Window to next desktop" })
 hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+
+-- Display Settings (Plasma: Meta+P switches screens)
+hl.bind("SUPER + P", run("displays"), { description = "Display Settings" })
+hl.bind("XF86Display", run("displays"), { description = "Display Settings" })
 
 -- Keyboard layout (Plasma: Meta+Alt+K)
 hl.bind("SUPER + ALT + K", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })

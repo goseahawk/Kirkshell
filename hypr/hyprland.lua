@@ -31,6 +31,8 @@ hl.config({
 require("kirkshell.session")
 require("kirkshell.look")
 require("kirkshell.input")
+require("kirkshell.windows")
+require("kirkshell.displays")
 require("kirkshell.binds")
 require("kirkshell.rules")
 
@@ -44,3 +46,6 @@ if f then
     f:close()
     require((user_file:gsub("%.lua$", "")))
 end
+
+-- Screens as set in Display Settings, and the lid (see kirkshell/displays.lua)
+kirkshell.apply_displays()

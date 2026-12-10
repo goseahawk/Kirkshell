@@ -18,6 +18,7 @@ PACKAGES=(
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
     plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
     systemsettings dolphin konsole breeze breeze-icons noto-fonts upower
+    gcc make pkgconf    # to build the window title bars for your Hyprland version
 )
 
 usage() {
@@ -167,6 +168,10 @@ configure() {
     mkdir -p "$HOME/.local/bin"
     ln -sfn "$DEST/bin/kirkshell" "$HOME/.local/bin/kirkshell"
 
+    # "Display Settings" in the app launcher (shown in Kirkshell only)
+    mkdir -p "$DATA_HOME/applications"
+    sed "s|@KIRKSHELL@|$DEST|g" "$DEST/share/kirkshell-displays.desktop" > "$DATA_HOME/applications/kirkshell-displays.desktop"
+
     # What runs in the session: the panel, clipboard history, screen locking
     mkdir -p "$units"
     for link in "$units"/kirkshell-*; do
@@ -194,6 +199,7 @@ configure() {
     system_file "$DEST/share/kirkshell.desktop" /usr/share/wayland-sessions/kirkshell.desktop 644
 
     theme
+    titlebars
     check_config
 
     # Already in Kirkshell (an update): use the new version straight away
@@ -203,6 +209,19 @@ configure() {
     fi
 
     finished
+}
+
+# Window title bars (close, minimize, maximize) are a Hyprland plugin, built
+# here for the Hyprland version you have. After Hyprland updates, Kirkshell
+# builds it again by itself when you log in.
+titlebars() {
+    local tool=$DEST/bin/kirkshell-titlebars
+    grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "$CONFIG_HOME/kirkshell/settings.json" && return 0
+    "$tool" status >/dev/null 2>&1 && return 0
+    step "Building window title bars (takes a minute or two)"
+    if ! QUIET=1 "$tool" build 2>&1 | sed 's/^/    /'; then
+        warn "Windows have no title bars until this works. To try again, run: kirkshell titlebars build"
+    fi
 }
 
 # Hyprland checks the settings, your own file included
@@ -410,6 +429,7 @@ uninstall() {
     done
     systemctl --user daemon-reload 2>/dev/null
     if [ -L "$HOME/.local/bin/kirkshell" ]; then rm -f "$HOME/.local/bin/kirkshell"; fi
+    rm -f "$DATA_HOME/applications/kirkshell-displays.desktop"
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ]; then
         sudo_note "remove Kirkshell from the login screen"
@@ -422,6 +442,8 @@ uninstall() {
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
     rm -f "$STATE/theme-installed" "$STATE/no-theme"
+    # the window title bars and what they were built from
+    rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins"
     echo
     step "Kirkshell is removed."
     info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files and the packages."

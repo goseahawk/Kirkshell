@@ -3,11 +3,14 @@
 local kde = require("kirkshell.kde")
 local c = kde.colors()
 
+-- A thin outline round each window, as in Breeze (windows.lua needs it too)
+kirkshell.border_size = 1
+
 hl.config({
     general = {
         gaps_in = 4,
         gaps_out = 8,
-        border_size = 2,
+        border_size = kirkshell.border_size,
         col = {
             active_border = "rgb(" .. c.accent .. ")",
             inactive_border = "rgba(" .. c.muted .. "33)",

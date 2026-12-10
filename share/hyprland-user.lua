@@ -12,8 +12,11 @@
 -- Open Kate with Meta+K:
 -- hl.bind("SUPER + K", hl.dsp.exec_cmd("kate"))
 
--- Set up one screen by hand (its name is in: hyprctl monitors):
--- hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1.5 })
+-- Screens are set up in Display Settings (Meta+P). Settings saved there
+-- win over a screen rule here.
 
--- Gaps between windows:
+-- No title bar for an app that draws its own (its name is in: hyprctl clients):
+-- kirkshell.no_title_bar("^(com.example.App)$")
+
+-- Gaps between windows (when you tile them):
 -- hl.config({ general = { gaps_in = 4, gaps_out = 8 } })

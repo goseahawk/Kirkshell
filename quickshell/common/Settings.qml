@@ -32,6 +32,10 @@ Singleton {
     // Tray icons to keep in the "show hidden icons" popup / always show
     property alias hiddenTrayItems: adapter.hiddenTrayItems
     property alias shownTrayItems: adapter.shownTrayItems
+    // Windows (read by Hyprland; run "kirkshell reload" after changing):
+    // tile them instead of floating, and title bars on floating windows
+    property alias tiling: adapter.tiling
+    property alias titleBars: adapter.titleBars
 
     function save() {
         file.writeAdapter();
@@ -68,6 +72,8 @@ Singleton {
             property bool doNotDisturb: false
             property list<string> hiddenTrayItems: []
             property list<string> shownTrayItems: []
+            property bool tiling: false
+            property bool titleBars: true
         }
     }
 

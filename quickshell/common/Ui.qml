@@ -23,6 +23,24 @@ Singleton {
 
     readonly property bool inHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
 
+    // The Display Settings window
+    property bool displaysOpen: false
+
+    function openDisplays() {
+        if (!displaysOpen) {
+            displaysOpen = true;
+            return;
+        }
+        // open already: bring it to the front
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].title === "Display Settings") {
+                hypr("kirkshell.activate('" + list[i].address + "')");
+                return;
+            }
+        }
+    }
+
     function open(name, screen, x, data) {
         popupData = data === undefined ? null : data;
         popupScreen = screen;

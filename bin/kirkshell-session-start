@@ -3,6 +3,8 @@
 # D-Bus (so apps started from anywhere get it) and starts the panel and the
 # background helpers.
 
+KIRKSHELL_DIR=${KIRKSHELL_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}
+
 vars=(DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
     XDG_SESSION_DESKTOP QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR PATH
     XDG_DATA_DIRS XDG_CONFIG_DIRS KDE_FULL_SESSION KDE_SESSION_VERSION KDE_APPLICATIONS_AS_SCOPE
@@ -19,6 +21,9 @@ dbus-update-activation-environment --systemd "${present[@]}" 2>/dev/null
 systemctl --user stop hypridle.service 2>/dev/null
 
 systemctl --user start kirkshell-session.target
+
+# Window title bars: build them again after a Hyprland update
+"$KIRKSHELL_DIR/bin/kirkshell-titlebars" session >/dev/null 2>&1 &
 
 # Let KDE apps find installed apps and file types ("Open with")
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 &

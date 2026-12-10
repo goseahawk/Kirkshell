@@ -1,12 +1,5 @@
 -- Window and panel rules.
 
--- Apps asking to be maximized on start would cover the tiling layout.
-hl.window_rule({
-    name = "kirkshell-no-maximize-requests",
-    match = { class = ".*" },
-    suppress_event = "maximize",
-})
-
 -- Do not let the screen go blank while something plays fullscreen.
 hl.window_rule({
     name = "kirkshell-idle-fullscreen",

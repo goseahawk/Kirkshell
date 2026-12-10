@@ -1,0 +1,256 @@
+-- Windows float and get title bars with minimize, maximize and close
+-- buttons, like on Plasma. Meta+arrow keys snap a window to half or a
+-- quarter of the screen (Plasma's quick tiling).
+--
+-- settings.json: "tiling": true tiles windows instead of floating them
+-- (Meta+F floats or tiles a single window either way), and
+-- "titleBars": false turns the title bars off.
+
+local kde = require("kirkshell.kde")
+local K = kirkshell
+local noop = hl.dsp.no_op
+
+K.tiling = kde.setting_bool("tiling", false)
+local want_title_bars = kde.setting_bool("titleBars", true)
+
+if K.tiling then
+    -- Apps asking to be maximized on start would cover the tiling layout.
+    hl.window_rule({
+        name = "kirkshell-no-maximize-requests",
+        match = { class = ".*" },
+        suppress_event = "maximize",
+    })
+else
+    hl.window_rule({
+        name = "kirkshell-float",
+        match = { class = ".*" },
+        float = true,
+    })
+    -- No gaps round maximized (and tiled) windows
+    hl.config({ general = { gaps_in = 0, gaps_out = 0 } })
+end
+
+-- Maximized windows fill the screen edge to edge, as in Plasma.
+hl.window_rule({
+    name = "kirkshell-maximized",
+    match = { fullscreen_state_internal = 1 },
+    rounding = 0,
+    border_size = 0,
+})
+
+-- Title bars ----------------------------------------------------------------
+-- They come from Hyprland's own title bar plugin (hyprbars), which has to be
+-- built for the Hyprland version installed: `kirkshell titlebars` does that
+-- (the installer runs it, and it runs again after Hyprland updates).
+
+local state_home = os.getenv("XDG_STATE_HOME")
+if not state_home or state_home == "" then state_home = (os.getenv("HOME") or "") .. "/.local/state" end
+local plugin_dir = state_home .. "/kirkshell/plugins"
+local plugin = plugin_dir .. "/hyprbars.so"
+
+local function first_line(path)
+    local f = io.open(path, "r")
+    if not f then return nil end
+    local line = f:read("l")
+    f:close()
+    return line
+end
+
+-- Load it only if it was built for the Hyprland that is running: a plugin
+-- built for another version would not load.
+if want_title_bars and first_line(plugin_dir .. "/hyprbars.version") == hl.version() and first_line(plugin) ~= nil then
+    hl.plugin.load(plugin)
+end
+
+local border = K.border_size or 1
+-- How far a window's frame reaches past its contents: the title bar on top,
+-- the border all round. Quick tiling uses it to line windows up.
+K.frame = { top = border, side = border }
+
+local function font_px(spec)
+    -- KDE fonts read "Family,points,pixels,..." (points -1 when pixels are set)
+    local pt, px = spec:match("^[^,]*,([%-%d.]+),([%-%d]+)")
+    pt, px = tonumber(pt), tonumber(px)
+    if pt and pt > 0 then return math.floor(pt * 96 / 72 + 0.5) end
+    if px and px > 0 then return px end
+    return 13
+end
+
+if hl.plugin.hyprbars ~= nil then
+    local g = kde.read("kdeglobals")
+    local c = kde.colors()
+    local bar = kde.hex(kde.get(g, "WM", "activeBackground")) or c.window
+    local text = kde.hex(kde.get(g, "WM", "activeForeground")) or c.text
+    local bar_inactive = kde.hex(kde.get(g, "WM", "inactiveBackground")) or bar
+    local text_inactive = kde.hex(kde.get(g, "WM", "inactiveForeground")) or c.muted
+    local close = kde.hex(kde.get(g, "Colors:Window", "ForegroundNegative")) or "f07066"
+
+    local font = kde.get(g, "WM", "activeFont") or kde.get(g, "General", "font") or "Noto Sans,10"
+    local family = font:match("^([^,]+)") or "Noto Sans"
+    local weight = tonumber(font:match("^[^,]*,[^,]*,[^,]*,[^,]*,(%d+)") or "")
+    -- Qt 6 weights run 100-900, Qt 5 ones 0-99 (75 = bold)
+    local bold = weight and ((weight > 100 and weight >= 600) or (weight <= 100 and weight >= 63))
+
+    local height = 30
+    hl.config({
+        plugin = {
+            hyprbars = {
+                enabled = true,
+                bar_height = height,
+                bar_color = "rgb(" .. bar .. ")",
+                col = { text = "rgb(" .. text .. ")" },
+                bar_text_font = family,
+                bar_text_size = font_px(font),
+                bar_text_weight = bold and "bold" or "normal",
+                bar_text_align = "center",
+                bar_title_enabled = true,
+                bar_buttons_alignment = "right",
+                bar_part_of_window = true,
+                bar_precedence_over_border = true,
+                bar_padding = 10,
+                bar_button_padding = 9,
+                inactive_button_color = "rgba(" .. text_inactive .. "1a)",
+                on_double_click = "hyprctl dispatch 'kirkshell.toggle_maximize()'",
+            },
+        },
+    })
+
+    -- Buttons are laid out from the right edge: close, maximize, minimize.
+    -- A click focuses the window first, so they act on the active window.
+    local function button(icon, color, glyph, action)
+        hl.plugin.hyprbars.add_button({
+            bg_color = color,
+            fg_color = "rgb(" .. glyph .. ")",
+            size = 18,
+            icon = icon,
+            action = "hyprctl dispatch '" .. action .. "'",
+        })
+    end
+    button("✕", "rgb(" .. close .. ")", text, "kirkshell.close()")
+    button("□", "rgba(" .. text .. "1f)", text, "kirkshell.toggle_maximize()")
+    button("−", "rgba(" .. text .. "1f)", text, "kirkshell.minimize()")
+
+    -- Windows in the background: dimmer title bar, like Breeze.
+    hl.window_rule({
+        name = "kirkshell-title-inactive",
+        match = { focus = false },
+        ["hyprbars:bar_color"] = "rgb(" .. bar_inactive .. ")",
+        ["hyprbars:title_color"] = "rgb(" .. text_inactive .. ")",
+    })
+
+    -- Apps that draw their own title bar (GNOME's apps) and small helper
+    -- windows get no second one.
+    for i, pattern in ipairs({
+        "^(org\\.gnome\\..*)$",
+        "^(org\\.kde\\.plasma\\.emojier)$",
+        "^(hyprland-share-picker|hyprland-dialog)$",
+    }) do
+        hl.window_rule({ name = "kirkshell-no-title-" .. i, match = { class = pattern }, ["hyprbars:no_bar"] = true })
+    end
+    hl.window_rule({
+        name = "kirkshell-no-title-pip",
+        match = { title = "^(Picture-in-Picture|Picture in picture)$" },
+        ["hyprbars:no_bar"] = true,
+    })
+
+    K.frame.top = border + height
+end
+
+-- No title bar for windows matching a class pattern, for your own
+-- hyprland.lua: kirkshell.no_title_bar("^(google-chrome)$")
+function K.no_title_bar(class_pattern)
+    if hl.plugin.hyprbars == nil then return end
+    K.no_title_count = (K.no_title_count or 0) + 1
+    hl.window_rule({
+        name = "kirkshell-user-no-title-" .. K.no_title_count,
+        match = { class = class_pattern },
+        ["hyprbars:no_bar"] = true,
+    })
+end
+
+-- Quick tiling ----------------------------------------------------------------
+-- Meta+Left/Right: left or right half. Meta+Up/Down: top or bottom half.
+-- Combine them for a quarter (Meta+Left then Meta+Up: top left). The
+-- opposite key goes back one step, and back to where the window was.
+
+local tiles = {}
+
+-- The part of a monitor windows may use (without the panel), in layout
+-- coordinates.
+function K.work_area(mon)
+    local w, h = mon.width / mon.scale, mon.height / mon.scale
+    if mon.transform % 2 == 1 then w, h = h, w end
+    local r = mon.reserved or {}
+    local left, top, right, bottom = r.left or 0, r.top or 0, r.right or 0, r.bottom or 0
+    return { x = mon.x + left, y = mon.y + top, w = w - left - right, h = h - top - bottom }
+end
+
+local function same_box(a, b)
+    return a and b and math.abs(a.x - b.x) <= 2 and math.abs(a.y - b.y) <= 2
+        and math.abs(a.w - b.w) <= 2 and math.abs(a.h - b.h) <= 2
+end
+
+local function place(win, box)
+    hl.dispatch(hl.dsp.window.resize({ x = math.floor(box.w), y = math.floor(box.h), window = win }))
+    hl.dispatch(hl.dsp.window.move({ x = math.floor(box.x), y = math.floor(box.y), window = win }))
+end
+
+-- The window's contents box for a tile: the frame (title bar, border) must
+-- fit inside the tile too.
+local function tile_box(area, h, v)
+    local x, w = area.x, area.w
+    if h == "left" then w = area.w / 2 elseif h == "right" then x, w = area.x + area.w / 2, area.w / 2 end
+    local y, ht = area.y, area.h
+    if v == "top" then ht = area.h / 2 elseif v == "bottom" then y, ht = area.y + area.h / 2, area.h / 2 end
+    local f = K.frame
+    return { x = x + f.side, y = y + f.top, w = w - 2 * f.side, h = ht - f.top - f.side }
+end
+
+function K.quick_tile(dir)
+    local win = hl.get_active_window()
+    if not win then return noop() end
+    if not win.floating then
+        -- a tiled window: swap it with its neighbour, as before
+        hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        return noop()
+    end
+    local mon = win.monitor or hl.get_active_monitor()
+    if not mon then return noop() end
+    if (win.fullscreen or 0) ~= 0 then
+        hl.dispatch(hl.dsp.window.fullscreen({ window = win, mode = "maximized", action = "unset" }))
+    end
+
+    local now = { x = win.at.x, y = win.at.y, w = win.size.x, h = win.size.y }
+    local t = tiles[win.address]
+    -- moved or resized by hand since: start over from where it is now
+    if t and not same_box(t.box, now) then t = nil end
+    t = t or { restore = now }
+
+    -- the opposite direction undoes a half, the same one sets it
+    local opposite = { left = "right", right = "left", top = "bottom", bottom = "top" }
+    local function step(current, want)
+        if current == opposite[want] then return nil end
+        return want
+    end
+    if dir == "left" or dir == "right" then
+        t.h = step(t.h, dir)
+    elseif dir == "up" then
+        t.v = step(t.v, "top")
+    elseif dir == "down" then
+        t.v = step(t.v, "bottom")
+    end
+
+    if t.h == nil and t.v == nil then
+        tiles[win.address] = nil
+        place(win, t.restore)
+        return noop()
+    end
+    t.box = tile_box(K.work_area(mon), t.h, t.v)
+    tiles[win.address] = t
+    place(win, t.box)
+    return noop()
+end
+
+hl.on("window.close", function(win)
+    if win then tiles[win.address] = nil end
+end)

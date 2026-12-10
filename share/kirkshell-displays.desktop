@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Display Settings
+GenericName=Screens
+Comment=Turn screens on and off, and set their resolution, scale and layout
+Icon=preferences-desktop-display
+Exec="@KIRKSHELL@/bin/kirkshell" displays
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=display;screen;monitor;resolution;refresh;scale;rotation;orientation;mirror;projector;external;
+OnlyShowIn=Hyprland;

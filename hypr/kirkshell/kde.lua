@@ -124,8 +124,14 @@ function M.keyboard()
     return kb
 end
 
+-- Hyprland's name for an input device: lower case, with dashes for spaces
+-- and commas.
+function M.device_name(name)
+    return (tostring(name):lower():gsub("[ \n,]", "-"))
+end
+
 -- Per-device mouse and touchpad settings Plasma saved, as Hyprland device
--- settings. Hyprland names devices in lower case with dashes for spaces.
+-- settings. Plasma keeps them under [Libinput][vendor][product][name].
 function M.pointer_devices()
     local i = M.read("kcminputrc")
     local devices = {}
@@ -133,7 +139,7 @@ function M.pointer_devices()
         local parts = {}
         for part in (group .. "]["):gmatch("(.-)%]%[") do table.insert(parts, part) end
         if parts[1] == "Libinput" and #parts >= 4 then
-            local name = table.concat(parts, "][", 4):lower():gsub("[ \n]", "-")
+            local name = M.device_name(table.concat(parts, "][", 4))
             local d = { name = name }
             local function flag(key, field)
                 local v = M.bool(keys[key], nil)
@@ -145,8 +151,9 @@ function M.pointer_devices()
             flag("LeftHanded", "left_handed")
             flag("MiddleButtonEmulation", "middle_button_emulation")
             flag("TapAndDrag", "tap_and_drag")
-            flag("TapDragLock", "drag_lock")
             flag("Enabled", "enabled")
+            local lock = M.bool(keys["TapDragLock"], nil)
+            if lock ~= nil then d.drag_lock = lock and 1 or 0 end
             local accel = tonumber(keys["PointerAcceleration"] or "")
             if accel then d.sensitivity = math.max(-1, math.min(1, accel)) end
             local profile = keys["PointerAccelerationProfile"]
@@ -155,6 +162,8 @@ function M.pointer_devices()
             if scroll then d.scroll_factor = scroll end
             local click = keys["ClickMethod"]
             if click == "2" then d.clickfinger_behavior = true elseif click == "1" then d.clickfinger_behavior = false end
+            local method = ({ ["0"] = "no_scroll", ["1"] = "2fg", ["2"] = "edge", ["4"] = "on_button_down" })[keys["ScrollMethod"] or ""]
+            if method then d.scroll_method = method end
             if keys["LmrTapButtonMap"] ~= nil then
                 d.tap_button_map = M.bool(keys["LmrTapButtonMap"], false) and "lmr" or "lrm"
             end
@@ -166,15 +175,27 @@ function M.pointer_devices()
     return devices
 end
 
--- Small helper: the first number found under "key" in Kirkshell's
--- settings.json (Kirkshell keeps this file simple, so this is enough).
+-- Kirkshell's own settings (~/.config/kirkshell/settings.json, which the
+-- panel writes), or an empty table.
+local settings_cache = nil
+function M.settings()
+    if settings_cache == nil then
+        local json = require("kirkshell.json")
+        local s = json.read(config_home .. "/kirkshell/settings.json")
+        settings_cache = type(s) == "table" and s or {}
+    end
+    return settings_cache
+end
+
 function M.setting_number(key, default)
-    local f = io.open(config_home .. "/kirkshell/settings.json", "r")
-    if not f then return default end
-    local text = f:read("a") or ""
-    f:close()
-    local n = text:match('"' .. key .. '"%s*:%s*(%-?%d+)')
-    return tonumber(n) or default
+    local v = M.settings()[key]
+    return type(v) == "number" and v or default
+end
+
+function M.setting_bool(key, default)
+    local v = M.settings()[key]
+    if type(v) == "boolean" then return v end
+    return default
 end
 
 return M

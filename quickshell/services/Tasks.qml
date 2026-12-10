@@ -32,8 +32,15 @@ Singleton {
         return w && w.title ? w.title : "";
     }
 
+    // The shell's own windows show as their entries in the app launcher
+    readonly property var ownWindows: ({ "Display Settings": "kirkshell-displays" })
+
     function entryOf(t) {
         const id = appIdOf(t);
+        if (id === "org.quickshell" && ownWindows[titleOf(t)]) {
+            const e = DesktopEntries.byId(ownWindows[titleOf(t)]);
+            if (e) return e;
+        }
         return id ? DesktopEntries.heuristicLookup(id) : null;
     }
 

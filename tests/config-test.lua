@@ -1,0 +1,455 @@
+-- Runs Kirkshell's Hyprland config against a pretend Hyprland and checks
+-- what it does: touchpads, title bars, screens and the lid, quick tiling.
+--   lua tests/config-test.lua        (Lua 5.5, from the repository folder)
+
+local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/[^/]*$") or "."
+local tmp = os.tmpname()
+os.remove(tmp)
+os.execute("mkdir -p '" .. tmp .. "'")
+
+local failures, checks = 0, 0
+local function check(cond, what)
+    checks = checks + 1
+    if not cond then
+        failures = failures + 1
+        print("FAIL: " .. what)
+    end
+end
+
+local function write(path, text)
+    os.execute("mkdir -p '" .. path:match("^(.*)/[^/]*$") .. "'")
+    local f = assert(io.open(path, "w"))
+    f:write(text)
+    f:close()
+end
+
+-- Files the config reads from the system, redirected to test copies
+local fake_files = {}
+local real_open = io.open
+io.open = function(path, mode)
+    if fake_files[path] ~= nil then
+        if fake_files[path] == false then return nil, "missing" end
+        return real_open(fake_files[path], mode)
+    end
+    return real_open(path, mode)
+end
+local real_popen = io.popen
+io.popen = function(cmd, mode)
+    if cmd:match("/proc/acpi/button/lid") then
+        return real_popen("cat '" .. (fake_files["lid"] or "/dev/null") .. "' 2>/dev/null", mode)
+    end
+    return real_popen(cmd, mode)
+end
+
+local env = {
+    HOME = tmp .. "/home",
+    XDG_CONFIG_HOME = tmp .. "/home/.config",
+    XDG_STATE_HOME = tmp .. "/home/.local/state",
+}
+local real_getenv = os.getenv
+os.getenv = function(name)
+    if env[name] ~= nil then return env[name] or nil end
+    if name == "XDG_CONFIG_DIRS" then return tmp .. "/etc-xdg" end
+    return real_getenv(name)
+end
+
+package.path = repo .. "/hypr/?.lua;?.lua;" .. package.path
+
+-- The pretend Hyprland -------------------------------------------------------
+
+local H -- what the config did, reset for each load
+
+local function dispatcher(name)
+    return function(args) return { dsp = name, args = args } end
+end
+local function namespace(prefix)
+    return setmetatable({}, {
+        __index = function(t, k)
+            local v = dispatcher(prefix .. k)
+            rawset(t, k, v)
+            return v
+        end,
+    })
+end
+
+local function new_hl(state)
+    local hl = {}
+    hl.version = function() return "0.57.2" end
+    hl.config = function(t) table.insert(H.config, t) end
+    hl.monitor = function(t) table.insert(H.monitors, t) end
+    hl.window_rule = function(t) table.insert(H.window_rules, t); return t end
+    hl.layer_rule = function(t) return t end
+    hl.workspace_rule = function(t) return t end
+    hl.bind = function(keys, fn, opts) H.binds[keys] = { fn = fn, opts = opts } end
+    hl.unbind = function() end
+    hl.define_submap = function(name, fn) fn() end
+    hl.on = function(event, fn)
+        H.events[event] = H.events[event] or {}
+        table.insert(H.events[event], fn)
+    end
+    hl.device = function(t) H.devices[t.name] = t end
+    hl.gesture = function() end
+    hl.curve = function() end
+    hl.animation = function() end
+    hl.exec_cmd = function(cmd) table.insert(H.exec, cmd) end
+    hl.dispatch = function(d) table.insert(H.dispatched, d) end
+    hl.get_monitors = function() return state.monitors or {} end
+    hl.get_active_monitor = function() return (state.monitors or {})[1] end
+    hl.get_active_window = function() return state.active_window end
+    hl.get_window = function() return state.active_window end
+    hl.get_windows = function() return {} end
+    hl.get_workspaces = function() return {} end
+    hl.get_active_workspace = function() return { id = 1, special = false } end
+    hl.dsp = namespace("")
+    hl.dsp.window = namespace("window.")
+    hl.dsp.no_op = function() return { dsp = "no_op" } end
+    hl.plugin = {
+        load = function(path) table.insert(H.plugins, path) end,
+    }
+    if state.hyprbars then
+        hl.plugin.hyprbars = {
+            add_button = function(t) table.insert(H.buttons, t) end,
+            set_title = function() end,
+        }
+    end
+    return hl
+end
+
+-- Load the whole config the way Hyprland does: a fresh state each time.
+local function load_config(state)
+    H = { config = {}, monitors = {}, window_rules = {}, binds = {}, events = {}, devices = {},
+          exec = {}, dispatched = {}, plugins = {}, buttons = {} }
+    for name in pairs(package.loaded) do
+        if name:match("^kirkshell") or name:match("hyprland$") then package.loaded[name] = nil end
+    end
+    _G.hl = new_hl(state or {})
+    _G.kirkshell = nil
+    local ok, err = pcall(dofile, repo .. "/hypr/hyprland.lua")
+    check(ok, "config loads: " .. tostring(err))
+    return H
+end
+
+local function config_value(path)
+    -- last value set for a dotted path such as "general.gaps_out"
+    local found
+    for _, t in ipairs(H.config) do
+        local v = t
+        for part in path:gmatch("[^.]+") do
+            if type(v) ~= "table" then v = nil break end
+            v = v[part]
+        end
+        if v ~= nil then found = v end
+    end
+    return found
+end
+
+local function rule_named(name)
+    for _, r in ipairs(H.window_rules) do
+        if r.name == name then return r end
+    end
+end
+
+local function monitor(name, desc, enabled, extra)
+    local m = { name = name, description = desc, enabled = enabled ~= false, x = 0, y = 0,
+                width = 1440, height = 900, scale = 1, transform = 0,
+                reserved = { top = 0, right = 0, bottom = 44, left = 0 } }
+    for k, v in pairs(extra or {}) do m[k] = v end
+    return m
+end
+
+local function fire(event, ...)
+    for _, fn in ipairs(H.events[event] or {}) do fn(...) end
+end
+
+local function rules_for(output)
+    local list = {}
+    for _, r in ipairs(H.monitors) do
+        if r.output == output then table.insert(list, r) end
+    end
+    return list
+end
+local function last_rule_for(output)
+    local list = rules_for(output)
+    return list[#list]
+end
+
+-- 1. A plain start ------------------------------------------------------------
+load_config({})
+check(rule_named("kirkshell-float") ~= nil, "windows float by default")
+check(config_value("general.gaps_out") == 0, "no gaps when floating")
+check(#H.plugins == 0, "no title bar plugin loaded when none is built")
+check(H.binds["switch:on:Lid Switch"] ~= nil and H.binds["switch:on:Lid Switch"].opts.locked, "lid close is bound, also when locked")
+check(H.binds["switch:off:Lid Switch"] ~= nil, "lid open is bound")
+check(H.binds["SUPER + Left"] ~= nil, "Meta+Left is bound")
+
+-- 2. Tiling instead ------------------------------------------------------------
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true, "desktops": 3 }')
+load_config({})
+check(rule_named("kirkshell-float") == nil, "tiling setting: windows do not all float")
+check(rule_named("kirkshell-no-maximize-requests") ~= nil, "tiling setting: maximize requests ignored")
+check(kirkshell.desktops == 3, "desktops setting read")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
+-- 3. Touchpads -------------------------------------------------------------------
+write(tmp .. "/proc-input", [[
+I: Bus=0003 Vendor=05ac Product=0291 Version=0111
+N: Name="Apple Inc. Apple Internal Keyboard / Trackpad"
+P: Phys=usb-0000:00:14.0-5/input0
+H: Handlers=sysrq kbd leds event4
+B: PROP=0
+B: EV=120013
+B: KEY=10000 0 0 0 1007b00011007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe
+
+I: Bus=0003 Vendor=05ac Product=0291 Version=0111
+N: Name="bcm5974"
+P: Phys=usb-0000:00:14.0-5/input2
+H: Handlers=event7 mouse0
+B: PROP=5
+B: EV=b
+B: KEY=e520 10000 0 0 0 0
+B: ABS=663800013000003
+
+I: Bus=0011 Vendor=0002 Product=0007 Version=01b1
+N: Name="SynPS/2 Synaptics TouchPad"
+H: Handlers=mouse1 event8
+B: PROP=5
+B: EV=b
+B: KEY=e520 10000 0 0 0 0
+B: ABS=660800011000003
+
+I: Bus=0018 Vendor=04f3 Product=2a1c Version=0100
+N: Name="ELAN, Inc. Touchscreen"
+H: Handlers=event9
+B: PROP=2
+B: EV=b
+B: KEY=400 0 0 0 0 0
+B: ABS=3273800000000003
+
+I: Bus=0019 Vendor=0000 Product=0005 Version=0000
+N: Name="Lid Switch"
+H: Handlers=event0
+B: PROP=0
+B: EV=21
+B: SW=1
+]])
+write(tmp .. "/quirks", [[
+# >>> kirkus: ignore the physical clicks of touchpad 05ac:0291
+[kirkus ignore clicks 05ac:0291]
+MatchUdevType=touchpad
+MatchVendor=0x05AC
+MatchProduct=0x0291
+AttrEventCode=-BTN_LEFT;-BTN_RIGHT;-BTN_MIDDLE;
+# <<< kirkus
+]])
+write(env.XDG_CONFIG_HOME .. "/kcminputrc", [[
+[Libinput][1452][657][bcm5974]
+NaturalScroll=true
+TapToClick=false
+PointerAcceleration=0.400
+ScrollMethod=1
+
+[Libinput][1267][10780][ELAN, Inc. Touchpad]
+TapToClick=true
+TapDragLock=true
+]])
+fake_files["/proc/bus/input/devices"] = tmp .. "/proc-input"
+fake_files["/etc/libinput/local-overrides.quirks"] = tmp .. "/quirks"
+load_config({})
+local pad = H.devices["bcm5974"]
+check(pad ~= nil, "MacBook touchpad gets settings")
+if pad then
+    check(pad.tap_to_click == true, "ignored physical clicks keep tap to click on")
+    check(pad.natural_scroll == true, "Plasma's natural scrolling carried over")
+    check(pad.clickfinger_behavior == true, "Apple touchpad: two-finger click is a right click")
+    check(math.abs((pad.sensitivity or 0) - 0.4) < 1e-9, "pointer speed carried over")
+    check(pad.scroll_method == "2fg", "scroll method carried over")
+end
+check(H.devices["synps/2-synaptics-touchpad"] == nil, "other touchpads keep Hyprland's defaults")
+check(H.devices["elan--inc.-touchscreen"] == nil, "touch screens are not touchpads")
+local elan = H.devices["elan--inc.-touchpad"]
+check(elan ~= nil and elan.tap_to_click == true and elan.drag_lock == 1, "names with commas match Hyprland's")
+check(H.devices["apple-inc.-apple-internal-keyboard-/-trackpad"] == nil, "keyboards are left alone")
+
+-- the old Kirkus setting (every touchpad)
+write(tmp .. "/quirks", "# >>> kirkus: ignore physical touchpad clicks (System Settings > Touchpad Clicks)\n[x]\n# <<< kirkus\n")
+load_config({})
+check(H.devices["synps/2-synaptics-touchpad"] and H.devices["synps/2-synaptics-touchpad"].tap_to_click == true,
+    "old Kirkus setting: every touchpad keeps tap to click")
+fake_files["/etc/libinput/local-overrides.quirks"] = false
+os.remove(env.XDG_CONFIG_HOME .. "/kcminputrc")
+
+-- 4. Title bars ------------------------------------------------------------------
+local plugin_dir = env.XDG_STATE_HOME .. "/kirkshell/plugins"
+write(plugin_dir .. "/hyprbars.so", "\127ELF pretend")
+write(plugin_dir .. "/hyprbars.version", "0.57.1\nold\n")
+load_config({})
+check(#H.plugins == 0, "a title bar plugin built for another Hyprland is not loaded")
+write(plugin_dir .. "/hyprbars.version", "0.57.2\nkey\n")
+load_config({})
+check(H.plugins[1] == plugin_dir .. "/hyprbars.so", "the title bar plugin is loaded")
+check(#H.buttons == 0, "buttons wait for the plugin")
+-- the plugin reloads the config once it is in
+load_config({ hyprbars = true })
+check(#H.buttons == 3, "three title bar buttons")
+if #H.buttons == 3 then
+    check(H.buttons[1].action:match("kirkshell%.close%(%)"), "rightmost button closes")
+    check(H.buttons[2].action:match("kirkshell%.toggle_maximize%(%)"), "middle button maximizes")
+    check(H.buttons[3].action:match("kirkshell%.minimize%(%)"), "left button minimizes")
+end
+check(config_value("plugin.hyprbars.bar_height") == 30, "title bar height set")
+check(config_value("plugin.hyprbars.on_double_click"):match("toggle_maximize"), "double click maximizes")
+local inactive = rule_named("kirkshell-title-inactive")
+check(inactive and inactive.match.focus == false and inactive["hyprbars:title_color"], "background windows get a dim title")
+check(kirkshell.frame.top == 31 and kirkshell.frame.side == 1, "frame size known for quick tiling")
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
+load_config({})
+check(#H.plugins == 0, "titleBars false: no plugin")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
+-- 5. Screens and the lid ---------------------------------------------------------
+local lid = tmp .. "/lid"
+fake_files["/proc/acpi/button/lid/LID0/state"] = lid
+fake_files["lid"] = lid
+local laptop = monitor("eDP-1", "Apple Computer Inc Color LCD")
+local dell = monitor("HDMI-A-1", "Dell Inc. DELL U2419H 7XKJ123", true, { x = 1440, width = 1920, height = 1080 })
+
+-- lid open, both on: nothing to change
+write(lid, "state:      open\n")
+local state = { monitors = { laptop, dell } }
+load_config(state)
+check(#H.monitors == 1 and H.monitors[1].output == "", "lid open, nothing saved: only the default screen rule")
+
+-- closing the lid turns the laptop screen off, the Dell stays on
+H.binds["switch:on:Lid Switch"].fn()
+local r = last_rule_for("eDP-1")
+check(r and r.disabled == true, "lid closed with a screen connected: laptop screen off")
+check(#rules_for("HDMI-A-1") == 0, "lid closed: the other screen is left as it is")
+
+-- Hyprland then reports the laptop screen gone; nothing changes back
+laptop.enabled = false
+fire("monitor.removed", laptop)
+check(last_rule_for("eDP-1").disabled == true, "laptop screen stays off while the lid is closed")
+
+-- opening the lid brings it back
+H.binds["switch:off:Lid Switch"].fn()
+r = last_rule_for("eDP-1")
+check(r and r.disabled == false and r.position == "auto", "lid opened: laptop screen back on")
+laptop.enabled = true
+
+-- unplugging the other screen with the lid closed turns the laptop screen on
+write(lid, "state:      closed\n")
+load_config({ monitors = { laptop, dell } })
+r = last_rule_for("eDP-1")
+check(r and r.disabled == true, "config (re)loaded with the lid closed: laptop screen off")
+laptop.enabled = false
+state = { monitors = { laptop } }
+_G.hl.get_monitors = function() return state.monitors end
+fire("monitor.removed", dell)
+r = last_rule_for("eDP-1")
+check(r and r.disabled == false, "lid closed, last other screen unplugged: laptop screen on again")
+laptop.enabled = true
+
+-- lid closed without another screen: laptop screen stays on (the computer sleeps)
+load_config({ monitors = { laptop } })
+check(#rules_for("eDP-1") == 0, "lid closed, no other screen: nothing changes")
+
+-- saved settings: the Dell turned off, so closing the lid keeps the laptop on
+write(lid, "state:      open\n")
+write(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json", [[{
+  "outputs": {
+    "Dell Inc. DELL U2419H 7XKJ123": { "name": "HDMI-A-1", "description": "Dell Inc. DELL U2419H 7XKJ123",
+      "enabled": false, "mode": "1920x1080@60", "scale": 1.25, "transform": 0 }
+  },
+  "layouts": {}
+}]])
+load_config({ monitors = { laptop, dell } })
+local startup = H.monitors[2]
+check(startup and startup.output == "desc:Dell Inc. DELL U2419H 7XKJ123" and startup.disabled == true and startup.scale == 1.25,
+    "saved screen settings are in place before the screens appear")
+r = last_rule_for("HDMI-A-1")
+check(r and r.disabled == true and r.mode == "1920x1080@60" and r.scale == 1.25, "a screen turned off in Display Settings stays off")
+H.binds["switch:on:Lid Switch"].fn()
+check(#rules_for("eDP-1") == 0, "lid closed, the other screen is off: laptop screen stays on")
+
+-- saved layout for the two screens together
+write(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json", [[{
+  "outputs": {
+    "Dell Inc. DELL U2419H 7XKJ123": { "name": "HDMI-A-1", "description": "Dell Inc. DELL U2419H 7XKJ123", "enabled": true },
+    "Apple Computer Inc Color LCD": { "name": "eDP-1", "description": "Apple Computer Inc Color LCD", "enabled": true, "scale": 1.5 }
+  },
+  "layouts": {
+    "Apple Computer Inc Color LCD|Dell Inc. DELL U2419H 7XKJ123": {
+      "Dell Inc. DELL U2419H 7XKJ123": { "x": 0, "y": 0 },
+      "Apple Computer Inc Color LCD": { "x": 1920, "y": 300 }
+    }
+  }
+}]])
+load_config({ monitors = { laptop, dell } })
+check(last_rule_for("HDMI-A-1").position == "0x0", "saved arrangement: Dell on the left")
+check(last_rule_for("eDP-1").position == "1920x300" and last_rule_for("eDP-1").scale == 1.5, "saved arrangement and scale: laptop on the right")
+-- with the lid closed the laptop screen is off and the Dell takes its own place
+H.binds["switch:on:Lid Switch"].fn()
+check(last_rule_for("eDP-1").disabled == true, "saved settings: lid still turns the laptop screen off")
+check(last_rule_for("HDMI-A-1").position == "auto", "Dell alone: placed automatically")
+
+-- never every screen off
+write(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json", [[{ "outputs": {
+  "Dell Inc. DELL U2419H 7XKJ123": { "name": "HDMI-A-1", "enabled": false },
+  "Apple Computer Inc Color LCD": { "name": "eDP-1", "enabled": false } } }]])
+load_config({ monitors = { laptop, dell } })
+check(last_rule_for("eDP-1").disabled == false and last_rule_for("HDMI-A-1").disabled == false, "never turns every screen off")
+
+-- mirroring
+write(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json", [[{ "outputs": {
+  "Dell Inc. DELL U2419H 7XKJ123": { "name": "HDMI-A-1", "enabled": true, "mirror": "Apple Computer Inc Color LCD" } } }]])
+write(lid, "state:      open\n")
+load_config({ monitors = { laptop, dell } })
+check(last_rule_for("HDMI-A-1").mirror == "eDP-1", "a screen can show the same as another")
+
+-- two screens of the same model without serial numbers
+local a = monitor("DP-1", "Acme Display", true)
+local b = monitor("DP-2", "Acme Display", true)
+local keys = kirkshell.screen_keys({ a, b })
+check(keys["DP-1"] == "Acme Display (DP-1)" and keys["DP-2"] == "Acme Display (DP-2)", "same-model screens told apart")
+check(kirkshell.layout_key({ "b", "a" }) == "a|b", "layout key sorted")
+-- byte order, the same as Display Settings uses (capitals before small letters)
+check(kirkshell.layout_key({ "apple LCD", "Dell U2419H", "Dell" }) == "Dell|Dell U2419H|apple LCD", "layout key sorted byte by byte")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json")
+
+-- 6. Quick tiling ---------------------------------------------------------------
+local win = { address = "0xabc", floating = true, fullscreen = 0, at = { x = 100, y = 120 }, size = { x = 800, y = 600 },
+              monitor = monitor("eDP-1", "Apple Computer Inc Color LCD") }
+load_config({ hyprbars = true, monitors = { win.monitor }, active_window = win })
+local function last_geometry()
+    local size, pos
+    for _, d in ipairs(H.dispatched) do
+        if d.dsp == "window.resize" then size = d.args end
+        if d.dsp == "window.move" and d.args.x then pos = d.args end
+    end
+    return pos, size
+end
+H.binds["SUPER + Left"].fn()
+local pos, size = last_geometry()
+-- work area 1440 x 856 (panel 44 at the bottom); frame: 31 on top, 1 at the sides
+check(pos and pos.x == 1 and pos.y == 31 and size.x == 718 and size.y == 824, "Meta+Left: left half")
+win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
+H.binds["SUPER + Up"].fn()
+pos, size = last_geometry()
+check(pos and pos.x == 1 and pos.y == 31 and size.x == 718 and size.y == 396, "then Meta+Up: top left quarter")
+win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
+H.binds["SUPER + Down"].fn()
+pos, size = last_geometry()
+check(pos and size.y == 824, "then Meta+Down: back to the left half")
+win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
+H.binds["SUPER + Right"].fn()
+pos, size = last_geometry()
+check(pos and pos.x == 100 and pos.y == 120 and size.x == 800 and size.y == 600, "then Meta+Right: back where it was")
+-- a tiled window is moved in the layout instead
+win.floating = false
+H.dispatched = {}
+H.binds["SUPER + Left"].fn()
+check(H.dispatched[1] and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.direction == "left", "tiled window: moved left in the layout")
+
+if tmp:match("^/tmp/lua_") then os.execute("rm -rf '" .. tmp .. "'") end
+print(string.format("%d checks, %d failed", checks, failures))
+os.exit(failures == 0 and 0 or 1)

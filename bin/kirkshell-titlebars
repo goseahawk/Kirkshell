@@ -1,0 +1,131 @@
+#!/bin/bash
+# Window title bars: builds Hyprland's title bar plugin (hyprbars, from
+# github.com/hyprwm/hyprland-plugins) for the Hyprland installed on this
+# computer. A plugin only works with the Hyprland it was built for, so this
+# runs again after Hyprland updates.
+#
+#   kirkshell-titlebars build     build it if it is missing or out of date
+#   kirkshell-titlebars rebuild   build it again anyway
+#   kirkshell-titlebars status    say whether it is ready
+#   kirkshell-titlebars check     at login: is it ready? (removes an outdated one)
+#   kirkshell-titlebars session   in a session: build if needed, then reload
+
+set -u
+
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kirkshell
+DIR=$STATE/plugins
+SRC=${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins
+REPO=${KIRKSHELL_PLUGINS_REPO:-https://github.com/hyprwm/hyprland-plugins.git}
+PC=/usr/share/pkgconfig/hyprland.pc
+VERSION_H=/usr/include/hyprland/src/version.h
+
+say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
+
+# What a build has to match: Hyprland's version, the commit it was built
+# from, and the Hyprland program itself (changes when it is rebuilt).
+installed() {
+    local version commit hyprland
+    [ -r "$PC" ] && [ -r "$VERSION_H" ] || return 1
+    version=$(sed -n 's/^Version: *//p' "$PC")
+    commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\(.*\)"/\1/p' "$VERSION_H")
+    hyprland=$(command -v Hyprland) || return 1
+    [ -n "$version" ] && [ -n "$commit" ] || return 1
+    printf '%s\n%s %s\n' "$version" "$commit" "$(stat -Lc '%s-%Y' "$hyprland")"
+}
+
+up_to_date() {
+    local want
+    want=$(installed) || return 1
+    [ -s "$DIR/hyprbars.so" ] && [ -f "$DIR/hyprbars.version" ] && [ "$(cat "$DIR/hyprbars.version")" = "$want" ]
+}
+
+missing_tools() {
+    local tool missing=()
+    for tool in g++ make pkg-config git; do
+        command -v "$tool" >/dev/null || missing+=("$tool")
+    done
+    printf '%s\n' "${missing[@]}"
+}
+
+build() {
+    local force=$1 want commit pin
+    if [ "$force" = 0 ] && up_to_date; then
+        say "Title bars are ready."
+        return 0
+    fi
+    if ! want=$(installed); then
+        echo "Title bars: Hyprland's development files are missing (they come with the hyprland package)." >&2
+        return 2
+    fi
+    if [ -n "$(missing_tools)" ]; then
+        echo "Title bars need a compiler. Install it with:  sudo pacman -S --needed gcc make pkgconf git" >&2
+        return 2
+    fi
+    mkdir -p "$DIR" "$(dirname "$SRC")"
+
+    # One build at a time
+    exec 9>"$DIR/.lock"
+    if ! flock -n 9; then
+        say "Title bars are being built already; waiting for that..."
+        flock 9
+        if up_to_date; then return 0; fi
+    fi
+
+    say "Building window title bars for Hyprland $(head -1 <<<"$want") (takes a minute or two)..."
+    commit=$(sed -n '2s/ .*//p' <<<"$want")
+
+    # The plugin source: the newest, then the version made for this Hyprland
+    if [ -d "$SRC/.git" ]; then
+        git -C "$SRC" fetch -q --depth 1 origin HEAD && git -C "$SRC" checkout -q --detach FETCH_HEAD
+    else
+        git clone -q --depth 1 "$REPO" "$SRC"
+    fi || { echo "Title bars: could not download the plugin source from $REPO" >&2; return 1; }
+    pin=$(awk -F'"' -v c="$commit" '$2 == c { print $4; exit }' "$SRC/hyprpm.toml" 2>/dev/null)
+    if [ -n "$pin" ] && [ "$(git -C "$SRC" rev-parse HEAD)" != "$pin" ]; then
+        { git -C "$SRC" fetch -q --depth 1 origin "$pin" && git -C "$SRC" checkout -q --detach FETCH_HEAD; } ||
+            { echo "Title bars: could not download the plugin version for this Hyprland" >&2; return 1; }
+    fi
+
+    rm -f "$SRC/hyprbars/hyprbars.so"
+    if ! nice -n 10 make -C "$SRC/hyprbars" > "$DIR/build.log" 2>&1 || [ ! -s "$SRC/hyprbars/hyprbars.so" ]; then
+        echo "Title bars: the build failed. What went wrong is in $DIR/build.log:" >&2
+        tail -n 15 "$DIR/build.log" >&2
+        return 1
+    fi
+    # Replace the old one in one step: a running Hyprland keeps using its copy.
+    cp "$SRC/hyprbars/hyprbars.so" "$DIR/hyprbars.so.new" && mv -f "$DIR/hyprbars.so.new" "$DIR/hyprbars.so" &&
+        printf '%s\n' "$want" > "$DIR/hyprbars.version" || return 1
+    rm -f "$DIR"/.failed-*
+    say "Title bars are ready."
+}
+
+case "${1:-build}" in
+    build) build 0 ;;
+    rebuild) build 1 ;;
+    status)
+        if up_to_date; then echo "Title bars are ready."
+        elif [ -s "$DIR/hyprbars.so" ]; then echo "Title bars were built for another Hyprland version; run: kirkshell titlebars build"; exit 1
+        else echo "Title bars are not built yet; run: kirkshell titlebars build"; exit 1; fi ;;
+    check)
+        # Before Hyprland starts: a build for another Hyprland must not be loaded.
+        up_to_date && exit 0
+        rm -f "$DIR/hyprbars.so" "$DIR/hyprbars.version"
+        exit 1 ;;
+    session)
+        # In a running session: build what is missing (after a Hyprland
+        # update) and have Hyprland load it. Says so, once, if it cannot.
+        up_to_date && exit 0
+        grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell/settings.json" && exit 0
+        # after a failure, try again a day later (says so at most once a day)
+        mark="$DIR/.failed-$(installed | head -1)"
+        [ -n "$(find "$mark" -mmin -1440 2>/dev/null)" ] && exit 0
+        if out=$(QUIET=1 build 0 2>&1); then
+            hyprctl reload >/dev/null 2>&1
+        else
+            mkdir -p "$DIR" && touch "$mark"
+            notify-send -a Kirkshell -i dialog-warning "Window title bars could not be set up" \
+                "$(printf '%s\n' "$out" | head -3)
+To try again, run in Konsole: kirkshell titlebars build" 2>/dev/null
+        fi ;;
+    *) echo "usage: kirkshell titlebars [build|rebuild|status]" >&2; exit 2 ;;
+esac

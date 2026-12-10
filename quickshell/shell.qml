@@ -14,6 +14,7 @@ import qs.lock
 import qs.logout
 import qs.switcher
 import qs.wallpaper
+import qs.displays
 
 // Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
@@ -38,6 +39,11 @@ ShellRoot {
     OsdWindow {}
     SwitcherWindow {}
     Lock {}
+
+    LazyLoader {
+        active: Ui.displaysOpen
+        DisplaySettings {}
+    }
 
     // Keyboard shortcuts, bound in Kirkshell's Hyprland config
     component Shortcut: GlobalShortcut {
@@ -130,6 +136,13 @@ ShellRoot {
         function logout(): void { Session.showLogout("logout"); }
         function shutdown(): void { Session.showLogout("shutdown"); }
         function reboot(): void { Session.showLogout("reboot"); }
+    }
+
+    // kirkshell displays: the Display Settings window
+    IpcHandler {
+        target: "displays"
+        function open(): void { Ui.openDisplays(); }
+        function close(): void { Ui.displaysOpen = false; }
     }
 
     IpcHandler {

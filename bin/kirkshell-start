@@ -36,6 +36,9 @@ for dir in ${XDG_CONFIG_DIRS:-/etc/xdg} "${XDG_CONFIG_HOME:-$HOME/.config}"; do
     done
 done
 
+# Window title bars: never load a build made for another Hyprland version
+"$KIRKSHELL_DIR/bin/kirkshell-titlebars" check >/dev/null 2>&1
+
 start-hyprland -- --config "$KIRKSHELL_DIR/hypr/hyprland.lua"
 status=$?
 
