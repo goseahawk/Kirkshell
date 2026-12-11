@@ -25,6 +25,9 @@ FloatingWindow {
     ]
     readonly property int current: Math.max(0, pages.findIndex(p => p.id === Ui.settingsPage))
 
+    // (a list left open belongs to the page before)
+    onCurrentChanged: dropLayer.close()
+
     onClosed: {
         displaysPage.closing();
         Ui.settingsOpen = false;

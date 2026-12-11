@@ -50,8 +50,10 @@ Your settings, the Kirkus theme and the packages stay.
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
   notifications), a clock with a calendar, and "Show Desktop".
 - Windows float, as in Plasma, with title bars to minimize, maximize and
-  close them. Double-click a title bar to maximize. Meta+arrow keys snap a
-  window to half or a quarter of the screen.
+  close them. Double-click a title bar to maximize. A maximized window floats
+  with a gap round it, like the panel. Meta+arrow keys snap a window to half
+  or a quarter of the screen. Apps that draw their own buttons, such as
+  Firefox and Chrome, get no second title bar.
 - Kirkshell Settings, for what System Settings can't change in Kirkshell:
   screens, touchpad, mouse, wallpaper, panel and windows.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
@@ -121,13 +123,20 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 
 - **Displays** (also Meta+P): screens, see below.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
-  natural scrolling, pointer and scrolling speed. Changes apply straight away.
+  natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
+  its own settings: choose one under **Device**. Changes apply straight away.
   Plasma keeps the same settings, so they follow you between the two
-  sessions. On Kirkus, **Physical clicks** can ignore a touchpad's stuck or
-  broken click; that applies from your next login.
+  sessions. As in Plasma, a touchpad you can press down to click does not
+  tap to click until you turn that on. On Kirkus, **Physical clicks** can
+  ignore a touchpad's stuck or broken click; that applies from your next
+  login.
 - **Desktop**: the wallpaper, the panel and its clock.
-- **Windows**: whether new windows float or tile, title bars, and the number
-  of virtual desktops.
+- **Windows**: whether new windows float or tile, whether maximized windows
+  keep a gap round them, title bars, and the number of virtual desktops.
+  Apps that draw their own minimize, maximize and close buttons get no title
+  bar from Kirkshell: the page lists them, and you can add an app or give
+  one its title bar back. Right-clicking an app in the task manager does the
+  same (**Show Title Bar**).
 
 Everything else (appearance, fonts, sound, network, Bluetooth and so on) is
 in System Settings, at the bottom of the list. Its Display, Touchpad and Mouse
@@ -176,6 +185,8 @@ You can also change them there; changes apply straight away:
 | `doNotDisturb` | `true` hides notifications as they come in |
 | `tiling` | `true` tiles windows side by side instead of floating them (`false`). Run `kirkshell reload` after changing it |
 | `titleBars` | `false` takes the title bars away (`true`). Run `kirkshell reload` after changing it |
+| `floatingMaximized` | `false` makes maximized windows fill the screen up to the panel, with no gap (`true`). Run `kirkshell reload` after changing it |
+| `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one after all, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
 
 Your own Hyprland settings and shortcuts go in
 `~/.config/kirkshell/hyprland.lua`. It has examples, and updates never change
@@ -193,6 +204,8 @@ the copy, and log out and in.
   it says. The title bars are made for your version of Hyprland. After a
   Hyprland update they are made again when you log in, which takes a minute
   or two; windows have no title bars until then.
+- A window has two sets of minimize, maximize and close buttons, or none:
+  right-click the app in the task manager and click **Show Title Bar**.
 - Kirkshell does not start, or a shortcut stopped working: log in to Plasma
   and run the install line again. It checks the settings, your own
   `hyprland.lua` included, and says what is wrong.

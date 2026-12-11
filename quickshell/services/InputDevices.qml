@@ -165,8 +165,20 @@ Singleton {
     // password (pkexec), and applies from the next login.
     function setClicksIgnored(dev, ignore) {
         if (!dev || clicker.running) return;
-        clicker.command = ["pkexec", "/usr/local/bin/kirk-touchpad-clicks-apply", "set",
-            String(dev.vendor), String(dev.product), ignore ? "ignore" : "use", dev.name];
+        // The other touchpads are passed on as they are: an earlier Kirkus
+        // ignored the clicks of every touchpad at once, and the first change
+        // replaces that with a setting for each touchpad it is given.
+        const command = ["pkexec", "/usr/local/bin/kirk-touchpad-clicks-apply", "set"];
+        const seen = {};
+        const add = (d, ign) => {
+            const id = d.vendor + ":" + d.product;
+            if (seen[id]) return;
+            seen[id] = true;
+            command.push(String(d.vendor), String(d.product), ign ? "ignore" : "use", d.name);
+        };
+        add(dev, ignore);
+        for (const d of root.touchpads) add(d, d.clicks_ignored === true);
+        clicker.command = command;
         clicker.running = true;
     }
 

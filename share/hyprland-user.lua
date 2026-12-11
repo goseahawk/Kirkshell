@@ -15,8 +15,10 @@
 -- Screens are set up in Kirkshell Settings (Meta+P). Settings saved there
 -- win over a screen rule here.
 
--- No title bar for an app that draws its own (its name is in: hyprctl clients):
--- kirkshell.no_title_bar("^(com.example.App)$")
+-- No title bar for an app that draws its own: easiest from the app's
+-- right-click menu in the panel (Show Title Bar), or in Kirkshell Settings >
+-- Windows. Or here, with a pattern for its name (see: hyprctl clients):
+-- kirkshell.no_title_bar("^(com\\.example\\..*)$")
 
 -- Gaps between windows (when you tile them):
 -- hl.config({ general = { gaps_in = 4, gaps_out = 8 } })

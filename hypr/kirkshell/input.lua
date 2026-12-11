@@ -20,8 +20,12 @@ hl.config({
         follow_mouse = 2,
         float_switch_override_focus = 0,
 
+        -- Like Plasma, a touchpad you can press down to click (nearly all
+        -- of them) does not tap to click unless that is turned on for it;
+        -- Kirkus turns it on for the laptop's own touchpad. (Hyprland on its
+        -- own would tap on every touchpad.)
         touchpad = {
-            tap_to_click = true,
+            tap_to_click = false,
             natural_scroll = false,
             disable_while_typing = true,
             clickfinger_behavior = false,
@@ -58,10 +62,11 @@ hl.config({
 -- share them: Kirkshell Settings saves them there, and so does Plasma's own
 -- System Settings. What Kirkshell does when nothing is saved:
 
--- (the same as the touchpad settings above and Hyprland's own defaults)
+-- (the same as Plasma's, which are libinput's: tapping is on only for a
+-- touchpad without a button, see apply_input_devices)
 K.touchpad_defaults = {
     enabled = true,
-    tap_to_click = true,
+    tap_to_click = false,
     tap_and_drag = true,
     drag_lock = 0,
     tap_button_map = "lrm",
@@ -102,11 +107,12 @@ end
 K.input_devices_file = "/proc/bus/input/devices"
 
 -- Touchpads and mice the kernel knows about: { name, vendor, product (four
--- hex digits), kind = "touchpad" or "mouse", clickpad }.
+-- hex digits), kind = "touchpad" or "mouse", clickpad, button }.
 --  * a touchpad tracks fingers (BTN_TOOL_FINGER) and is not a touch screen
 --    (INPUT_PROP_DIRECT); a clickpad is one you press down to click
 --    (INPUT_PROP_BUTTONPAD), like a MacBook's
---  * a mouse moves (REL_X and REL_Y) and has a left button (BTN_LEFT)
+--  * button: it has a left button (BTN_LEFT), clickpads included
+--  * a mouse moves (REL_X and REL_Y) and has a left button
 local function pointer_devices()
     local list = {}
     local f = io.open(K.input_devices_file, "r")
@@ -115,10 +121,11 @@ local function pointer_devices()
     local function finish()
         if dev.name and dev.key then
             local prop = dev.prop or "0"
+            dev.button = has_bit(dev.key, 0x110)
             if has_bit(dev.key, 0x145) and not has_bit(prop, 1) then
                 dev.kind = "touchpad"
                 dev.clickpad = has_bit(prop, 2)
-            elseif dev.rel and has_bit(dev.rel, 0) and has_bit(dev.rel, 1) and has_bit(dev.key, 0x110) then
+            elseif dev.rel and has_bit(dev.rel, 0) and has_bit(dev.rel, 1) and dev.button then
                 dev.kind = "mouse"
             end
             if dev.kind then table.insert(list, dev) end
@@ -172,13 +179,42 @@ local runtime = os.getenv("XDG_RUNTIME_DIR")
 if not runtime or runtime == "" then runtime = "/tmp" end
 K.input_state_file = runtime .. "/kirkshell-input.json"
 
+-- The names Hyprland gave the touchpads and mice plugged in now. It names a
+-- device like the kernel does, in small letters with dashes, and adds "-1",
+-- "-2"... to a name another device already has: some trackpads show up as
+-- two devices with one name.
+local function hyprland_pointers()
+    local names = {}
+    local ok, list = pcall(function() return hl.get_devices and hl.get_devices() end)
+    if not ok or type(list) ~= "table" then return names end
+    for _, dev in ipairs(list) do
+        local fine, kind, name = pcall(function() return dev.type, dev.name end)
+        if fine and kind == "pointer" and type(name) == "string" then table.insert(names, name) end
+    end
+    table.sort(names)
+    return names
+end
+
+local applied_for -- the devices the settings were last applied for
+
+local function copy(t)
+    local c = {}
+    for k, v in pairs(t) do c[k] = v end
+    return c
+end
+
 -- Apply the saved mouse and touchpad settings, plus what Plasma does without
 -- being told: Apple touchpads click with two fingers for a right click
 -- (libinput's own choice for them; Hyprland would use the bottom corner
--- instead). Runs when Hyprland starts and whenever Kirkshell Settings
--- changes something; also writes down what each device is set to.
+-- instead), and a touchpad without a button taps to click. Runs when
+-- Hyprland starts, when a touchpad or mouse is plugged in and whenever
+-- Kirkshell Settings changes something; also writes down what each device
+-- is set to.
 function kirkshell.apply_input_devices()
     local json = require("kirkshell.json")
+    local pointers = hyprland_pointers()
+    applied_for = table.concat(pointers, "\n")
+
     -- Saved settings by Hyprland's device name. Several can have the same
     -- name (another model with the same name, an old one): a device that is
     -- plugged in gets the ones saved for its own vendor and product, like
@@ -191,24 +227,44 @@ function kirkshell.apply_input_devices()
     end
 
     local ignored, ignore_all = ignored_clicks()
+    local found = pointer_devices()
+    -- touchpads first: a trackpad can also show up as a mouse of the same
+    -- name, which is the same thing and shares its settings
+    for i, dev in ipairs(found) do dev.order = i end
+    table.sort(found, function(a, b)
+        if a.kind ~= b.kind then return a.kind == "touchpad" end
+        return a.order < b.order
+    end)
+    local present, touchpad_ids = {}, {}
     local report = json.array()
-    for _, dev in ipairs(pointer_devices()) do
+    for _, dev in ipairs(found) do
         local name = kde.device_name(dev.name)
         local numbers = (tonumber(dev.vendor, 16) or "") .. ":" .. (tonumber(dev.product, 16) or "") .. ":"
         local saved = exact[numbers .. name] or devices[name] or { name = name }
-        local d = {}
-        for k, v in pairs(saved) do d[k] = v end
-        devices[name] = d
+        local d = copy(saved)
         local id = (dev.vendor or "") .. ":" .. (dev.product or "")
         local clicks_ignored = false
+        local defaults = copy(dev.kind == "touchpad" and K.touchpad_defaults or K.mouse_defaults)
         if dev.kind == "touchpad" then
-            if d.clickfinger_behavior == nil and (dev.vendor == "05ac" or dev.vendor == "004c") then
+            defaults.tap_to_click = not dev.button
+            if dev.vendor == "05ac" or dev.vendor == "004c" then defaults.clickfinger_behavior = true end
+            if d.clickfinger_behavior == nil and defaults.clickfinger_behavior then
                 d.clickfinger_behavior = true
             end
+            if d.tap_to_click == nil and defaults.tap_to_click then d.tap_to_click = true end
             clicks_ignored = ignore_all or ignored[id] == true
             if clicks_ignored then d.tap_to_click = true end
         end
-        local defaults = dev.kind == "touchpad" and K.touchpad_defaults or K.mouse_defaults
+        if present[name] then
+            -- another device of the same name, already set up
+            for k, v in pairs(d) do
+                if devices[name][k] == nil then devices[name][k] = v end
+            end
+        else
+            present[name] = true
+            devices[name] = d
+        end
+
         local now = {}
         for k, v in pairs(defaults) do
             if d[k] ~= nil then now[k] = d[k] else now[k] = v end
@@ -219,17 +275,33 @@ function kirkshell.apply_input_devices()
             if k ~= "name" then table.insert(saved_keys, k) end
         end
         table.sort(saved_keys)
-        table.insert(report, {
-            name = dev.name,
-            id = name,
-            kind = dev.kind,
-            vendor = tonumber(dev.vendor, 16) or 0,
-            product = tonumber(dev.product, 16) or 0,
-            clickpad = dev.clickpad == true,
-            clicks_ignored = clicks_ignored,
-            settings = now,
-            saved = saved_keys,
-        })
+        local key = id .. ":" .. name
+        if dev.kind == "touchpad" then touchpad_ids[key] = true end
+        if not (dev.kind == "mouse" and touchpad_ids[key]) then
+            table.insert(report, {
+                name = dev.name,
+                id = name,
+                kind = dev.kind,
+                vendor = tonumber(dev.vendor, 16) or 0,
+                product = tonumber(dev.product, 16) or 0,
+                clickpad = dev.clickpad == true,
+                clicks_ignored = clicks_ignored,
+                settings = now,
+                saved = saved_keys,
+            })
+        end
+    end
+
+    -- the names Hyprland added a number to get the same settings
+    for _, hname in ipairs(pointers) do
+        if not present[hname] then
+            local base = hname:match("^(.+)%-%d+$")
+            if base and present[base] then
+                local d = copy(devices[base])
+                d.name = hname
+                devices[hname] = d
+            end
+        end
     end
 
     for _, d in pairs(devices) do
@@ -248,6 +320,27 @@ function kirkshell.apply_input_devices()
 end
 
 kirkshell.apply_input_devices()
+
+-- Again once Hyprland has found the devices (it starts after reading its
+-- config), and when one is plugged in or out: Hyprland has no event for
+-- that, so look every two seconds whether its list changed (it only asks
+-- Hyprland; no files are read unless something changed).
+local function watch_devices()
+    hl.timer(function()
+        if table.concat(hyprland_pointers(), "\n") ~= applied_for then
+            kirkshell.apply_input_devices()
+        end
+    end, { timeout = 2000, type = "repeat" })
+end
+-- (The timer only once Hyprland runs: when it just checks the config,
+-- `Hyprland --verify-config`, a timer makes it crash on the way out.)
+if #(hl.get_monitors() or {}) > 0 then
+    watch_devices() -- the config was reloaded
+end
+hl.on("hyprland.start", function()
+    kirkshell.apply_input_devices()
+    watch_devices()
+end)
 
 -- Swipe three or four fingers sideways to change virtual desktop.
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })

@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.common
+import qs.services
 
 // How windows open, their title bars and the virtual desktops. Hyprland
 // reads these when its settings load, so it reloads them after a change.
@@ -13,6 +15,32 @@ SettingsPage {
     description: "How windows open, their title bars and the virtual desktops."
 
     readonly property string tool: Quickshell.shellDir + "/../bin/kirkshell-titlebars"
+
+    // The apps of the open windows (in small letters), those of them that
+    // go without a title bar, and those that could
+    readonly property var openApps: {
+        const list = [];
+        for (const t of Hyprland.toplevels.values) {
+            const app = TitleBars.norm(Tasks.appIdOf(t));
+            if (app !== "" && app !== "org.quickshell" && list.indexOf(app) < 0) list.push(app);
+        }
+        return list;
+    }
+    readonly property var ownApps: {
+        Settings.noTitleBar; Settings.withTitleBar; TitleBars.listed;
+        return TitleBars.shown(openApps);
+    }
+    readonly property var addable: {
+        Settings.noTitleBar; Settings.withTitleBar; TitleBars.listed;
+        const list = [];
+        for (const app of openApps) {
+            if (TitleBars.isOwn(app)) continue;
+            const e = DesktopEntries.heuristicLookup(app);
+            list.push({ text: e ? e.name : app, value: app });
+        }
+        list.sort((a, b) => a.text.localeCompare(b.text));
+        return list;
+    }
     // "": not known yet; "ready", "missing", "building", "failed"
     property string titleBars: ""
     property string buildOutput: ""
@@ -93,6 +121,16 @@ SettingsPage {
             }
         }
 
+        FormLabel { text: "Maximized windows:" }
+        SwitchRow {
+            text: "Float, with a gap round them like the panel"
+            checked: Settings.floatingMaximized
+            onToggled: c => {
+                Settings.floatingMaximized = c;
+                page.reloadSoon();
+            }
+        }
+
         FormLabel { text: "Title bars:" }
         ColumnLayout {
             spacing: 6
@@ -120,6 +158,55 @@ SettingsPage {
                 text: page.titleBars === "failed" ? "Try again" : "Set them up"
                 icon: "run-build"
                 onClicked: page.buildTitleBars()
+            }
+        }
+
+        FormLabel {
+            visible: Settings.titleBars
+            text: "No title bar for:"
+        }
+        ColumnLayout {
+            visible: Settings.titleBars
+            spacing: 6
+
+            Note {
+                Layout.maximumWidth: 420
+                text: "Apps that draw their own minimize, maximize and close buttons, as Firefox and Chrome do, get no second title bar."
+                      + (page.ownApps.length > 0 ? " Click one to give it its title bar back." : "")
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 520
+                spacing: 6
+                visible: page.ownApps.length > 0
+
+                Repeater {
+                    model: page.ownApps
+
+                    IconButton {
+                        required property var modelData
+
+                        flat: false
+                        icon: modelData.icon
+                        fallbackIcon: "application-x-executable"
+                        iconSize: 18
+                        text: modelData.name + "   ✕"
+                        tooltip: "Give " + modelData.name + " a title bar"
+                        onClicked: TitleBars.setOwn(modelData.app, false)
+                    }
+                }
+            }
+
+            KComboBox {
+                Layout.preferredWidth: 320
+                visible: page.addable.length > 0
+                popupLayer: page.popupLayer
+                options: [{ text: "Add an open app…", value: "" }].concat(page.addable)
+                value: ""
+                onActivated: v => {
+                    if (v !== "") TitleBars.setOwn(v, true);
+                }
             }
         }
 

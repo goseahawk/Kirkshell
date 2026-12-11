@@ -64,10 +64,13 @@ SettingsPage {
         KComboBox {
             Layout.preferredWidth: 320
             popupLayer: page.popupLayer
-            options: page.devices.map(d => ({ text: d.name, value: d.id }))
+            // (bcm5974 is the name of a MacBook's own touchpad)
+            options: page.devices.map(d => ({ text: d.name === "bcm5974" ? "Built-in touchpad" : d.name, value: d.id }))
             value: page.dev ? page.dev.id : ""
             onActivated: v => page.chosen = v
         }
+        Item {}
+        Note { text: page.pad ? "Each touchpad has its own settings." : "Each mouse has its own settings." }
     }
 
     Form {

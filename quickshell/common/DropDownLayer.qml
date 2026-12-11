@@ -15,6 +15,10 @@ Item {
     visible: shown
     z: 1000
 
+    // Going to another window closes the list, as it would a menu.
+    readonly property bool windowActive: Window.active
+    onWindowActiveChanged: if (!windowActive) close()
+
     function same(a, b) {
         return JSON.stringify(a) === JSON.stringify(b);
     }

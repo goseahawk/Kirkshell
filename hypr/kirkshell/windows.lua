@@ -3,8 +3,10 @@
 -- quarter of the screen (Plasma's quick tiling).
 --
 -- settings.json: "tiling": true tiles windows instead of floating them
--- (Meta+F floats or tiles a single window either way), and
--- "titleBars": false turns the title bars off.
+-- (Meta+F floats or tiles a single window either way), "titleBars": false
+-- turns the title bars off, and "floatingMaximized": false makes maximized
+-- windows fill the screen edge to edge, as in Plasma (by default they float
+-- with a gap round them, like the panel).
 
 local kde = require("kirkshell.kde")
 local K = kirkshell
@@ -12,6 +14,10 @@ local noop = hl.dsp.no_op
 
 K.tiling = kde.setting_bool("tiling", false)
 local want_title_bars = kde.setting_bool("titleBars", true)
+K.floating_maximized = kde.setting_bool("floatingMaximized", true)
+-- The gap round maximized and quick-tiled windows: the same as the panel's
+-- (quickshell/panel/Panel.qml).
+K.window_gap = K.floating_maximized and 8 or 0
 
 if K.tiling then
     -- Apps asking to be maximized on start would cover the tiling layout.
@@ -26,17 +32,25 @@ else
         match = { class = ".*" },
         float = true,
     })
-    -- No gaps round maximized (and tiled) windows
-    hl.config({ general = { gaps_in = 0, gaps_out = 0 } })
+    if not K.floating_maximized then
+        -- No gaps round maximized (and tiled) windows
+        hl.config({ general = { gaps_in = 0, gaps_out = 0 } })
+    end
 end
 
--- Maximized windows fill the screen edge to edge, as in Plasma.
-hl.window_rule({
-    name = "kirkshell-maximized",
-    match = { fullscreen_state_internal = 1 },
-    rounding = 0,
-    border_size = 0,
-})
+-- Maximized windows keep this gap from the screen's edges and the panel (and
+-- new windows are placed inside it).
+hl.config({ general = { float_gaps = K.window_gap } })
+
+if not K.floating_maximized then
+    -- Maximized windows fill the screen edge to edge, as in Plasma.
+    hl.window_rule({
+        name = "kirkshell-maximized",
+        match = { fullscreen_state_internal = 1 },
+        rounding = 0,
+        border_size = 0,
+    })
+end
 
 -- Title bars ----------------------------------------------------------------
 -- They come from Hyprland's own title bar plugin (hyprbars), which has to be
@@ -74,6 +88,30 @@ local function font_px(spec)
     if pt and pt > 0 then return math.floor(pt * 96 / 72 + 0.5) end
     if px and px > 0 then return px end
     return 13
+end
+
+-- Apps that draw their own minimize, maximize and close buttons, in small
+-- letters: the ones in share/own-title-bars.txt, less those Kirkshell
+-- Settings gave a title bar back ("withTitleBar" in settings.json), plus
+-- those it took it away from ("noTitleBar").
+function K.own_title_bar_apps()
+    local list, seen, keep = {}, {}, {}
+    for _, app in ipairs(kde.setting_list("withTitleBar")) do keep[app:lower()] = true end
+    local function add(app, listed)
+        app = app:lower()
+        if app == "" or seen[app] or (listed and keep[app]) then return end
+        seen[app] = true
+        table.insert(list, app)
+    end
+    local f = io.open((K.dir or "") .. "/share/own-title-bars.txt", "r")
+    if f then
+        for line in f:lines() do
+            add(line:gsub("#.*$", ""):match("^%s*(.-)%s*$"), true)
+        end
+        f:close()
+    end
+    for _, app in ipairs(kde.setting_list("noTitleBar")) do add(app, false) end
+    return list
 end
 
 if hl.plugin.hyprbars ~= nil then
@@ -138,14 +176,27 @@ if hl.plugin.hyprbars ~= nil then
         ["hyprbars:title_color"] = "rgb(" .. text_inactive .. ")",
     })
 
-    -- Apps that draw their own title bar (GNOME's apps) and small helper
-    -- windows get no second one.
+    -- Apps that draw their own title bar (GNOME's apps, web apps installed
+    -- from a browser) and small helper windows get no second one.
     for i, pattern in ipairs({
         "^(org\\.gnome\\..*)$",
+        "^((chrome|msedge|brave|vivaldi)-.+-(Default|Profile_[0-9]+))$",
         "^(org\\.kde\\.plasma\\.emojier)$",
         "^(hyprland-share-picker|hyprland-dialog)$",
     }) do
         hl.window_rule({ name = "kirkshell-no-title-" .. i, match = { class = pattern }, ["hyprbars:no_bar"] = true })
+    end
+    -- and so do the browsers and other apps listed (see own_title_bar_apps)
+    local own = {}
+    for _, app in ipairs(K.own_title_bar_apps()) do
+        table.insert(own, (app:gsub("[%^%$%(%)%.%[%]%*%+%?{}|\\]", "\\%0")))
+    end
+    if #own > 0 then
+        hl.window_rule({
+            name = "kirkshell-own-title-bars",
+            match = { class = "(?i)^(" .. table.concat(own, "|") .. ")$" },
+            ["hyprbars:no_bar"] = true,
+        })
     end
     hl.window_rule({
         name = "kirkshell-no-title-pip",
@@ -157,7 +208,7 @@ if hl.plugin.hyprbars ~= nil then
 end
 
 -- No title bar for windows matching a class pattern, for your own
--- hyprland.lua: kirkshell.no_title_bar("^(google-chrome)$")
+-- hyprland.lua: kirkshell.no_title_bar("^(com\\.example\\..*)$")
 function K.no_title_bar(class_pattern)
     if hl.plugin.hyprbars == nil then return end
     K.no_title_count = (K.no_title_count or 0) + 1
@@ -196,12 +247,23 @@ local function place(win, box)
 end
 
 -- The window's contents box for a tile: the frame (title bar, border) must
--- fit inside the tile too.
+-- fit inside the tile too, and so must the gap round maximized windows (half
+-- of it between two tiles).
 local function tile_box(area, h, v)
+    local g = K.window_gap or 0
+    area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
     local x, w = area.x, area.w
-    if h == "left" then w = area.w / 2 elseif h == "right" then x, w = area.x + area.w / 2, area.w / 2 end
+    if h == "left" then
+        w = area.w / 2 - g / 2
+    elseif h == "right" then
+        x, w = area.x + area.w / 2 + g / 2, area.w / 2 - g / 2
+    end
     local y, ht = area.y, area.h
-    if v == "top" then ht = area.h / 2 elseif v == "bottom" then y, ht = area.y + area.h / 2, area.h / 2 end
+    if v == "top" then
+        ht = area.h / 2 - g / 2
+    elseif v == "bottom" then
+        y, ht = area.y + area.h / 2 + g / 2, area.h / 2 - g / 2
+    end
     local f = K.frame
     return { x = x + f.side, y = y + f.top, w = w - 2 * f.side, h = ht - f.top - f.side }
 end

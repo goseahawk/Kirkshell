@@ -36,6 +36,13 @@ Singleton {
     // tile them instead of floating, and title bars on floating windows
     property alias tiling: adapter.tiling
     property alias titleBars: adapter.titleBars
+    // maximized windows float with a gap round them, like the panel
+    property alias floatingMaximized: adapter.floatingMaximized
+    // apps without Kirkshell's title bar because they draw their own
+    // buttons: ones added, and ones from share/own-title-bars.txt given it
+    // back (see services/TitleBars.qml)
+    property alias noTitleBar: adapter.noTitleBar
+    property alias withTitleBar: adapter.withTitleBar
 
     // Kirkshell Settings takes System Settings' place in the panel (System
     // Settings can't change Kirkshell's screens, touchpad or mouse), once,
@@ -97,6 +104,9 @@ Singleton {
             property list<string> shownTrayItems: []
             property bool tiling: false
             property bool titleBars: true
+            property bool floatingMaximized: true
+            property var noTitleBar: []
+            property var withTitleBar: []
             // Which of the changes in upgrade() are done
             property int settingsVersion: 0
         }

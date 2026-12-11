@@ -1,0 +1,46 @@
+# Apps that draw their own minimize, maximize and close buttons (next to
+# their tabs, for example), so Kirkshell gives them no second title bar.
+# One app (window class, as `hyprctl clients` shows it) per line; capitals
+# don't matter. Change your own list in Kirkshell Settings > Windows, or
+# from an app's right-click menu in the panel.
+
+# Firefox and the browsers made from it
+firefox
+firefox-esr
+firefox-developer-edition
+firefoxdeveloperedition
+firefox-nightly
+org.mozilla.firefox
+librewolf
+io.gitlab.librewolf-community
+waterfox
+floorp
+one.ablaze.floorp
+zen
+zen-beta
+zen-twilight
+app.zen_browser.zen
+mullvadbrowser
+
+# Chrome and the browsers made from Chromium
+google-chrome
+google-chrome-stable
+google-chrome-beta
+google-chrome-unstable
+chromium
+chromium-browser
+org.chromium.chromium
+brave-browser
+brave-browser-beta
+brave-browser-nightly
+com.brave.browser
+microsoft-edge
+microsoft-edge-stable
+microsoft-edge-beta
+microsoft-edge-dev
+com.microsoft.edge
+vivaldi-stable
+vivaldi-snapshot
+com.vivaldi.vivaldi
+opera
+thorium-browser

@@ -90,6 +90,8 @@ local function new_hl(state)
         table.insert(H.events[event], fn)
     end
     hl.device = function(t) H.devices[t.name] = t end
+    hl.timer = function(fn, opts) table.insert(H.timers, { fn = fn, opts = opts }) end
+    hl.get_devices = function() return state.devices or {} end
     hl.gesture = function() end
     hl.curve = function() end
     hl.animation = function() end
@@ -120,7 +122,7 @@ end
 -- Load the whole config the way Hyprland does: a fresh state each time.
 local function load_config(state)
     H = { config = {}, monitors = {}, window_rules = {}, binds = {}, events = {}, devices = {},
-          exec = {}, dispatched = {}, plugins = {}, buttons = {} }
+          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {} }
     for name in pairs(package.loaded) do
         if name:match("^kirkshell") or name:match("hyprland$") then package.loaded[name] = nil end
     end
@@ -178,7 +180,8 @@ end
 -- 1. A plain start ------------------------------------------------------------
 load_config({})
 check(rule_named("kirkshell-float") ~= nil, "windows float by default")
-check(config_value("general.gaps_out") == 0, "no gaps when floating")
+check(config_value("general.float_gaps") == 8, "maximized windows float with the panel's gap round them")
+check(rule_named("kirkshell-maximized") == nil, "and keep their round corners")
 check(#H.plugins == 0, "no title bar plugin loaded when none is built")
 check(H.binds["switch:on:Lid Switch"] ~= nil and H.binds["switch:on:Lid Switch"].opts.locked, "lid close is bound, also when locked")
 check(H.binds["switch:off:Lid Switch"] ~= nil, "lid open is bound")
@@ -197,6 +200,14 @@ load_config({})
 check(rule_named("kirkshell-float") == nil, "tiling setting: windows do not all float")
 check(rule_named("kirkshell-no-maximize-requests") ~= nil, "tiling setting: maximize requests ignored")
 check(kirkshell.desktops == 3, "desktops setting read")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
+-- Maximized windows edge to edge instead
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "floatingMaximized": false }')
+load_config({})
+check(config_value("general.float_gaps") == 0 and config_value("general.gaps_out") == 0,
+      "floatingMaximized off: no gaps round maximized windows")
+check(rule_named("kirkshell-maximized") ~= nil, "floatingMaximized off: square corners when maximized")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 
 -- 3. Touchpads -------------------------------------------------------------------
@@ -256,6 +267,32 @@ H: Handlers=event0
 B: PROP=0
 B: EV=21
 B: SW=1
+
+I: Bus=0003 Vendor=05ac Product=0324 Version=0110
+N: Name="Apple Inc. Magic Trackpad"
+P: Phys=usb-0000:00:14.0-2/input0
+H: Handlers=event11 mouse4
+B: PROP=0
+B: EV=17
+B: KEY=70000 0 0 0 0
+B: REL=103
+
+I: Bus=0003 Vendor=05ac Product=0324 Version=0110
+N: Name="Apple Inc. Magic Trackpad"
+P: Phys=usb-0000:00:14.0-2/input1
+H: Handlers=event10 mouse3
+B: PROP=5
+B: EV=1b
+B: KEY=e520 10000 0 0 0 0
+B: ABS=663800013000003
+
+I: Bus=0018 Vendor=1234 Product=5678 Version=0100
+N: Name="Buttonless Touchpad"
+H: Handlers=event12 mouse5
+B: PROP=1
+B: EV=b
+B: KEY=e420 0 0 0 0 0
+B: ABS=660800011000003
 ]])
 write(tmp .. "/quirks", [[
 # >>> kirkus: ignore the physical clicks of touchpad 05ac:0291
@@ -284,7 +321,14 @@ TapDragLock=true
 ]])
 fake_files["/proc/bus/input/devices"] = tmp .. "/proc-input"
 fake_files["/etc/libinput/local-overrides.quirks"] = tmp .. "/quirks"
-load_config({})
+local hypr_devices = {
+    { type = "keyboard", name = "apple-inc.-apple-internal-keyboard-/-trackpad" },
+    { type = "pointer", name = "bcm5974" },
+    { type = "pointer", name = "apple-inc.-magic-trackpad" },
+    { type = "pointer", name = "apple-inc.-magic-trackpad-1" },
+    { type = "switch", name = "Lid Switch" },
+}
+load_config({ devices = hypr_devices })
 local pad = H.devices["bcm5974"]
 check(pad ~= nil, "MacBook touchpad gets settings")
 if pad then
@@ -295,7 +339,16 @@ if pad then
     check(pad.scroll_method == "2fg", "scroll method carried over")
     check(pad.left_handed == nil, "settings saved for another touchpad of the same name are left out")
 end
-check(H.devices["synps/2-synaptics-touchpad"] == nil, "other touchpads keep Hyprland's defaults")
+check(H.devices["synps/2-synaptics-touchpad"] == nil, "other touchpads keep the defaults")
+check(config_value("input.touchpad.tap_to_click") == false, "like Plasma, touchpads with a button don't tap unless told to")
+local magic = H.devices["apple-inc.-magic-trackpad"]
+check(magic and magic.clickfinger_behavior == true and magic.tap_to_click == nil,
+      "Magic Trackpad with nothing saved: two-finger right click, no tapping")
+local magic1 = H.devices["apple-inc.-magic-trackpad-1"]
+check(magic1 and magic1.clickfinger_behavior == true, "the same settings for the name Hyprland added a number to")
+check(H.devices["apple-inc.-magic-trackpad-2"] == nil and H.devices["bcm5974-1"] == nil, "no settings for names Hyprland doesn't use")
+check(H.devices["buttonless-touchpad"] and H.devices["buttonless-touchpad"].tap_to_click == true,
+      "a touchpad without a button taps to click")
 check(H.devices["elan--inc.-touchscreen"] == nil, "touch screens are not touchpads")
 local elan = H.devices["elan--inc.-touchpad"]
 check(elan ~= nil and elan.tap_to_click == true and elan.drag_lock == 1, "names with commas match Hyprland's")
@@ -317,8 +370,18 @@ check(b and b.settings.natural_scroll == true and b.settings.clickfinger_behavio
     "its settings: saved ones, Apple's two-finger click and Kirkshell's defaults")
 check(b and table.concat(b.saved, ",") == "natural_scroll,scroll_method,sensitivity,tap_to_click", "which of them were saved")
 local syn = by_name["SynPS/2 Synaptics TouchPad"]
-check(syn and syn.kind == "touchpad" and syn.settings.tap_to_click == true and syn.settings.clickfinger_behavior == false
-    and syn.settings.drag_lock == false and #syn.saved == 0, "a touchpad with nothing saved shows Kirkshell's defaults")
+check(syn and syn.kind == "touchpad" and syn.settings.tap_to_click == false and syn.settings.clickfinger_behavior == false
+    and syn.settings.drag_lock == false and #syn.saved == 0, "a touchpad with nothing saved shows Plasma's defaults")
+local mt = by_name["Apple Inc. Magic Trackpad"]
+check(mt and mt.kind == "touchpad" and mt.vendor == 1452 and mt.product == 804 and mt.settings.tap_to_click == false
+    and mt.settings.clickfinger_behavior == true, "the Magic Trackpad: no tapping, two-finger right click")
+local mt_count = 0
+for _, d in ipairs(state and state.devices or {}) do
+    if d.name == "Apple Inc. Magic Trackpad" then mt_count = mt_count + 1 end
+end
+check(mt_count == 1, "a trackpad that also shows up as a mouse is listed once")
+check(by_name["Buttonless Touchpad"] and by_name["Buttonless Touchpad"].settings.tap_to_click == true,
+      "a touchpad without a button shows tapping on")
 local mx = by_name["Logitech MX Master 3"]
 check(mx and mx.kind == "mouse" and mx.id == "logitech-mx-master-3" and mx.settings.accel_profile == "adaptive"
     and mx.settings.tap_to_click == nil, "mice are found, with mouse settings only")
@@ -352,6 +415,41 @@ H.devices = {}
 kirkshell.apply_input_devices()
 check(H.devices["logitech-mx-master-3"] and H.devices["bcm5974"], "applying again sets every device again")
 
+-- the Magic Trackpad with tapping turned off, under the name Hyprland uses
+write(env.XDG_CONFIG_HOME .. "/kcminputrc", [[
+[Libinput][1452][804][Apple Inc. Magic Trackpad]
+TapToClick=false
+NaturalScroll=true
+]])
+load_config({ devices = hypr_devices })
+local m1 = H.devices["apple-inc.-magic-trackpad-1"]
+check(m1 and m1.tap_to_click == false and m1.natural_scroll == true and m1.clickfinger_behavior == true,
+      "its saved settings reach the name Hyprland added a number to")
+
+-- plugged in later
+check(#H.timers == 0, "no timer while Hyprland only reads its config (it would crash --verify-config)")
+fire("hyprland.start")
+check(#H.timers == 1 and H.timers[1].opts.timeout == 2000 and H.timers[1].opts.type == "repeat",
+      "once Hyprland runs, looks for touchpads and mice plugged in every two seconds")
+H.devices = {}
+H.timers[1].fn()
+check(next(H.devices) == nil, "nothing plugged in: nothing applied")
+local more = {}
+for _, d in ipairs(hypr_devices) do table.insert(more, d) end
+table.insert(more, { type = "pointer", name = "logitech-mx-master-3" })
+_G.hl.get_devices = function() return more end
+H.timers[1].fn()
+check(H.devices["apple-inc.-magic-trackpad-1"] ~= nil, "something plugged in: settings applied again")
+H.devices = {}
+H.timers[1].fn()
+check(next(H.devices) == nil, "and only once")
+H.devices = {}
+fire("hyprland.start")
+check(H.devices["apple-inc.-magic-trackpad"] ~= nil, "applied again once Hyprland has found the devices")
+-- a config reload while Hyprland runs: the timer straight away
+load_config({ devices = hypr_devices, monitors = { monitor("eDP-1", "Apple Computer Inc Color LCD") } })
+check(#H.timers == 1, "after a config reload the timer starts straight away")
+
 -- the old Kirkus setting (every touchpad)
 write(tmp .. "/quirks", "# >>> kirkus: ignore physical touchpad clicks (System Settings > Touchpad Clicks)\n[x]\n# <<< kirkus\n")
 load_config({})
@@ -383,6 +481,31 @@ check(config_value("plugin.hyprbars.on_double_click"):match("toggle_maximize"), 
 local inactive = rule_named("kirkshell-title-inactive")
 check(inactive and inactive.match.focus == false and inactive["hyprbars:title_color"], "background windows get a dim title")
 check(kirkshell.frame.top == 31 and kirkshell.frame.side == 1, "frame size known for quick tiling")
+
+-- apps that draw their own buttons: one rule, any capitals, dots matched as dots
+local function own_apps()
+    local rule = rule_named("kirkshell-own-title-bars")
+    local inner = rule and rule["hyprbars:no_bar"] and rule.match.class:match("^%(%?i%)%^%((.*)%)%$$")
+    local set = {}
+    for alt in (inner or ""):gmatch("[^|]+") do set[(alt:gsub("\\(.)", "%1"))] = alt end
+    return set
+end
+local own = own_apps()
+check(own["firefox"] and own["google-chrome"] and own["chromium"] and own["brave-browser"],
+      "Firefox and Chrome get no second title bar")
+check(own["org.mozilla.firefox"] == "org\\.mozilla\\.firefox", "dots in app names are matched as dots")
+check(own["dolphin"] == nil and own[""] == nil, "other apps keep their title bar")
+local webapp = rule_named("kirkshell-no-title-2")
+check(webapp and ("chrome-fmgjjmmmlfnkbppncabfkddbjimcfncm-Default"):match("^chrome%-.+%-Default$")
+      and webapp.match.class:find("chrome|msedge", 1, true), "web apps installed from Chrome get none either")
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json",
+      '{ "withTitleBar": ["Firefox"], "noTitleBar": ["Code", "my.app (x)", 3] }')
+load_config({ hyprbars = true })
+own = own_apps()
+check(own["firefox"] == nil and own["google-chrome"], "one given its title bar back in Kirkshell Settings")
+check(own["code"] and own["my.app (x)"] == "my\\.app \\(x\\)", "apps added in Kirkshell Settings, in small letters")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
 load_config({})
 check(#H.plugins == 0, "titleBars false: no plugin")
@@ -512,20 +635,29 @@ local function last_geometry()
 end
 H.binds["SUPER + Left"].fn()
 local pos, size = last_geometry()
--- work area 1440 x 856 (panel 44 at the bottom); frame: 31 on top, 1 at the sides
-check(pos and pos.x == 1 and pos.y == 31 and size.x == 718 and size.y == 824, "Meta+Left: left half")
+-- work area 1440 x 856 (panel 44 at the bottom), less the gap of 8 round it:
+-- 1424 x 840 at 8, 8; frame: 31 on top, 1 at the sides
+check(pos and pos.x == 9 and pos.y == 39 and size.x == 706 and size.y == 808, "Meta+Left: left half, with the gap")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Up"].fn()
 pos, size = last_geometry()
-check(pos and pos.x == 1 and pos.y == 31 and size.x == 718 and size.y == 396, "then Meta+Up: top left quarter")
+check(pos and pos.x == 9 and pos.y == 39 and size.x == 706 and size.y == 384, "then Meta+Up: top left quarter")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Down"].fn()
 pos, size = last_geometry()
-check(pos and size.y == 824, "then Meta+Down: back to the left half")
+check(pos and size.y == 808, "then Meta+Down: back to the left half")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Right"].fn()
 pos, size = last_geometry()
 check(pos and pos.x == 100 and pos.y == 120 and size.x == 800 and size.y == 600, "then Meta+Right: back where it was")
+-- edge to edge without the gap
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "floatingMaximized": false }')
+win.at, win.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+load_config({ hyprbars = true, monitors = { win.monitor }, active_window = win })
+H.binds["SUPER + Right"].fn()
+pos, size = last_geometry()
+check(pos and pos.x == 721 and pos.y == 31 and size.x == 718 and size.y == 824, "no gap: Meta+Right fills the right half")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 -- a tiled window is moved in the layout instead
 win.floating = false
 H.dispatched = {}

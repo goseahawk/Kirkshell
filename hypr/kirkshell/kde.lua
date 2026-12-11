@@ -206,4 +206,16 @@ function M.setting_bool(key, default)
     return default
 end
 
+-- A list of words from Kirkshell's settings (empty if there is none)
+function M.setting_list(key)
+    local v = M.settings()[key]
+    local list = {}
+    if type(v) == "table" then
+        for _, x in ipairs(v) do
+            if type(x) == "string" then table.insert(list, x) end
+        end
+    end
+    return list
+end
+
 return M
