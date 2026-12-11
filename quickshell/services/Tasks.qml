@@ -33,7 +33,7 @@ Singleton {
     }
 
     // The shell's own windows show as their entries in the app launcher
-    readonly property var ownWindows: ({ "Display Settings": "kirkshell-displays" })
+    readonly property var ownWindows: ({ "Kirkshell Settings": "kirkshell-settings" })
 
     function entryOf(t) {
         const id = appIdOf(t);

@@ -52,16 +52,18 @@ Your settings, the Kirkus theme and the packages stay.
 - Windows float, as in Plasma, with title bars to minimize, maximize and
   close them. Double-click a title bar to maximize. Meta+arrow keys snap a
   window to half or a quarter of the screen.
-- Display Settings, to turn screens on and off and set them up. Closing the
-  laptop lid with a monitor plugged in turns the laptop screen off and keeps
-  the monitor on, so you can use the laptop like a desktop computer.
+- Kirkshell Settings, for what System Settings can't change in Kirkshell:
+  screens, touchpad, mouse, wallpaper, panel and windows.
+- Closing the laptop lid with a monitor plugged in turns the laptop screen off
+  and keeps the monitor on, so you can use the laptop like a desktop computer.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
   screen and Alt+Tab, all in the Kirkus style.
 - KDE apps look and behave as they do in Plasma: the same colours, icons,
   fonts, file dialogs and "Open with" window.
-- Your settings from System Settings: keyboard layout, mouse and touchpad,
-  colours, fonts and pointer. Kirkus's touchpad settings carry over too
-  (physical clicks ignored, tap to click).
+- Your settings from System Settings: keyboard layout, colours, fonts and
+  pointer. Mouse and touchpad settings are shared with Plasma both ways, and
+  Kirkus's touchpad settings carry over too (physical clicks ignored, tap to
+  click).
 - The same wallpaper as your Plasma desktop.
 
 If your colours and icons are still KDE's default Breeze, the installer
@@ -105,7 +107,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Meta+Shift+1 to 9 | Move the window to desktop 1 to 9 |
 | Meta+1 to 9 | Open or switch to app 1 to 9 in the task manager |
 | Meta+Alt+K | Next keyboard layout |
-| Meta+P | Display Settings |
+| Meta+P | Display settings |
 | Print or Meta+Shift+S | Screenshot of an area |
 | Shift+Print | Screenshot of the whole screen |
 | Meta+Print | Screenshot of the window |
@@ -113,10 +115,30 @@ Meta is the Windows key (the Command key on a Mac).
 Screenshots are saved in Pictures/Screenshots and copied, ready to paste.
 The volume, brightness, keyboard light and media keys work as usual.
 
-## Screens
+## Kirkshell Settings
 
-Open **Display Settings** from the launcher, or press Meta+P. Click a screen
-to change it:
+Open **Kirkshell Settings** from the launcher or the panel. Its pages:
+
+- **Displays** (also Meta+P): screens, see below.
+- **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
+  natural scrolling, pointer and scrolling speed. Changes apply straight away.
+  Plasma keeps the same settings, so they follow you between the two
+  sessions. On Kirkus, **Physical clicks** can ignore a touchpad's stuck or
+  broken click; that applies from your next login.
+- **Desktop**: the wallpaper, the panel and its clock.
+- **Windows**: whether new windows float or tile, title bars, and the number
+  of virtual desktops.
+
+Everything else (appearance, fonts, sound, network, Bluetooth and so on) is
+in System Settings, at the bottom of the list. Its Display, Touchpad and Mouse
+pages only work in Plasma.
+
+`kirkshell settings touchpad` opens a page straight away (`displays`,
+`touchpad`, `mouse`, `desktop` or `windows`).
+
+### Screens
+
+Click a screen on the Displays page to change it:
 
 - **Screen**: turn it on or off.
 - **Show**: its own desktop, or the same picture as another screen.
@@ -132,18 +154,14 @@ turns off; the monitor stays on and the computer stays awake. Open the lid
 and the laptop screen comes back. Without a monitor, closing the lid puts the
 computer to sleep, as before.
 
-The Display and Touchpad pages of System Settings only work in Plasma. Use
-Display Settings for screens. Touchpad settings you change in Plasma apply
-here the next time you log in to Kirkshell.
-
 ## Your own settings
 
 Right-click an app in the task manager or the launcher to pin it, add it to
 Favorites or move it to another desktop. The arrow in the tray shows the
 hidden icons; the pin button next to one keeps it on the panel.
 
-Other settings are in `~/.config/kirkshell/settings.json`. Changes there apply
-straight away:
+Kirkshell Settings keeps its settings in `~/.config/kirkshell/settings.json`.
+You can also change them there; changes apply straight away:
 
 | Setting | What it does |
 | --- | --- |
@@ -185,7 +203,7 @@ the copy, and log out and in.
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
 settings checked by Hyprland itself, the title bars built for Hyprland 0.57.2,
-and the panel, launcher, pop-ups, lock screen, log out screen and Display
-Settings in a test session with pretend screens. It has not yet been run on a
-real computer (title bars on windows, the lid and real screens included), so
-please report what you find.
+and the panel, launcher, pop-ups, lock screen, log out screen and Kirkshell
+Settings in a test session with pretend screens, touchpads and mice. It has
+not yet been run on a real computer (the Meta key, title bars on windows, the
+lid, real screens and touchpads included), so please report what you find.

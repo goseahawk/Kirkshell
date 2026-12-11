@@ -3,7 +3,7 @@
 #   kirkshell lock | logout | launcher | restart | reload
 #   kirkshell screenshot region|window|screen
 #   kirkshell brightness up|down     kirkshell kbd-brightness up|down
-#   kirkshell displays               (Display Settings)
+#   kirkshell settings [displays|touchpad|mouse|desktop|windows]
 #   kirkshell titlebars build|rebuild|status
 #   kirkshell update | uninstall | version
 
@@ -112,8 +112,10 @@ case $1 in
     exit)
         # end the session (the logout screen closes apps first)
         hyprctl dispatch 'hl.dsp.exit()' >/dev/null ;;
-    displays)
-        ipc displays open ;;
+    settings|displays)
+        page=${2:-}
+        [ "$1" = displays ] && page=displays
+        ipc settings open "$page" || { echo "kirkshell: Kirkshell is not running" >&2; exit 1; } ;;
     titlebars)
         shift; exec "$KIRKSHELL_DIR/bin/kirkshell-titlebars" "$@" ;;
     update)

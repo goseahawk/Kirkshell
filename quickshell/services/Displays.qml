@@ -6,10 +6,11 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.common
 
-// Screens, for Display Settings: what Hyprland reports, the settings saved
-// in ~/.config/kirkshell/displays.json and the laptop lid. Kirkshell's
-// Hyprland config applies the saved settings (hypr/kirkshell/displays.lua);
-// the helpers here work out screen names and layouts the same way it does.
+// Screens, for the Displays page of Kirkshell Settings: what Hyprland
+// reports, the settings saved in ~/.config/kirkshell/displays.json and the
+// laptop lid. Kirkshell's Hyprland config applies the saved settings
+// (hypr/kirkshell/displays.lua); the helpers here work out screen names and
+// layouts the same way it does.
 Singleton {
     id: root
 

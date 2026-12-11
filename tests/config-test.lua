@@ -45,7 +45,9 @@ local env = {
     HOME = tmp .. "/home",
     XDG_CONFIG_HOME = tmp .. "/home/.config",
     XDG_STATE_HOME = tmp .. "/home/.local/state",
+    XDG_RUNTIME_DIR = tmp .. "/run",
 }
+os.execute("mkdir -p '" .. tmp .. "/run'")
 local real_getenv = os.getenv
 os.getenv = function(name)
     if env[name] ~= nil then return env[name] or nil end
@@ -181,6 +183,13 @@ check(#H.plugins == 0, "no title bar plugin loaded when none is built")
 check(H.binds["switch:on:Lid Switch"] ~= nil and H.binds["switch:on:Lid Switch"].opts.locked, "lid close is bound, also when locked")
 check(H.binds["switch:off:Lid Switch"] ~= nil, "lid open is bound")
 check(H.binds["SUPER + Left"] ~= nil, "Meta+Left is bound")
+for _, key in ipairs({ "SUPER + Super_L", "SUPER + Super_R" }) do
+    local b = H.binds[key]
+    check(b and b.opts.release and b.fn.dsp == "global" and b.fn.args == "kirkshell:launcher-key",
+          key .. ": Meta on its own opens the launcher when let go")
+end
+check(H.binds["SUPER + P"] and H.binds["SUPER + P"].fn.args == "kirkshell:display-settings"
+      and not H.binds["SUPER + P"].opts.release, "Meta+P opens the Displays page of Kirkshell Settings")
 
 -- 2. Tiling instead ------------------------------------------------------------
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true, "desktops": 3 }')
@@ -225,6 +234,22 @@ B: EV=b
 B: KEY=400 0 0 0 0 0
 B: ABS=3273800000000003
 
+I: Bus=0003 Vendor=046d Product=c52b Version=0111
+N: Name="Logitech USB Receiver"
+H: Handlers=sysrq kbd leds event5
+B: PROP=0
+B: EV=12001f
+B: KEY=3f000303ff 0 0 483ffff17aff32d bfd4444600000000 1 130ff38b17c007 ffff7bfad9415fff ffbeffdfffefffff fffffffffffffffe
+B: REL=1040
+
+I: Bus=0003 Vendor=046d Product=4082 Version=0111
+N: Name="Logitech MX Master 3"
+H: Handlers=event6 mouse2
+B: PROP=0
+B: EV=17
+B: KEY=ffff0000 0 0 0 0
+B: REL=1943
+
 I: Bus=0019 Vendor=0000 Product=0005 Version=0000
 N: Name="Lid Switch"
 H: Handlers=event0
@@ -242,6 +267,11 @@ AttrEventCode=-BTN_LEFT;-BTN_RIGHT;-BTN_MIDDLE;
 # <<< kirkus
 ]])
 write(env.XDG_CONFIG_HOME .. "/kcminputrc", [[
+[Libinput][1452][627][bcm5974]
+NaturalScroll=false
+LeftHanded=true
+PointerAcceleration=-0.900
+
 [Libinput][1452][657][bcm5974]
 NaturalScroll=true
 TapToClick=false
@@ -263,12 +293,64 @@ if pad then
     check(pad.clickfinger_behavior == true, "Apple touchpad: two-finger click is a right click")
     check(math.abs((pad.sensitivity or 0) - 0.4) < 1e-9, "pointer speed carried over")
     check(pad.scroll_method == "2fg", "scroll method carried over")
+    check(pad.left_handed == nil, "settings saved for another touchpad of the same name are left out")
 end
 check(H.devices["synps/2-synaptics-touchpad"] == nil, "other touchpads keep Hyprland's defaults")
 check(H.devices["elan--inc.-touchscreen"] == nil, "touch screens are not touchpads")
 local elan = H.devices["elan--inc.-touchpad"]
 check(elan ~= nil and elan.tap_to_click == true and elan.drag_lock == 1, "names with commas match Hyprland's")
 check(H.devices["apple-inc.-apple-internal-keyboard-/-trackpad"] == nil, "keyboards are left alone")
+check(H.devices["logitech-mx-master-3"] == nil, "a mouse without saved settings keeps Hyprland's defaults")
+
+-- what Kirkshell Settings is told about them
+local json = require("kirkshell.json")
+local state = json.read(env.XDG_RUNTIME_DIR .. "/kirkshell-input.json")
+check(type(state) == "table" and type(state.devices) == "table", "touchpads and mice written down for Kirkshell Settings")
+local by_name = {}
+for _, d in ipairs(state and state.devices or {}) do by_name[d.name] = d end
+local b = by_name["bcm5974"]
+check(b and b.kind == "touchpad" and b.vendor == 1452 and b.product == 657 and b.clickpad == true,
+    "the MacBook touchpad, with the numbers Plasma saves it under")
+check(b and b.clicks_ignored == true and b.settings.tap_to_click == true, "its ignored clicks are reported")
+check(b and b.settings.natural_scroll == true and b.settings.clickfinger_behavior == true
+    and b.settings.disable_while_typing == true and b.settings.scroll_method == "2fg",
+    "its settings: saved ones, Apple's two-finger click and Kirkshell's defaults")
+check(b and table.concat(b.saved, ",") == "natural_scroll,scroll_method,sensitivity,tap_to_click", "which of them were saved")
+local syn = by_name["SynPS/2 Synaptics TouchPad"]
+check(syn and syn.kind == "touchpad" and syn.settings.tap_to_click == true and syn.settings.clickfinger_behavior == false
+    and syn.settings.drag_lock == false and #syn.saved == 0, "a touchpad with nothing saved shows Kirkshell's defaults")
+local mx = by_name["Logitech MX Master 3"]
+check(mx and mx.kind == "mouse" and mx.id == "logitech-mx-master-3" and mx.settings.accel_profile == "adaptive"
+    and mx.settings.tap_to_click == nil, "mice are found, with mouse settings only")
+check(by_name["Logitech USB Receiver"] == nil, "a keyboard with a scroll wheel is not a mouse")
+check(by_name["ELAN, Inc. Touchscreen"] == nil and by_name["Lid Switch"] == nil, "touch screens and switches are left out")
+check(state and state.kirkus_clicks == false, "Kirkus's click tool is not there")
+
+-- a mouse with settings saved (in Plasma or in Kirkshell Settings)
+write(env.XDG_CONFIG_HOME .. "/kcminputrc", [[
+[Libinput][1133][16514][Logitech MX Master 3]
+PointerAccelerationProfile=1
+PointerAcceleration=-0.250
+NaturalScroll=true
+ScrollFactor=0.5
+]])
+fake_files["/usr/local/bin/kirk-touchpad-clicks-apply"] = tmp .. "/proc-input"
+load_config({})
+local m = H.devices["logitech-mx-master-3"]
+check(m and m.accel_profile == "flat" and m.natural_scroll == true and m.scroll_factor == 0.5
+    and math.abs(m.sensitivity + 0.25) < 1e-9, "mouse settings applied")
+state = json.read(env.XDG_RUNTIME_DIR .. "/kirkshell-input.json")
+by_name = {}
+for _, d in ipairs(state and state.devices or {}) do by_name[d.name] = d end
+mx = by_name["Logitech MX Master 3"]
+check(mx and mx.settings.accel_profile == "flat" and mx.settings.scroll_factor == 0.5, "and reported")
+check(state and state.kirkus_clicks == true, "Kirkus's click tool found")
+fake_files["/usr/local/bin/kirk-touchpad-clicks-apply"] = nil
+
+-- applying again at run time (Kirkshell Settings changed something)
+H.devices = {}
+kirkshell.apply_input_devices()
+check(H.devices["logitech-mx-master-3"] and H.devices["bcm5974"], "applying again sets every device again")
 
 -- the old Kirkus setting (every touchpad)
 write(tmp .. "/quirks", "# >>> kirkus: ignore physical touchpad clicks (System Settings > Touchpad Clicks)\n[x]\n# <<< kirkus\n")
@@ -367,7 +449,7 @@ local startup = H.monitors[2]
 check(startup and startup.output == "desc:Dell Inc. DELL U2419H 7XKJ123" and startup.disabled == true and startup.scale == 1.25,
     "saved screen settings are in place before the screens appear")
 r = last_rule_for("HDMI-A-1")
-check(r and r.disabled == true and r.mode == "1920x1080@60" and r.scale == 1.25, "a screen turned off in Display Settings stays off")
+check(r and r.disabled == true and r.mode == "1920x1080@60" and r.scale == 1.25, "a screen turned off in Kirkshell Settings stays off")
 H.binds["switch:on:Lid Switch"].fn()
 check(#rules_for("eDP-1") == 0, "lid closed, the other screen is off: laptop screen stays on")
 
@@ -412,7 +494,7 @@ local b = monitor("DP-2", "Acme Display", true)
 local keys = kirkshell.screen_keys({ a, b })
 check(keys["DP-1"] == "Acme Display (DP-1)" and keys["DP-2"] == "Acme Display (DP-2)", "same-model screens told apart")
 check(kirkshell.layout_key({ "b", "a" }) == "a|b", "layout key sorted")
--- byte order, the same as Display Settings uses (capitals before small letters)
+-- byte order, the same as Kirkshell Settings uses (capitals before small letters)
 check(kirkshell.layout_key({ "apple LCD", "Dell U2419H", "Dell" }) == "Dell|Dell U2419H|apple LCD", "layout key sorted byte by byte")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/displays.json")
 
@@ -449,6 +531,20 @@ win.floating = false
 H.dispatched = {}
 H.binds["SUPER + Left"].fn()
 check(H.dispatched[1] and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.direction == "left", "tiled window: moved left in the layout")
+
+-- JSON writing --------------------------------------------------------------------
+do
+    local json = require("kirkshell.json")
+    local value = { name = 'a "quoted"\\ name\nwith lines \1 and ü', list = { 1, 2.5, -0.25, true, false },
+                    empty = json.array(), nested = { x = 1 } }
+    local back = json.decode(json.encode(value))
+    check(back and back.name == value.name, "strings survive writing and reading")
+    check(back and back.list[2] == 2.5 and back.list[3] == -0.25 and back.list[4] == true, "numbers and lists survive")
+    check(json.encode(json.array()) == "[]" and json.encode({}) == "{}", "empty lists and tables")
+    check(json.encode({ b = 1, a = 2 }) == '{"a":2,"b":1}', "keys in order")
+    local path = tmp .. "/written.json"
+    check(json.write(path, value) and json.read(path).nested.x == 1, "json.write saves a file")
+end
 
 if tmp:match("^/tmp/lua_") then os.execute("rm -rf '" .. tmp .. "'") end
 print(string.format("%d checks, %d failed", checks, failures))

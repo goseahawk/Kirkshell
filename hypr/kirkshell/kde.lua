@@ -131,11 +131,17 @@ function M.device_name(name)
 end
 
 -- Per-device mouse and touchpad settings Plasma saved, as Hyprland device
--- settings. Plasma keeps them under [Libinput][vendor][product][name].
+-- settings. Plasma keeps them under [Libinput][vendor][product][name]; each
+-- entry also says which vendor and product (numbers) it was saved for:
+-- { settings = { name = ..., natural_scroll = ..., ... }, vendor, product }.
 function M.pointer_devices()
     local i = M.read("kcminputrc")
     local devices = {}
-    for group, keys in pairs(i) do
+    local groups = {}
+    for group in pairs(i) do table.insert(groups, group) end
+    table.sort(groups)
+    for _, group in ipairs(groups) do
+        local keys = i[group]
         local parts = {}
         for part in (group .. "]["):gmatch("(.-)%]%[") do table.insert(parts, part) end
         if parts[1] == "Libinput" and #parts >= 4 then
@@ -169,7 +175,9 @@ function M.pointer_devices()
             end
             local count = 0
             for _ in pairs(d) do count = count + 1 end
-            if count > 1 then table.insert(devices, d) end
+            if count > 1 then
+                table.insert(devices, { settings = d, vendor = tonumber(parts[2]), product = tonumber(parts[3]) })
+            end
         end
     end
     return devices

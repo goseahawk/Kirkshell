@@ -1,4 +1,4 @@
--- Screens: the settings saved in Kirkshell's Display Settings
+-- Screens: the settings saved on the Displays page of Kirkshell Settings
 -- (~/.config/kirkshell/displays.json), and the laptop lid. Closing the lid
 -- while another screen is on turns the laptop screen off and leaves the
 -- other screens on, so the laptop can be used like a desktop computer.
@@ -52,7 +52,7 @@ end
 K.screen_keys = screen_keys
 
 -- Sorted byte by byte (Lua's own string order depends on the language
--- setting), the same way Display Settings sorts them.
+-- setting), the same way Kirkshell Settings sorts them.
 local function bytes_before(a, b)
     for i = 1, math.min(#a, #b) do
         local x, y = a:byte(i), b:byte(i)

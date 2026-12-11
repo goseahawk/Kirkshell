@@ -37,6 +37,27 @@ Singleton {
     property alias tiling: adapter.tiling
     property alias titleBars: adapter.titleBars
 
+    // Kirkshell Settings takes System Settings' place in the panel (System
+    // Settings can't change Kirkshell's screens, touchpad or mouse), once,
+    // for settings saved before it existed.
+    function upgrade() {
+        if (adapter.settingsVersion >= 1) return;
+        const pinned = Array.from(adapter.pinned);
+        const i = pinned.indexOf("systemsettings.desktop");
+        if (pinned.indexOf("kirkshell-settings.desktop") < 0) {
+            if (i >= 0) pinned[i] = "kirkshell-settings.desktop";
+            else pinned.unshift("kirkshell-settings.desktop");
+        }
+        adapter.pinned = pinned;
+        const favorites = Array.from(adapter.favorites);
+        if (favorites.indexOf("kirkshell-settings.desktop") < 0) {
+            const j = favorites.indexOf("systemsettings.desktop");
+            favorites.splice(j >= 0 ? j : favorites.length, 0, "kirkshell-settings.desktop");
+        }
+        adapter.favorites = favorites;
+        adapter.settingsVersion = 1;
+    }
+
     function save() {
         file.writeAdapter();
     }
@@ -49,8 +70,10 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onAdapterUpdated: writeAdapter()
+        onLoaded: root.upgrade()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
+                adapter.settingsVersion = 1;
                 Quickshell.execDetached(["mkdir", "-p", root.dir]);
                 saveLater.restart();
             }
@@ -59,8 +82,8 @@ Singleton {
         JsonAdapter {
             id: adapter
 
-            property list<string> pinned: ["systemsettings.desktop", "org.kde.discover.desktop", "preferred://filemanager", "preferred://browser"]
-            property list<string> favorites: ["preferred://browser", "systemsettings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
+            property list<string> pinned: ["kirkshell-settings.desktop", "org.kde.discover.desktop", "preferred://filemanager", "preferred://browser"]
+            property list<string> favorites: ["preferred://browser", "kirkshell-settings.desktop", "systemsettings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
             property var launchCounts: ({})
             property int desktops: 4
             property int panelHeight: 44
@@ -74,6 +97,8 @@ Singleton {
             property list<string> shownTrayItems: []
             property bool tiling: false
             property bool titleBars: true
+            // Which of the changes in upgrade() are done
+            property int settingsVersion: 0
         }
     }
 

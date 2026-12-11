@@ -23,18 +23,32 @@ Singleton {
 
     readonly property bool inHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
 
-    // The Display Settings window
-    property bool displaysOpen: false
+    // The Kirkshell Settings window, and the page it shows
+    property bool settingsOpen: false
+    property string settingsPage: "displays"
 
-    function openDisplays() {
-        if (!displaysOpen) {
-            displaysOpen = true;
+    // Other names people use for the pages
+    readonly property var settingsPageNames: ({
+        "display": "displays", "screen": "displays", "screens": "displays",
+        "monitor": "displays", "monitors": "displays",
+        "trackpad": "touchpad", "wallpaper": "desktop", "panel": "desktop",
+        "window": "windows", "titlebars": "windows"
+    })
+
+    // Open Kirkshell Settings (at a page: displays, touchpad, mouse,
+    // desktop, windows), or bring it to the front if it is open.
+    function openSettings(page) {
+        if (page) {
+            const name = String(page).toLowerCase();
+            settingsPage = settingsPageNames[name] || name;
+        }
+        if (!settingsOpen) {
+            settingsOpen = true;
             return;
         }
-        // open already: bring it to the front
         const list = Hyprland.toplevels.values;
         for (let i = 0; i < list.length; i++) {
-            if (list[i].title === "Display Settings") {
+            if (list[i].title === "Kirkshell Settings") {
                 hypr("kirkshell.activate('" + list[i].address + "')");
                 return;
             }

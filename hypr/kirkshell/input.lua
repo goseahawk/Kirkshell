@@ -2,6 +2,7 @@
 -- them, so the keyboard layout and touchpad behave the same in both sessions.
 
 local kde = require("kirkshell.kde")
+local K = kirkshell
 local kb = kde.keyboard()
 
 hl.config({
@@ -52,7 +53,38 @@ hl.config({
     },
 })
 
--- Touchpads -----------------------------------------------------------------
+-- Touchpads and mice ---------------------------------------------------------
+-- Their settings live where Plasma keeps them (kcminputrc), so both sessions
+-- share them: Kirkshell Settings saves them there, and so does Plasma's own
+-- System Settings. What Kirkshell does when nothing is saved:
+
+-- (the same as the touchpad settings above and Hyprland's own defaults)
+K.touchpad_defaults = {
+    enabled = true,
+    tap_to_click = true,
+    tap_and_drag = true,
+    drag_lock = 0,
+    tap_button_map = "lrm",
+    clickfinger_behavior = false,
+    natural_scroll = false,
+    scroll_method = "2fg",
+    scroll_factor = 1,
+    sensitivity = 0,
+    accel_profile = "adaptive",
+    disable_while_typing = true,
+    left_handed = false,
+    middle_button_emulation = false,
+}
+
+K.mouse_defaults = {
+    enabled = true,
+    natural_scroll = false,
+    scroll_factor = 1,
+    sensitivity = 0,
+    accel_profile = "adaptive",
+    left_handed = false,
+    middle_button_emulation = false,
+}
 
 -- Is bit number `bit` set in a bitmap from /proc/bus/input/devices, such as
 -- "e520 10000 0 0 0 0" (64-bit words, the highest first)?
@@ -67,17 +99,29 @@ local function has_bit(bitmap, bit)
     return (digit & (1 << (bit % 4))) ~= 0
 end
 
--- Touchpads the kernel knows about: { name, vendor, product } (numbers as
--- four hex digits). A touchpad tracks fingers (BTN_TOOL_FINGER) and is not a
--- touch screen (INPUT_PROP_DIRECT).
-local function touchpads()
+K.input_devices_file = "/proc/bus/input/devices"
+
+-- Touchpads and mice the kernel knows about: { name, vendor, product (four
+-- hex digits), kind = "touchpad" or "mouse", clickpad }.
+--  * a touchpad tracks fingers (BTN_TOOL_FINGER) and is not a touch screen
+--    (INPUT_PROP_DIRECT); a clickpad is one you press down to click
+--    (INPUT_PROP_BUTTONPAD), like a MacBook's
+--  * a mouse moves (REL_X and REL_Y) and has a left button (BTN_LEFT)
+local function pointer_devices()
     local list = {}
-    local f = io.open("/proc/bus/input/devices", "r")
+    local f = io.open(K.input_devices_file, "r")
     if not f then return list end
     local dev = {}
     local function finish()
-        if dev.name and dev.key and has_bit(dev.key, 0x145) and not has_bit(dev.prop or "0", 1) then
-            table.insert(list, dev)
+        if dev.name and dev.key then
+            local prop = dev.prop or "0"
+            if has_bit(dev.key, 0x145) and not has_bit(prop, 1) then
+                dev.kind = "touchpad"
+                dev.clickpad = has_bit(prop, 2)
+            elseif dev.rel and has_bit(dev.rel, 0) and has_bit(dev.rel, 1) and has_bit(dev.key, 0x110) then
+                dev.kind = "mouse"
+            end
+            if dev.kind then table.insert(list, dev) end
         end
         dev = {}
     end
@@ -90,6 +134,7 @@ local function touchpads()
         end
         dev.name = line:match('^N: Name="(.*)"%s*$') or dev.name
         dev.key = line:match("^B: KEY=(.*)$") or dev.key
+        dev.rel = line:match("^B: REL=(.*)$") or dev.rel
         dev.prop = line:match("^B: PROP=(.*)$") or dev.prop
     end
     finish()
@@ -97,13 +142,15 @@ local function touchpads()
     return list
 end
 
--- Touchpads whose physical clicks Kirkus ignores (System Settings > Touchpad >
--- "Physical clicks: Ignore", for a click that is stuck or broken). Libinput
--- drops those clicks in every session, Kirkshell too, so tapping is the only
--- way to click: keep it on for them.
+-- Kirkus's "Physical clicks: Ignore" (for a touchpad click that is stuck or
+-- broken) tells libinput to drop the touchpad's clicks, in every session,
+-- Kirkshell too: tapping is the only way to click then, so it stays on.
+K.libinput_quirks_file = "/etc/libinput/local-overrides.quirks"
+K.kirkus_clicks_tool = "/usr/local/bin/kirk-touchpad-clicks-apply"
+
 local function ignored_clicks()
     local ids, all = {}, false
-    local f = io.open("/etc/libinput/local-overrides.quirks", "r")
+    local f = io.open(K.libinput_quirks_file, "r")
     if not f then return ids, all end
     for line in f:lines() do
         if line:match("^# >>> kirkus: ignore physical touchpad clicks") then all = true end
@@ -114,26 +161,75 @@ local function ignored_clicks()
     return ids, all
 end
 
--- Mouse and touchpad settings saved in Plasma (System Settings > Mouse &
--- Touchpad), plus what Plasma does without being told:
---  * Apple touchpads: click with two fingers for a right click (libinput's
---    own choice for them; Hyprland would use the bottom corner instead).
---  * touchpads with ignored physical clicks: tap to click stays on.
+local function exists(path)
+    local f = io.open(path, "r")
+    if f then f:close() end
+    return f ~= nil
+end
+
+-- Where Kirkshell Settings finds the touchpads and mice and their settings
+local runtime = os.getenv("XDG_RUNTIME_DIR")
+if not runtime or runtime == "" then runtime = "/tmp" end
+K.input_state_file = runtime .. "/kirkshell-input.json"
+
+-- Apply the saved mouse and touchpad settings, plus what Plasma does without
+-- being told: Apple touchpads click with two fingers for a right click
+-- (libinput's own choice for them; Hyprland would use the bottom corner
+-- instead). Runs when Hyprland starts and whenever Kirkshell Settings
+-- changes something; also writes down what each device is set to.
 function kirkshell.apply_input_devices()
-    local devices = {}
-    for _, d in ipairs(kde.pointer_devices()) do devices[d.name] = d end
+    local json = require("kirkshell.json")
+    -- Saved settings by Hyprland's device name. Several can have the same
+    -- name (another model with the same name, an old one): a device that is
+    -- plugged in gets the ones saved for its own vendor and product, like
+    -- in Plasma.
+    local devices, exact = {}, {}
+    for _, e in ipairs(kde.pointer_devices()) do
+        local name = e.settings.name
+        devices[name] = devices[name] or e.settings
+        exact[(e.vendor or "") .. ":" .. (e.product or "") .. ":" .. name] = e.settings
+    end
 
     local ignored, ignore_all = ignored_clicks()
-    for _, pad in ipairs(touchpads()) do
-        local name = kde.device_name(pad.name)
-        local d = devices[name] or { name = name }
+    local report = json.array()
+    for _, dev in ipairs(pointer_devices()) do
+        local name = kde.device_name(dev.name)
+        local numbers = (tonumber(dev.vendor, 16) or "") .. ":" .. (tonumber(dev.product, 16) or "") .. ":"
+        local saved = exact[numbers .. name] or devices[name] or { name = name }
+        local d = {}
+        for k, v in pairs(saved) do d[k] = v end
         devices[name] = d
-        if d.clickfinger_behavior == nil and (pad.vendor == "05ac" or pad.vendor == "004c") then
-            d.clickfinger_behavior = true
+        local id = (dev.vendor or "") .. ":" .. (dev.product or "")
+        local clicks_ignored = false
+        if dev.kind == "touchpad" then
+            if d.clickfinger_behavior == nil and (dev.vendor == "05ac" or dev.vendor == "004c") then
+                d.clickfinger_behavior = true
+            end
+            clicks_ignored = ignore_all or ignored[id] == true
+            if clicks_ignored then d.tap_to_click = true end
         end
-        if ignore_all or ignored[(pad.vendor or "") .. ":" .. (pad.product or "")] then
-            d.tap_to_click = true
+        local defaults = dev.kind == "touchpad" and K.touchpad_defaults or K.mouse_defaults
+        local now = {}
+        for k, v in pairs(defaults) do
+            if d[k] ~= nil then now[k] = d[k] else now[k] = v end
         end
+        if type(now.drag_lock) == "number" then now.drag_lock = now.drag_lock ~= 0 end
+        local saved_keys = json.array()
+        for k in pairs(saved) do
+            if k ~= "name" then table.insert(saved_keys, k) end
+        end
+        table.sort(saved_keys)
+        table.insert(report, {
+            name = dev.name,
+            id = name,
+            kind = dev.kind,
+            vendor = tonumber(dev.vendor, 16) or 0,
+            product = tonumber(dev.product, 16) or 0,
+            clickpad = dev.clickpad == true,
+            clicks_ignored = clicks_ignored,
+            settings = now,
+            saved = saved_keys,
+        })
     end
 
     for _, d in pairs(devices) do
@@ -143,6 +239,11 @@ function kirkshell.apply_input_devices()
         end
         if count > 0 then hl.device(d) end
     end
+
+    json.write(K.input_state_file, {
+        devices = report,
+        kirkus_clicks = exists(K.kirkus_clicks_tool),
+    })
     return hl.dsp.no_op()
 end
 

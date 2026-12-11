@@ -17,7 +17,7 @@ PACKAGES=(
     'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-kde
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
     plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
-    systemsettings dolphin konsole breeze breeze-icons noto-fonts upower
+    systemsettings dolphin konsole breeze breeze-icons noto-fonts upower kdialog
     gcc make pkgconf    # to build the window title bars for your Hyprland version
 )
 
@@ -168,9 +168,10 @@ configure() {
     mkdir -p "$HOME/.local/bin"
     ln -sfn "$DEST/bin/kirkshell" "$HOME/.local/bin/kirkshell"
 
-    # "Display Settings" in the app launcher (shown in Kirkshell only)
+    # "Kirkshell Settings" in the app launcher (shown in Kirkshell only)
     mkdir -p "$DATA_HOME/applications"
-    sed "s|@KIRKSHELL@|$DEST|g" "$DEST/share/kirkshell-displays.desktop" > "$DATA_HOME/applications/kirkshell-displays.desktop"
+    sed "s|@KIRKSHELL@|$DEST|g" "$DEST/share/kirkshell-settings.desktop" > "$DATA_HOME/applications/kirkshell-settings.desktop"
+    rm -f "$DATA_HOME/applications/kirkshell-displays.desktop"   # its old name
 
     # What runs in the session: the panel, clipboard history, screen locking
     mkdir -p "$units"
@@ -429,7 +430,7 @@ uninstall() {
     done
     systemctl --user daemon-reload 2>/dev/null
     if [ -L "$HOME/.local/bin/kirkshell" ]; then rm -f "$HOME/.local/bin/kirkshell"; fi
-    rm -f "$DATA_HOME/applications/kirkshell-displays.desktop"
+    rm -f "$DATA_HOME/applications/kirkshell-settings.desktop" "$DATA_HOME/applications/kirkshell-displays.desktop"
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ]; then
         sudo_note "remove Kirkshell from the login screen"

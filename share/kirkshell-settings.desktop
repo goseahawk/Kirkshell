@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Kirkshell Settings
+GenericName=Desktop Settings
+Comment=Screens, touchpad, mouse, panel and windows in Kirkshell
+Icon=preferences-system
+Exec="@KIRKSHELL@/bin/kirkshell" settings
+Keywords=settings;display;displays;screen;monitor;resolution;scale;refresh;rotate;arrange;lid;touchpad;trackpad;tap;click;scroll;natural;mouse;pointer;speed;acceleration;panel;clock;wallpaper;background;windows;title bars;tiling;desktops;
+Categories=Settings;
+OnlyShowIn=Hyprland;
+Actions=Displays;Touchpad;Mouse;
+
+[Desktop Action Displays]
+Name=Displays
+Icon=preferences-desktop-display
+Exec="@KIRKSHELL@/bin/kirkshell" settings displays
+
+[Desktop Action Touchpad]
+Name=Touchpad
+Icon=input-touchpad
+Exec="@KIRKSHELL@/bin/kirkshell" settings touchpad
+
+[Desktop Action Mouse]
+Name=Mouse
+Icon=input-mouse
+Exec="@KIRKSHELL@/bin/kirkshell" settings mouse

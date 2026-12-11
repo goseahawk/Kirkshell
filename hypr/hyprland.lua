@@ -47,5 +47,5 @@ if f then
     require((user_file:gsub("%.lua$", "")))
 end
 
--- Screens as set in Display Settings, and the lid (see kirkshell/displays.lua)
+-- Screens as set in Kirkshell Settings, and the lid (see kirkshell/displays.lua)
 kirkshell.apply_displays()

@@ -1,6 +1,9 @@
--- A small JSON reader, enough for Kirkshell's own settings files.
+-- A small JSON reader and writer, enough for Kirkshell's own files.
 -- json.decode(text) returns the value, or nil and a message.
 -- json.read(path) does the same for a file (nil if it is missing).
+-- json.encode(value) turns a value into text (keys sorted; an empty table
+-- is {}, or [] when made with json.array()); json.write(path, value)
+-- saves it, replacing the file in one go.
 
 local M = {}
 
@@ -152,6 +155,89 @@ function M.read(path)
     local text = f:read("a")
     f:close()
     return M.decode(text)
+end
+
+local array_mt = {}
+
+-- An empty list that is written as [] rather than {}
+function M.array(t)
+    return setmetatable(t or {}, array_mt)
+end
+
+local function encode_string(s)
+    return '"' .. s:gsub('[%c"\\]', function(c)
+        if c == '"' then return '\\"' end
+        if c == "\\" then return "\\\\" end
+        if c == "\n" then return "\\n" end
+        if c == "\t" then return "\\t" end
+        return string.format("\\u%04x", c:byte())
+    end) .. '"'
+end
+
+local function encode(v, out)
+    local t = type(v)
+    if t == "nil" then
+        out[#out + 1] = "null"
+    elseif t == "boolean" then
+        out[#out + 1] = v and "true" or "false"
+    elseif t == "number" then
+        if v ~= v or v == math.huge or v == -math.huge then
+            out[#out + 1] = "null"
+        elseif math.type(v) == "integer" or (v == math.floor(v) and math.abs(v) < 1e15) then
+            out[#out + 1] = string.format("%d", math.floor(v))
+        else
+            out[#out + 1] = string.format("%.10g", v)
+        end
+    elseif t == "string" then
+        out[#out + 1] = encode_string(v)
+    elseif t == "table" then
+        if getmetatable(v) == array_mt or #v > 0 then
+            out[#out + 1] = "["
+            for i = 1, #v do
+                if i > 1 then out[#out + 1] = "," end
+                encode(v[i], out)
+            end
+            out[#out + 1] = "]"
+        else
+            local keys = {}
+            for k in pairs(v) do keys[#keys + 1] = tostring(k) end
+            table.sort(keys)
+            out[#out + 1] = "{"
+            for i, k in ipairs(keys) do
+                if i > 1 then out[#out + 1] = "," end
+                out[#out + 1] = encode_string(k)
+                out[#out + 1] = ":"
+                local value = v[k]
+                if value == nil then value = v[tonumber(k)] end
+                encode(value, out)
+            end
+            out[#out + 1] = "}"
+        end
+    else
+        out[#out + 1] = "null"
+    end
+end
+
+function M.encode(v)
+    local out = {}
+    encode(v, out)
+    return table.concat(out)
+end
+
+-- Save to a file next to the real one, then put it in place, so nothing
+-- reading the file sees half of it. Returns true, or nil and a message.
+function M.write(path, v)
+    local tmp = path .. ".new"
+    local f, err = io.open(tmp, "w")
+    if not f then return nil, err end
+    f:write(M.encode(v), "\n")
+    f:close()
+    local ok, rerr = os.rename(tmp, path)
+    if not ok then
+        os.remove(tmp)
+        return nil, rerr
+    end
+    return true
 end
 
 return M

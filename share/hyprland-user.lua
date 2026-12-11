@@ -12,7 +12,7 @@
 -- Open Kate with Meta+K:
 -- hl.bind("SUPER + K", hl.dsp.exec_cmd("kate"))
 
--- Screens are set up in Display Settings (Meta+P). Settings saved there
+-- Screens are set up in Kirkshell Settings (Meta+P). Settings saved there
 -- win over a screen rule here.
 
 -- No title bar for an app that draws its own (its name is in: hyprctl clients):

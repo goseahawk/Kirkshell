@@ -15,8 +15,10 @@ local locked = { locked = true }
 local repeating = { locked = true, repeating = true }
 
 -- Applications ---------------------------------------------------------
-hl.bind("SUPER + Super_L", global("launcher"), { release = true, description = "Application launcher" })
-hl.bind("SUPER + Super_R", global("launcher"), { release = true, description = "Application launcher" })
+-- Meta on its own opens the launcher when the key comes back up, so
+-- Meta+E and the other Meta shortcuts don't open it too.
+hl.bind("SUPER + Super_L", global("launcher-key"), { release = true, description = "Application launcher" })
+hl.bind("SUPER + Super_R", global("launcher-key"), { release = true, description = "Application launcher" })
 hl.bind("ALT + F1", global("launcher"), { description = "Application launcher" })
 hl.bind("ALT + space", global("search"), { description = "Search" })
 hl.bind("ALT + F2", global("search"), { description = "Search" })
@@ -102,9 +104,9 @@ hl.bind("CTRL + SUPER + SHIFT + Right", function() return K.desktop_step(1, true
 hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 
--- Display Settings (Plasma: Meta+P switches screens)
-hl.bind("SUPER + P", run("displays"), { description = "Display Settings" })
-hl.bind("XF86Display", run("displays"), { description = "Display Settings" })
+-- Kirkshell Settings at its Displays page (Plasma: Meta+P switches screens)
+hl.bind("SUPER + P", global("display-settings"), { description = "Display settings" })
+hl.bind("XF86Display", global("display-settings"), { description = "Display settings" })
 
 -- Keyboard layout (Plasma: Meta+Alt+K)
 hl.bind("SUPER + ALT + K", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })

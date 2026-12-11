@@ -14,7 +14,7 @@ import qs.lock
 import qs.logout
 import qs.switcher
 import qs.wallpaper
-import qs.displays
+import qs.settings
 
 // Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
@@ -41,8 +41,8 @@ ShellRoot {
     Lock {}
 
     LazyLoader {
-        active: Ui.displaysOpen
-        DisplaySettings {}
+        active: Ui.settingsOpen
+        SettingsWindow {}
     }
 
     // Keyboard shortcuts, bound in Kirkshell's Hyprland config
@@ -58,6 +58,29 @@ ShellRoot {
             Ui.launcherSearch = false;
             Ui.openFromShortcut("launcher", "left");
         }
+    }
+    // The Meta key on its own. Hyprland runs that bind when the key comes
+    // back up (so Meta+E and friends don't count) and sends it as
+    // "released"; take either event, once per tap.
+    Shortcut {
+        name: "launcher-key"
+        description: "Open the application launcher (Meta key)"
+        property double last: 0
+        function tapped() {
+            const now = Date.now();
+            if (now - last < 400) return;
+            last = now;
+            if (Session.locked) return;
+            Ui.launcherSearch = false;
+            Ui.openFromShortcut("launcher", "left");
+        }
+        onPressed: tapped()
+        onReleased: tapped()
+    }
+    Shortcut {
+        name: "display-settings"
+        description: "Open the display settings"
+        onPressed: if (!Session.locked) Ui.openSettings("displays")
     }
     Shortcut {
         name: "search"
@@ -138,11 +161,17 @@ ShellRoot {
         function reboot(): void { Session.showLogout("reboot"); }
     }
 
-    // kirkshell displays: the Display Settings window
+    // kirkshell settings [page]: the Kirkshell Settings window
+    IpcHandler {
+        target: "settings"
+        function open(page: string): void { Ui.openSettings(page); }
+        function close(): void { Ui.settingsOpen = false; }
+    }
+    // (the name it had before, for scripts)
     IpcHandler {
         target: "displays"
-        function open(): void { Ui.openDisplays(); }
-        function close(): void { Ui.displaysOpen = false; }
+        function open(): void { Ui.openSettings("displays"); }
+        function close(): void { Ui.settingsOpen = false; }
     }
 
     IpcHandler {
