@@ -3,8 +3,10 @@
 local kde = require("kirkshell.kde")
 local c = kde.colors()
 
--- A thin outline round each window, as in Breeze (windows.lua needs it too)
+-- A thin outline round each window, as in Breeze, and rounded corners
+-- (windows.lua needs them too)
 kirkshell.border_size = 1
+kirkshell.rounding = 8
 
 hl.config({
     general = {
@@ -27,7 +29,7 @@ hl.config({
     },
 
     decoration = {
-        rounding = 8,
+        rounding = kirkshell.rounding,
         rounding_power = 2,
         active_opacity = 1.0,
         inactive_opacity = 1.0,

@@ -39,19 +39,121 @@ local function current_workspace()
     return 1
 end
 
+-- Minimize and restore animations ---------------------------------------------
+-- The panel draws them: the window goes into its icon on the panel, and comes
+-- back out of it. Kirkshell tells the panel first (an event with the window and
+-- where it is on screen); the panel calls kirkshell.minimize_now() or
+-- kirkshell.restore_now() once its picture of the window is showing, so the
+-- window goes (or comes back) at the right moment. If the panel doesn't
+-- answer, the window goes anyway.
+
+local pending = {} -- address -> { token, timer }
+local tokens = 0
+local WAIT = { minimize = 800, restore = 1500 } -- ms
+
+-- Is the panel there to draw the animation?
+local function panel_running()
+    local ok, layers = pcall(hl.get_layers, { namespace = "kirkshell-panel" })
+    return ok and type(layers) == "table" and #layers > 0
+end
+
+local function cancel(address)
+    local p = pending[address]
+    pending[address] = nil
+    if p and p.timer then p.timer:set_enabled(false) end
+    return p
+end
+
+-- The window's own fade (and other animations) would show behind the panel's
+-- animation: none for a moment
+local function without_fade(win)
+    hl.dispatch(hl.dsp.window.set_prop({ window = win, prop = "no_anim", value = "1" }))
+    local address = win.address
+    hl.timer(function()
+        local w = window_by_address(address)
+        if w then hl.dispatch(hl.dsp.window.set_prop({ window = w, prop = "no_anim", value = "unset" })) end
+    end, { timeout = 300, type = "oneshot" })
+end
+
+-- Tell the panel; "kind" is minimize or restore, and "mon" the monitor the
+-- window will be on (for restore)
+local function announce(kind, win, mon)
+    tokens = tokens + 1
+    local token = tokens
+    local f = K.frame_of and K.frame_of(win) or { top = 0, side = 0, radius = 0 }
+    local x, y = win.at.x - f.side, win.at.y - f.top
+    local from = win.monitor
+    mon = mon or from
+    if mon and from and mon.name ~= from.name then
+        -- Hyprland keeps it at the same place on the other monitor
+        x, y = x - from.x + mon.x, y - from.y + mon.y
+    end
+    local p = { token = token }
+    pending[win.address] = p
+    local address = win.address
+    p.timer = hl.timer(function()
+        if pending[address] ~= p then return end
+        if kind == "minimize" then K.minimize_now(address) else K.restore_now(address) end
+    end, { timeout = WAIT[kind], type = "oneshot" })
+    hl.dispatch(hl.dsp.event(string.format("kirkshell-%s,%d,%s,%d,%d,%d,%d,%s,%d", kind, token, address,
+        math.floor(x + 0.5), math.floor(y + 0.5), math.floor(win.size.x + 2 * f.side + 0.5),
+        math.floor(win.size.y + f.top + f.side + 0.5), mon and mon.name or "", f.radius or 0)))
+end
+
+-- Is this (from the panel) the request being waited for? Not if a newer one is.
+local function current(win, token)
+    local p = pending[win.address]
+    return not (p and token and p.token ~= tonumber(token))
+end
+
 -- Minimize: park the window on a hidden workspace; the panel shows it.
 function K.minimize(address)
     local win = window_by_address(address)
-    if win and not is_on(win, MINIMIZED) then
-        hl.dispatch(hl.dsp.window.move({ window = win, workspace = MINIMIZED, follow = false }))
+    if not win or is_on(win, MINIMIZED) or pending[win.address] then return noop() end
+    if panel_running() then
+        announce("minimize", win)
+        return noop()
     end
+    return K.minimize_now(win.address)
+end
+
+-- (the panel's picture of the window is showing: "animated" true)
+function K.minimize_now(address, token, animated)
+    local win = window_by_address(address)
+    if not win or not current(win, token) then return noop() end
+    cancel(win.address)
+    if is_on(win, MINIMIZED) then return noop() end
+    if animated then without_fade(win) end
+    hl.dispatch(hl.dsp.window.move({ window = win, workspace = MINIMIZED, follow = false }))
     return noop()
 end
 
 -- Bring a window back (from minimized or "show desktop") and focus it.
 function K.activate(address)
     local win = window_by_address(address)
-    if not win then return noop() end
+    -- (nothing while it is going or coming back)
+    if not win or pending[win.address] then return noop() end
+    if is_on(win, MINIMIZED) then
+        if not panel_running() then return K.restore_now(win.address) end
+        announce("restore", win, hl.get_active_monitor())
+        return noop()
+    end
+    if is_on(win, DESKTOP) then
+        hl.dispatch(hl.dsp.window.move({ window = win, workspace = current_workspace(), follow = false }))
+    end
+    hl.dispatch(hl.dsp.focus({ window = win }))
+    if win.floating then
+        hl.dispatch(hl.dsp.window.alter_zorder({ window = win, mode = "top" }))
+    end
+    return noop()
+end
+
+-- (the panel has drawn the window coming back: "animated" true)
+function K.restore_now(address, token, animated)
+    local win = window_by_address(address)
+    if not win or not current(win, token) then return noop() end
+    cancel(win.address)
+    if animated then without_fade(win) end
     if is_on(win, MINIMIZED) or is_on(win, DESKTOP) then
         hl.dispatch(hl.dsp.window.move({ window = win, workspace = current_workspace(), follow = false }))
     end
@@ -67,6 +169,7 @@ end
 function K.toggle(address)
     local win = window_by_address(address)
     if not win then return noop() end
+    if pending[win.address] then return noop() end -- (still going or coming back)
     local active = hl.get_active_window()
     if active and active.address == win.address and not is_on(win, MINIMIZED) and not is_on(win, DESKTOP) then
         return K.minimize(address)

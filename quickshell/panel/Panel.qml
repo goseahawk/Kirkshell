@@ -41,6 +41,12 @@ PanelWindow {
         return item.mapToItem(null, item.width / 2, 0).x + gap;
     }
 
+    // Where an item is on the screen (a rect in screen coordinates)
+    function rectOf(item) {
+        const p = item.mapToItem(null, 0, 0);
+        return Qt.rect(gap + p.x, screen.height - gap - height + p.y, item.width, item.height);
+    }
+
     function togglePopup(name, item, data) {
         Ui.toggle(name, panel.screen, centerOf(item), data);
     }

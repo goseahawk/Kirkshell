@@ -81,6 +81,24 @@ local border = K.border_size or 1
 -- the border all round. Quick tiling uses it to line windows up.
 K.frame = { top = border, side = border }
 
+-- Window classes that get no title bar from Kirkshell: the pattern for
+-- Hyprland, and the same test in Lua (for K.has_title_bar)
+local function web_app(class)
+    for _, browser in ipairs({ "chrome", "msedge", "brave", "vivaldi" }) do
+        local rest = class:match("^" .. browser .. "%-(.+)$")
+        if rest and (rest:match("^.+%-Default$") or rest:match("^.+%-Profile_%d+$")) then return true end
+    end
+    return false
+end
+local no_bar_classes = {
+    { "^(org\\.gnome\\..*)$", function(c) return c:match("^org%.gnome%.") ~= nil end },
+    { "^((chrome|msedge|brave|vivaldi)-.+-(Default|Profile_[0-9]+))$", web_app },
+    { "^(org\\.kde\\.plasma\\.emojier)$", function(c) return c == "org.kde.plasma.emojier" end },
+    { "^(hyprland-share-picker|hyprland-dialog)$", function(c) return c == "hyprland-share-picker" or c == "hyprland-dialog" end },
+}
+-- the apps in own_title_bar_apps(), filled in below
+local own_apps = {}
+
 local function font_px(spec)
     -- KDE fonts read "Family,points,pixels,..." (points -1 when pixels are set)
     local pt, px = spec:match("^[^,]*,([%-%d.]+),([%-%d]+)")
@@ -181,17 +199,13 @@ if hl.plugin.hyprbars ~= nil then
 
     -- Apps that draw their own title bar (GNOME's apps, web apps installed
     -- from a browser) and small helper windows get no second one.
-    for i, pattern in ipairs({
-        "^(org\\.gnome\\..*)$",
-        "^((chrome|msedge|brave|vivaldi)-.+-(Default|Profile_[0-9]+))$",
-        "^(org\\.kde\\.plasma\\.emojier)$",
-        "^(hyprland-share-picker|hyprland-dialog)$",
-    }) do
-        hl.window_rule({ name = "kirkshell-no-title-" .. i, match = { class = pattern }, ["hyprbars:no_bar"] = true })
+    for i, rule in ipairs(no_bar_classes) do
+        hl.window_rule({ name = "kirkshell-no-title-" .. i, match = { class = rule[1] }, ["hyprbars:no_bar"] = true })
     end
     -- and so do the browsers and other apps listed (see own_title_bar_apps)
     local own = {}
     for _, app in ipairs(K.own_title_bar_apps()) do
+        own_apps[app] = true
         table.insert(own, (app:gsub("[%^%$%(%)%.%[%]%*%+%?{}|\\]", "\\%0")))
     end
     if #own > 0 then
@@ -208,6 +222,30 @@ if hl.plugin.hyprbars ~= nil then
     })
 
     K.frame.top = border + height
+    K.title_bar_height = height
+end
+
+-- Does this window have Kirkshell's title bar? The same rules as above (but
+-- not ones added with kirkshell.no_title_bar() below).
+function K.has_title_bar(win)
+    if not K.title_bar_height or not win then return false end
+    local class, title = win.class or "", win.title or ""
+    if own_apps[class:lower()] then return false end
+    for _, rule in ipairs(no_bar_classes) do
+        if rule[2](class) then return false end
+    end
+    return title ~= "Picture-in-Picture" and title ~= "Picture in picture"
+end
+
+-- How far this window's frame reaches past its contents (title bar, border),
+-- and how round its corners are
+function K.frame_of(win)
+    local fs = win and win.fullscreen or 0
+    if fs & 2 ~= 0 then return { top = 0, side = 0, radius = 0 } end
+    local edge_to_edge = fs & 1 ~= 0 and not K.floating_maximized
+    local side = edge_to_edge and 0 or border
+    local top = side + (K.has_title_bar(win) and K.title_bar_height or 0)
+    return { top = top, side = side, radius = edge_to_edge and 0 or (K.rounding or 0) }
 end
 
 -- No title bar for windows matching a class pattern, for your own
@@ -252,7 +290,7 @@ end
 -- The window's contents box for a tile: the frame (title bar, border) must
 -- fit inside the tile too, and so must the gap round maximized windows (half
 -- of it between two tiles).
-local function tile_box(area, h, v)
+local function tile_box(area, h, v, f)
     local g = K.window_gap or 0
     area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
     local x, w = area.x, area.w
@@ -267,7 +305,7 @@ local function tile_box(area, h, v)
     elseif v == "bottom" then
         y, ht = area.y + area.h / 2 + g / 2, area.h / 2 - g / 2
     end
-    local f = K.frame
+    f = f or K.frame
     return { x = x + f.side, y = y + f.top, w = w - 2 * f.side, h = ht - f.top - f.side }
 end
 
@@ -310,7 +348,9 @@ function K.quick_tile(dir)
         place(win, t.restore)
         return noop()
     end
-    t.box = tile_box(K.work_area(mon), t.h, t.v)
+    -- (a window without a title bar goes right up to the top of its tile)
+    local frame = { side = K.frame.side, top = K.frame.side + (K.has_title_bar(win) and K.title_bar_height or 0) }
+    t.box = tile_box(K.work_area(mon), t.h, t.v, frame)
     tiles[win.address] = t
     place(win, t.box)
     return noop()

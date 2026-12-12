@@ -90,7 +90,19 @@ local function new_hl(state)
         table.insert(H.events[event], fn)
     end
     hl.device = function(t) H.devices[t.name] = t end
-    hl.timer = function(fn, opts) table.insert(H.timers, { fn = fn, opts = opts }) end
+    hl.timer = function(fn, opts)
+        local t = { fn = fn, opts = opts, enabled = true }
+        t.set_enabled = function(self, on) self.enabled = on end
+        table.insert(H.timers, t)
+        return t
+    end
+    hl.get_layers = function(filter)
+        local list = {}
+        for _, l in ipairs(state.layers or {}) do
+            if not filter or not filter.namespace or l.namespace == filter.namespace then table.insert(list, l) end
+        end
+        return list
+    end
     hl.get_devices = function() return state.devices or {} end
     hl.gesture = function() end
     hl.curve = function() end
@@ -100,7 +112,12 @@ local function new_hl(state)
     hl.get_monitors = function() return state.monitors or {} end
     hl.get_active_monitor = function() return (state.monitors or {})[1] end
     hl.get_active_window = function() return state.active_window end
-    hl.get_window = function() return state.active_window end
+    hl.get_window = function(sel)
+        for _, w in ipairs(state.windows or {}) do
+            if sel == "address:" .. w.address then return w end
+        end
+        return state.active_window
+    end
     hl.get_windows = function() return {} end
     hl.get_workspaces = function() return {} end
     hl.get_active_workspace = function() return { id = 1, special = false } end
@@ -552,6 +569,101 @@ fire("window.minimize", minimized, false)
 check(H.dispatched[1] and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.workspace == 1,
       "a minimized app can bring itself back")
 
+-- The minimize animation: the panel draws it, and says when the window can go
+do
+    local mon = monitor("eDP-1", "Apple Computer Inc Color LCD")
+    local dolphin = { address = "0xd01", floating = true, class = "org.kde.dolphin", title = "Home", fullscreen = 0,
+                      at = { x = 100, y = 140 }, size = { x = 800, y = 600 }, workspace = { id = 1, name = "1" }, monitor = mon }
+    local panel = { { namespace = "kirkshell-panel" } }
+    local function only(kind)
+        local list = {}
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == kind then table.insert(list, d) end
+        end
+        return list
+    end
+    load_config({ hyprbars = true, monitors = { mon }, active_window = dolphin, windows = { dolphin }, layers = panel })
+    kirkshell.minimize()
+    local ev = only("event")
+    -- the window as seen: 31 of title bar and border on top, 1 at the sides and bottom
+    check(#ev == 1 and ev[1].args == "kirkshell-minimize,1,0xd01,99,109,802,632,eDP-1,8",
+          "minimizing tells the panel where the window is: " .. tostring(ev[1] and ev[1].args))
+    check(#only("window.move") == 0, "and waits for the panel before the window goes")
+    local wait = H.timers[#H.timers]
+    check(wait and wait.opts.timeout == 800 and wait.opts.type == "oneshot", "but not for ever")
+    kirkshell.minimize()
+    check(#only("event") == 1, "minimizing again meanwhile does nothing")
+    kirkshell.toggle("0xd01")
+    check(#only("event") == 1 and #only("window.move") == 0, "nor does a click on the panel")
+    H.dispatched = {}
+    kirkshell.minimize_now("0xd01", 1, true)
+    local props, moves = only("window.set_prop"), only("window.move")
+    check(#props == 1 and props[1].args.prop == "no_anim" and props[1].args.value == "1",
+          "the window goes without its own fade (the panel draws it going)")
+    check(#moves == 1 and moves[1].args.workspace == "special:minimized", "once the panel is ready, the window goes")
+    check(not wait.enabled, "and the wait is over")
+    local back = H.timers[#H.timers]
+    H.dispatched = {}
+    back.fn()
+    props = only("window.set_prop")
+    check(back.opts.timeout == 300 and #props == 1 and props[1].args.value == "unset", "its animations come back after")
+
+    -- the panel doesn't answer
+    H.dispatched = {}
+    kirkshell.minimize()
+    wait = H.timers[#H.timers]
+    wait.fn()
+    moves = only("window.move")
+    check(#moves == 1 and moves[1].args.workspace == "special:minimized" and #only("window.set_prop") == 0,
+          "if the panel doesn't answer, the window goes anyway, with its fade")
+    -- an answer to an older request
+    kirkshell.minimize()
+    H.dispatched = {}
+    kirkshell.minimize_now("0xd01", 1, true)
+    check(#only("window.move") == 0, "an old answer from the panel is ignored")
+    kirkshell.minimize_now("0xd01", 3, false)
+    check(#only("window.move") == 1 and #only("window.set_prop") == 0, "the panel can say: go, without the animation")
+
+    -- no panel: straight away
+    load_config({ hyprbars = true, monitors = { mon }, active_window = dolphin, windows = { dolphin } })
+    kirkshell.minimize()
+    check(#only("event") == 0 and #only("window.move") == 1, "without the panel, minimizing is at once")
+
+    -- coming back
+    local hidden = { address = "0xd02", floating = true, class = "firefox", title = "Firefox", fullscreen = 0,
+                     at = { x = 200, y = 100 }, size = { x = 1000, y = 700 },
+                     workspace = { id = -98, name = "special:minimized" }, monitor = mon }
+    load_config({ hyprbars = true, monitors = { mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
+    kirkshell.activate("0xd02")
+    ev = only("event")
+    -- Firefox has no title bar from Kirkshell: just the border
+    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,199,99,1002,702,eDP-1,8",
+          "bringing a window back tells the panel first: " .. tostring(ev[1] and ev[1].args))
+    check(#only("window.move") == 0 and #only("focus") == 0, "and waits for it")
+    kirkshell.restore_now("0xd02", 1, true)
+    moves = only("window.move")
+    check(#only("window.set_prop") == 1 and #moves == 1 and moves[1].args.workspace == 1 and #only("focus") == 1,
+          "then the window comes back, without its own fade, and gets the focus")
+    -- onto another screen: the same place on it
+    local dell = monitor("HDMI-A-1", "Dell", true, { x = 1440, width = 1920, height = 1080 })
+    load_config({ hyprbars = true, monitors = { dell, mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
+    kirkshell.activate("0xd02")
+    ev = only("event")
+    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,1639,99,1002,702,HDMI-A-1,8",
+          "coming back on another screen: " .. tostring(ev[1] and ev[1].args))
+    -- full screen: no frame, square corners
+    local full = { address = "0xd03", floating = false, class = "mpv", title = "film", fullscreen = 2,
+                   at = { x = 0, y = 0 }, size = { x = 1440, y = 900 }, workspace = { id = 1, name = "1" }, monitor = mon }
+    load_config({ hyprbars = true, monitors = { mon }, active_window = full, windows = { full }, layers = panel })
+    kirkshell.minimize()
+    ev = only("event")
+    check(#ev == 1 and ev[1].args == "kirkshell-minimize,1,0xd03,0,0,1440,900,eDP-1,0", "a full screen window: just itself")
+    -- the title bar test agrees with the rules
+    check(not kirkshell.has_title_bar({ class = "chrome-abcdef-Default" }) and not kirkshell.has_title_bar({ class = "org.gnome.Nautilus" })
+          and not kirkshell.has_title_bar({ class = "Firefox" }) and kirkshell.has_title_bar({ class = "org.kde.kate" })
+          and not kirkshell.has_title_bar({ class = "x", title = "Picture-in-Picture" }), "which windows have a title bar")
+end
+
 -- 5. Screens and the lid ---------------------------------------------------------
 local lid = tmp .. "/lid"
 fake_files["/proc/acpi/button/lid/LID0/state"] = lid
@@ -699,6 +811,14 @@ H.binds["SUPER + Right"].fn()
 pos, size = last_geometry()
 check(pos and pos.x == 721 and pos.y == 31 and size.x == 718 and size.y == 824, "no gap: Meta+Right fills the right half")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+-- a window without a title bar (Firefox) goes right up to the top of the tile
+local fox = { address = "0xf0", floating = true, class = "firefox", fullscreen = 0, at = { x = 100, y = 120 },
+              size = { x = 800, y = 600 }, monitor = win.monitor }
+load_config({ hyprbars = true, monitors = { win.monitor }, active_window = fox })
+H.binds["SUPER + Left"].fn()
+pos, size = last_geometry()
+check(pos and pos.x == 9 and pos.y == 9 and size.x == 706 and size.y == 838, "Meta+Left on a window without a title bar")
+load_config({ hyprbars = true, monitors = { win.monitor }, active_window = win })
 -- a tiled window is moved in the layout instead
 win.floating = false
 H.dispatched = {}

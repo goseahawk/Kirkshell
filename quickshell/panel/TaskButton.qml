@@ -19,8 +19,42 @@ Item {
     readonly property bool allMinimized: running && windows.every(t => Tasks.isMinimized(t))
     readonly property bool hovered: mouse.containsMouse
 
-    width: Math.round(panel.thickness * 1.15)
+    // Being dragged along the panel (it follows the pointer)
+    readonly property bool dragged: manager.byPointer && manager.moveKey === group.key
+    // Moving aside to make room for an app being dragged
+    property real shift: manager.offsetOf(position)
+    Behavior on shift {
+        enabled: root.manager.slide
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+    // Once dropped: gliding from where it was let go into its place
+    property real glide: 0
+    function glideFrom(dx) {
+        glide = dx;
+        if (dx !== 0) gliding.restart();
+    }
+    NumberAnimation {
+        id: gliding
+        target: root
+        property: "glide"
+        to: 0
+        duration: 150
+        easing.type: Easing.OutCubic
+    }
+
+    width: manager.buttonWidth
     height: panel.thickness
+    z: dragged ? 2 : 0
+    transform: Translate {
+        x: root.dragged ? root.manager.moveDx : root.shift + root.glide
+    }
+
+    // Where the icon is on the screen (minimized windows go into it)
+    function iconRect() {
+        return panel.rectOf(icon);
+    }
+    Component.onCompleted: MinimizeAnimation.addButton(root)
+    Component.onDestruction: MinimizeAnimation.removeButton(root)
 
     onHoveredChanged: {
         if (hovered) manager.hoverStart(root);
@@ -61,7 +95,7 @@ Item {
         fallback: "application-x-executable"
         implicitSize: Math.round(root.panel.thickness * 0.6)
         opacity: root.allMinimized ? 0.6 : 1
-        scale: mouse.pressed ? 0.92 : 1
+        scale: root.dragged ? 1.1 : mouse.pressed ? 0.92 : 1
         Behavior on scale { NumberAnimation { duration: 80 } }
     }
 
@@ -87,10 +121,42 @@ Item {
 
     MouseArea {
         id: mouse
+
+        // Where the left button went down (in the app row), and whether the
+        // button has been dragged since
+        property real pressX: 0
+        property bool moved: false
+
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+
+        function rowX(m) {
+            return mapToItem(root.manager, m.x, 0).x;
+        }
+
+        onPressed: m => {
+            moved = false;
+            if (m.button === Qt.LeftButton) pressX = rowX(m);
+        }
+        onPositionChanged: m => {
+            if (!(pressedButtons & Qt.LeftButton)) return;
+            const dx = rowX(m) - pressX;
+            if (!moved) {
+                if (Math.abs(dx) < Qt.styleHints.startDragDistance) return;
+                moved = root.manager.dragStart(root);
+                if (!moved) return;
+            }
+            root.manager.dragMove(dx);
+        }
+        onReleased: m => {
+            if (moved && root.dragged) root.manager.dragEnd(root, true);
+        }
+        onCanceled: {
+            if (moved && root.dragged) root.manager.dragEnd(root, false);
+        }
         onClicked: m => {
+            if (moved) return;
             root.manager.hidePreview();
             if (m.button === Qt.LeftButton) {
                 Tasks.activateGroup(root.group);

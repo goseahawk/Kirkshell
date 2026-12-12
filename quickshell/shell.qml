@@ -15,6 +15,7 @@ import qs.logout
 import qs.switcher
 import qs.wallpaper
 import qs.settings
+import qs.effects
 
 // Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
@@ -33,6 +34,12 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         Logout {}
+    }
+
+    // windows going into their icon on the panel when minimized
+    Variants {
+        model: Quickshell.screens
+        MinimizeOverlay {}
     }
 
     Toasts {}

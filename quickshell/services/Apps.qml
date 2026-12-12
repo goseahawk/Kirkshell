@@ -16,6 +16,8 @@ Singleton {
     // app opens ({ mimes, pref }), and for a terminal how to run a command
     // in it ({ termArg })
     property var info: ({})
+    // The desktop file of each entry id (for dragging apps out of the launcher)
+    property var files: ({})
     property int revision: 0
 
     // We run KDE apps and Hyprland, so entries for either are shown
@@ -48,6 +50,22 @@ Singleton {
 
     function idOf(entry) {
         return entry ? entry.id.replace(/\.desktop$/, "") + ".desktop" : "";
+    }
+
+    // The desktop file of an app ("" if not known)
+    function fileOf(entry) {
+        return entry ? files[entry.id.replace(/\.desktop$/, "")] || "" : "";
+    }
+
+    // The app a desktop file is for (a path or a file:// address), if it
+    // is installed
+    function entryOfFile(file) {
+        let path = String(file);
+        if (path.startsWith("file://")) path = decodeURIComponent(path.slice(7));
+        if (!path.endsWith(".desktop")) return null;
+        const i = path.lastIndexOf("/applications/");
+        const id = i >= 0 ? path.slice(i + 14).replace(/\//g, "-") : path.split("/").pop();
+        return resolve(id);
     }
 
     function launch(entry) {
@@ -175,6 +193,7 @@ Singleton {
             const eq = kv.indexOf("=");
             if (eq <= 0) continue;
             const key = kv.slice(0, eq);
+            if (key === "Type") continue;
             const value = kv.slice(eq + 1).trim();
             const vals = value.split(";").map(s => s.trim()).filter(s => s !== "");
             if (key === "OnlyShowIn" || key === "NotShowIn") {
@@ -190,6 +209,7 @@ Singleton {
         }
         showIn = map;
         info = more;
+        files = owner;
         revision++;
     }
 
@@ -202,7 +222,7 @@ Singleton {
                 a="$d/applications"
                 [ -d "$a" ] || continue
                 printf '\\035%s\\n' "$a"
-                grep -RsE '^(OnlyShowIn|NotShowIn|MimeType|InitialPreference|X-TerminalArgExec)=' --include='*.desktop' "$a"
+                grep -RsE '^(Type|OnlyShowIn|NotShowIn|MimeType|InitialPreference|X-TerminalArgExec)=' --include='*.desktop' "$a"
             done`]
         stdout: StdioCollector {
             onStreamFinished: root.parseScan(text)

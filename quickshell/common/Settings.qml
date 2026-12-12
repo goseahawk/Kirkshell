@@ -38,6 +38,8 @@ Singleton {
     property alias titleBars: adapter.titleBars
     // maximized windows float with a gap round them, like the panel
     property alias floatingMaximized: adapter.floatingMaximized
+    // minimized windows go into their icon on the panel (and come back out)
+    property alias animateMinimize: adapter.animateMinimize
     // apps without Kirkshell's title bar because they draw their own
     // buttons: ones added, and ones from share/own-title-bars.txt given it
     // back (see services/TitleBars.qml)
@@ -110,6 +112,7 @@ Singleton {
             property bool tiling: false
             property bool titleBars: true
             property bool floatingMaximized: true
+            property bool animateMinimize: true
             property var noTitleBar: []
             property var withTitleBar: []
             property bool desktopIcons: true

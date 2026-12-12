@@ -515,8 +515,9 @@ Item {
     }
 
     // Copy, move or link dropped files into a folder (the desktop, or a
-    // folder on it), asking which first, as Plasma does
-    function askDrop(urls, dest, x, y, cell) {
+    // folder on it), asking which first, as Plasma does. "can": what the
+    // app they came from allows (apps from the launcher can't be moved)
+    function askDrop(urls, dest, x, y, cell, can) {
         const names = urls.map(u => DesktopFiles.baseName(DesktopFiles.pathOf(u)));
         const go = how => {
             if (dest === DesktopFiles.dir) placeNew(names, cell);
@@ -524,11 +525,12 @@ Item {
             refreshSoon.restart();
         };
         const local = urls.every(u => DesktopFiles.pathOf(u) !== "");
+        const allowed = can || (Qt.CopyAction | Qt.MoveAction | Qt.LinkAction);
         menu.open(() => {
             const entries = [
-                { text: "Move Here", icon: "go-jump", enabled: local, run: () => go("move") },
-                { text: "Copy Here", icon: "edit-copy", run: () => go("copy") },
-                { text: "Link Here", icon: "edit-link", enabled: local, run: () => go("link") }
+                { text: "Move Here", icon: "go-jump", enabled: local && (allowed & Qt.MoveAction) !== 0, run: () => go("move") },
+                { text: "Copy Here", icon: "edit-copy", enabled: (allowed & Qt.CopyAction) !== 0, run: () => go("copy") },
+                { text: "Link Here", icon: "edit-link", enabled: local && (allowed & Qt.LinkAction) !== 0, run: () => go("link") }
             ];
             // a picture dropped on the desktop can be the wallpaper
             const path = urls.length === 1 ? DesktopFiles.pathOf(urls[0]) : "";
@@ -609,9 +611,10 @@ Item {
             }
             const urls = (drop.urls || []).map(u => String(u));
             if (urls.length === 0) return;
+            const can = drop.supportedActions;
             drop.accept(Qt.CopyAction);
             const dest = target !== "" ? root.itemNamed(target).path : DesktopFiles.dir;
-            root.askDrop(urls, dest, x, y, target === "" ? root.cellAt(x, y) : null);
+            root.askDrop(urls, dest, x, y, target === "" ? root.cellAt(x, y) : null, can);
         }
     }
 

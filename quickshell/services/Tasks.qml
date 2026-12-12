@@ -14,6 +14,8 @@ Singleton {
     // A plain object, changed in place, so reading it never re-triggers
     // the bindings that use it.
     readonly property var seen: ({ count: 0, order: {} })
+    // Goes up when the open apps are put in a new order (by dragging them)
+    property int arrangement: 0
 
     readonly property var windows: Hyprland.toplevels.values
 
@@ -66,11 +68,13 @@ Singleton {
         const order = [];
         const pinned = Settings.pinned;
         Apps.revision;
+        root.arrangement;
 
         for (let i = 0; i < pinned.length; i++) {
             const e = Apps.resolve(pinned[i]);
             if (!e || byKey[e.id]) continue;
-            byKey[e.id] = { key: e.id, entry: e, appId: e.id, windows: [], pinned: true };
+            // (pin: how it is written in the settings, kept when moving it)
+            byKey[e.id] = { key: e.id, entry: e, appId: e.id, windows: [], pinned: true, pin: pinned[i] };
             order.push(e.id);
         }
 
@@ -85,12 +89,56 @@ Singleton {
             byKey[key].windows.push(t);
         }
         extra.sort((a, b) => root.orderOf(a) - root.orderOf(b));
+        // apps that were closed lose their place (they come back at the end)
+        for (const k in seen.order)
+            if (!byKey[k]) delete seen.order[k];
         return order.concat(extra).map(k => byKey[k]);
     }
 
     function orderOf(key) {
         if (seen.order[key] === undefined) seen.order[key] = ++seen.count;
         return seen.order[key];
+    }
+
+    // The places an app can be moved to on the panel, as its place among
+    // the panel's apps once moved: pinned apps stay among the pinned ones,
+    // and so does an app being pinned ("pin"); an open app can go anywhere
+    // (among the pinned ones it gets pinned), unless it cannot be pinned.
+    function allowedPlace(key, to, pin) {
+        const group = groups.find(g => g.key === key) || null;
+        const others = groups.filter(g => g.key !== key);
+        const pinnedCount = others.filter(g => g.pinned).length;
+        let low = 0;
+        let high = others.length;
+        if (!group || group.pinned || pin) high = pinnedCount;
+        else if (!group.entry) low = pinnedCount;
+        return Math.max(low, Math.min(high, to));
+    }
+
+    // Move an app to a new place on the panel (see allowedPlace). Pinned
+    // apps keep their order; the other open apps keep theirs while they are
+    // open. An app that is not on the panel yet (dragged from the launcher)
+    // is pinned there.
+    function place(key, to, entry, pin) {
+        const list = groups;
+        const group = list.find(g => g.key === key) || null;
+        const others = list.filter(g => g.key !== key);
+        const pinnedOthers = others.filter(g => g.pinned);
+        to = allowedPlace(key, to, pin);
+        entry = entry || (group ? group.entry : null);
+
+        if ((group && group.pinned) || (entry && (pin || to < pinnedOthers.length))) {
+            const pins = pinnedOthers.map(g => g.pin);
+            pins.splice(to, 0, group && group.pinned ? group.pin : Apps.idOf(entry));
+            // (and the pinned apps that are not installed now, at the end)
+            const shown = list.filter(g => g.pinned).map(g => g.pin);
+            Settings.pinned = pins.concat(Settings.pinned.filter(p => shown.indexOf(p) < 0));
+        } else if (group) {
+            const open = others.filter(g => !g.pinned).map(g => g.key);
+            open.splice(to - pinnedOthers.length, 0, key);
+            for (const k of open) seen.order[k] = ++seen.count;
+            arrangement++;
+        }
     }
 
     function nameOf(group) {

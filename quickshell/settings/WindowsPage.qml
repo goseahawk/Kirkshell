@@ -131,6 +131,14 @@ SettingsPage {
             }
         }
 
+        FormLabel { text: "Minimizing:" }
+        SwitchRow {
+            text: "Show windows going into their icon on the panel"
+            note: "And coming back out of it when you open them again."
+            checked: Settings.animateMinimize
+            onToggled: c => Settings.animateMinimize = c
+        }
+
         FormLabel { text: "Title bars:" }
         ColumnLayout {
             spacing: 6

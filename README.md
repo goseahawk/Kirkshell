@@ -48,11 +48,14 @@ Your settings, the Kirkus theme and the packages stay.
 - A panel at the bottom with the application launcher, virtual desktops,
   your pinned and open apps with window previews, the system tray
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
-  notifications), a clock with a calendar, and "Show Desktop".
+  notifications), a clock with a calendar, and "Show Desktop". Drag the apps
+  on the panel to change their order, and drag an app from the launcher to
+  the panel to pin it.
 - Windows float, as in Plasma, with title bars to minimize, maximize and
   close them; the close button is in your accent colour. Double-click a title
-  bar to maximize. A maximized window floats with a gap round it, like the
-  panel. Meta+arrow keys snap a window to half or a quarter of the screen.
+  bar to maximize. A minimized window goes into its icon on the panel, and
+  comes back out of it. A maximized window floats with a gap round it, like
+  the panel. Meta+arrow keys snap a window to half or a quarter of the screen.
   Apps that draw their own buttons, such as Firefox and Chrome, get no second
   title bar, and their own minimize button works.
 - Icons on the desktop for the files in your Desktop folder, as in Plasma.
@@ -136,7 +139,8 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Desktop**: the wallpaper, the desktop icons (on or off, their size, and
   which screen they are on), the panel and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
-  keep a gap round them, title bars, and the number of virtual desktops.
+  keep a gap round them, the minimize animation, title bars, and the number
+  of virtual desktops.
   Apps that draw their own minimize, maximize and close buttons get no title
   bar from Kirkshell: the page lists them, and you can add an app or give
   one its title bar back. Right-clicking an app on the panel does the
@@ -202,6 +206,11 @@ Right-click an app on the panel or in the launcher to pin it, add it to
 Favorites or move it to another desktop. The arrow in the tray shows the
 hidden icons; the pin button next to one keeps it on the panel.
 
+Drag the apps on the panel to change their order. An open app you drop among
+the pinned ones is pinned there. You can also drag an app from the launcher
+to the panel to pin it where you drop it. Drop it on the desktop instead to
+make a desktop shortcut.
+
 Kirkshell Settings keeps its settings in `~/.config/kirkshell/settings.json`.
 You can also change them there; changes apply straight away:
 
@@ -219,6 +228,7 @@ You can also change them there; changes apply straight away:
 | `tiling` | `true` tiles windows side by side instead of floating them (`false`). Run `kirkshell reload` after changing it |
 | `titleBars` | `false` takes the title bars away (`true`). Run `kirkshell reload` after changing it |
 | `floatingMaximized` | `false` makes maximized windows fill the screen up to the panel, with no gap (`true`). Run `kirkshell reload` after changing it |
+| `animateMinimize` | `false` turns off the animation of windows going into the panel when minimized (`true`) |
 | `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one after all, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
 | `desktopIcons` | `false` hides the icons on the desktop (`true`) |
 | `desktopIconSize` | Size of the desktop icons in pixels (48) |
@@ -254,7 +264,8 @@ Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
 settings checked by Hyprland itself, the title bars and the minimize part
 built for Hyprland 0.57.2, default apps as KDE, GTK and xdg-utils apps see
 them, and the panel, launcher, pop-ups, lock screen, log out screen, desktop
-icons and Kirkshell Settings in a test session with pretend screens, touchpads
-and mice. It has not yet been run on a real computer (the Meta key, title bars
-on windows, apps minimizing themselves, the lid, real screens and touchpads
-included), so please report what you find.
+icons, drag and drop and Kirkshell Settings in a test session with pretend
+screens, touchpads and mice. It has not yet been run on a real computer (the
+Meta key, title bars on windows, apps minimizing themselves, the minimize
+animation, the lid, real screens and touchpads included), so please report
+what you find.

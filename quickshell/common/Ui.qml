@@ -17,6 +17,8 @@ Singleton {
     property var popupData: null
 
     property bool launcherSearch: false
+    // The app being dragged out of the launcher (to drop it on the panel)
+    property var draggedApp: null
     property bool logoutVisible: false
     // Screen the log out screen's buttons are shown on
     property var logoutScreen: null

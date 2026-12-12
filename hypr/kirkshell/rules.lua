@@ -89,6 +89,14 @@ hl.layer_rule({
     no_anim = true,
 })
 
+-- The minimize animation draws the window itself, so it has to show up and go
+-- away at once, without a fade.
+hl.layer_rule({
+    name = "kirkshell-effects",
+    match = { namespace = "^kirkshell-effects$" },
+    no_anim = true,
+})
+
 hl.layer_rule({
     name = "kirkshell-logout",
     match = { namespace = "^kirkshell-logout$" },

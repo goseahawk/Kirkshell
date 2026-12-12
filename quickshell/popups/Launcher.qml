@@ -412,6 +412,8 @@ PanelPopup {
                     model: root.favorites
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
+                    // (the mouse drags apps out instead of scrolling)
+                    acceptedButtons: Qt.NoButton
                     keyNavigationEnabled: false
 
                     delegate: Item {
@@ -454,6 +456,7 @@ PanelPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            drag.target: favDrag
                             onContainsMouseChanged: if (containsMouse) favoritesView.currentIndex = fav.index
                             onClicked: m => {
                                 if (m.button === Qt.RightButton) {
@@ -463,6 +466,12 @@ PanelPopup {
                                     Apps.launch(fav.modelData);
                                 }
                             }
+                        }
+
+                        AppDrag {
+                            id: favDrag
+                            entry: fav.modelData
+                            dragging: favMouse.drag.active
                         }
                     }
 
@@ -483,6 +492,7 @@ PanelPopup {
                     model: root.sectionApps
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
+                    acceptedButtons: Qt.NoButton
                     keyNavigationEnabled: false
                     highlightMoveDuration: 0
 
@@ -490,6 +500,7 @@ PanelPopup {
                         required property var modelData
                         required property int index
                         width: appsView.width
+                        entry: modelData
                         name: modelData.name
                         icon: modelData.icon
                         selected: appsView.currentIndex === index
@@ -508,6 +519,7 @@ PanelPopup {
                     model: User.places
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
+                    acceptedButtons: Qt.NoButton
                     keyNavigationEnabled: false
 
                     delegate: AppRow {
@@ -535,12 +547,14 @@ PanelPopup {
                 model: root.results
                 currentIndex: 0
                 boundsBehavior: Flickable.StopAtBounds
+                acceptedButtons: Qt.NoButton
                 keyNavigationEnabled: false
 
                 delegate: AppRow {
                     required property var modelData
                     required property int index
                     width: resultsView.width
+                    entry: modelData.entry || null
                     big: true
                     name: modelData.name
                     sub: modelData.sub
@@ -630,6 +644,8 @@ PanelPopup {
     component AppRow: Item {
         id: row
 
+        // The app (rows for apps can be dragged out, to the panel)
+        property var entry: null
         property string name: ""
         property string sub: ""
         property string kind: ""
@@ -692,10 +708,50 @@ PanelPopup {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            drag.target: row.entry ? rowDrag : null
             onClicked: m => {
                 if (m.button === Qt.RightButton) row.menuRequested(row, m.x, m.y);
                 else row.activated();
             }
+        }
+
+        AppDrag {
+            id: rowDrag
+            entry: row.entry
+            dragging: rowMouse.drag.active
+        }
+    }
+
+    // Dragging an app out of the launcher: drop it on the panel to pin it
+    // there (or its desktop file into a file manager). The launcher closes
+    // once it has been dropped.
+    component AppDrag: Item {
+        id: dragItem
+
+        property var entry: null
+        property bool dragging: false
+
+        width: 1
+        height: 1
+        Drag.active: dragging && entry !== null
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.LinkAction
+        Drag.proposedAction: Qt.CopyAction
+        Drag.imageSource: entry ? Quickshell.iconPath(entry.icon, "application-x-executable") : ""
+        Drag.imageSourceSize: Qt.size(48, 48)
+        Drag.hotSpot: Qt.point(24, 24)
+        Drag.mimeData: {
+            if (!entry) return {};
+            const data = { "text/plain": entry.name };
+            const file = Apps.fileOf(entry);
+            if (file !== "") data["text/uri-list"] = "file://" + encodeURI(file) + "\r\n";
+            return data;
+        }
+        Drag.onActiveChanged: Ui.draggedApp = Drag.active ? entry : null
+        Drag.onDragFinished: action => {
+            x = 0;
+            y = 0;
+            if (action !== Qt.IgnoreAction) Ui.close();
         }
     }
 }
