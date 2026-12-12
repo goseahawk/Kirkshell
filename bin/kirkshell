@@ -3,7 +3,8 @@
 #   kirkshell lock | logout | launcher | restart | reload
 #   kirkshell screenshot region|window|screen
 #   kirkshell brightness up|down     kirkshell kbd-brightness up|down
-#   kirkshell settings [displays|touchpad|mouse|desktop|windows]
+#   kirkshell settings [displays|touchpad|mouse|desktop|windows|apps]
+#   kirkshell terminal [COMMAND...]  kirkshell files [FOLDER]
 #   kirkshell titlebars build|rebuild|status
 #   kirkshell update | uninstall | version
 
@@ -44,7 +45,7 @@ screenshot() {
             "Screenshot saved" "Saved to ${file/#$HOME/\~} and copied to the clipboard." 2>/dev/null)
         case $action in
             open) xdg-open "$file" ;;
-            folder) dolphin --select "$file" ;;
+            folder) files --select "$file" ;;
         esac
     ) >/dev/null 2>&1 &
 }
@@ -88,6 +89,59 @@ idle() {
     esac
 }
 
+# The terminal chosen in Kirkshell Settings (Plasma's setting, in
+# kdeglobals), running COMMAND if one is given
+terminal() {
+    local service line arg="-e" file dir dirs words
+    service=$(kreadconfig6 --file kdeglobals --group General --key TerminalService 2>/dev/null)
+    line=$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication 2>/dev/null)
+    # its desktop file: the command, and how it runs another one
+    if [ -n "$service" ]; then
+        IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        for dir in "${dirs[@]}"; do
+            if [ -f "$dir/applications/$service" ]; then file=$dir/applications/$service; break; fi
+        done
+    fi
+    if [ -n "$file" ]; then
+        line=$(sed -n '/^\[Desktop Entry\]/,/^\[/s/^Exec=//p' "$file" | head -n 1)
+    fi
+    [ -n "$line" ] || line=konsole
+    # (without the desktop file's %u and the like)
+    read -ra words <<<"$(printf '%s' "$line" | sed 's/ *%[a-zA-Z]//g; s/%%/%/g')"
+    [ $# -gt 0 ] || exec "${words[@]}"
+
+    if [ -n "$file" ] && grep -q '^X-TerminalArgExec=' "$file"; then
+        arg=$(sed -n '/^\[Desktop Entry\]/,/^\[/s/^X-TerminalArgExec=//p' "$file" | head -n 1)
+    else
+        case ${words[0]##*/} in
+            kitty|foot|footclient) arg= ;;
+            gnome-terminal|kgx|ptyxis) arg=-- ;;
+            xfce4-terminal|terminator) arg=-x ;;
+            wezterm|wezterm-gui)
+                [[ " ${words[*]} " == *" start "* ]] || words+=(start)
+                arg=-- ;;
+        esac
+    fi
+    # shellcheck disable=SC2086 # no word if it takes none
+    exec "${words[@]}" $arg "$@"
+}
+
+# A folder (the home folder if none) in the file manager chosen in Kirkshell
+# Settings; with --select FILE, the file's folder with it picked out (in
+# Dolphin and Files; others just open the folder)
+files() {
+    local target=${1:-$HOME} select=""
+    if [ "${1:-}" = --select ]; then
+        select=$2
+        target=$(dirname -- "$2")
+        case $(xdg-mime query default inode/directory 2>/dev/null) in
+            org.kde.dolphin.desktop) exec dolphin --select "$select" ;;
+            org.gnome.Nautilus.desktop) exec nautilus --select "$select" ;;
+        esac
+    fi
+    exec kioclient exec "$target"
+}
+
 case $1 in
     lock)
         ipc lock lock || { command -v hyprlock >/dev/null && exec hyprlock; } ;;
@@ -116,6 +170,10 @@ case $1 in
         page=${2:-}
         [ "$1" = displays ] && page=displays
         ipc settings open "$page" || { echo "kirkshell: Kirkshell is not running" >&2; exit 1; } ;;
+    terminal)
+        shift; terminal "$@" ;;
+    files)
+        shift; files "$@" ;;
     titlebars)
         shift; exec "$KIRKSHELL_DIR/bin/kirkshell-titlebars" "$@" ;;
     update)

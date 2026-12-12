@@ -18,7 +18,7 @@ PACKAGES=(
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
     plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
     systemsettings dolphin konsole breeze breeze-icons noto-fonts upower kdialog
-    gcc make pkgconf    # to build the window title bars for your Hyprland version
+    gcc make pkgconf    # to build the title bars (and minimizing) for your Hyprland
 )
 
 usage() {
@@ -213,15 +213,25 @@ configure() {
 }
 
 # Window title bars (close, minimize, maximize) are a Hyprland plugin, built
-# here for the Hyprland version you have. After Hyprland updates, Kirkshell
-# builds it again by itself when you log in.
+# here for the Hyprland version you have; so is the small one that lets apps
+# minimize from their own buttons. After Hyprland updates, Kirkshell builds
+# them again by itself when you log in.
 titlebars() {
-    local tool=$DEST/bin/kirkshell-titlebars
-    grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "$CONFIG_HOME/kirkshell/settings.json" && return 0
-    "$tool" status >/dev/null 2>&1 && return 0
-    step "Building window title bars (takes a minute or two)"
-    if ! QUIET=1 "$tool" build 2>&1 | sed 's/^/    /'; then
-        warn "Windows have no title bars until this works. To try again, run: kirkshell titlebars build"
+    local tool=$DEST/bin/kirkshell-titlebars what=()
+    # title bars turned off: just the minimize part
+    grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "$CONFIG_HOME/kirkshell/settings.json" && what=(minimize)
+    "$tool" status "${what[@]}" >/dev/null 2>&1 && return 0
+    if [ ${#what[@]} = 0 ] && ! "$tool" status titlebars >/dev/null 2>&1; then
+        step "Building window title bars (takes a minute or two)"
+    else
+        step "Building the part that lets apps minimize themselves"
+    fi
+    if ! QUIET=1 "$tool" build "${what[@]}" 2>&1 | sed 's/^/    /'; then
+        if [ ${#what[@]} = 0 ] && ! "$tool" status titlebars >/dev/null 2>&1; then
+            warn "Windows have no title bars until this works."
+        fi
+        "$tool" status minimize >/dev/null 2>&1 || warn "Apps can't minimize from their own buttons until this works."
+        warn "To try again, run: kirkshell titlebars build"
     fi
 }
 

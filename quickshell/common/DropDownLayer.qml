@@ -6,7 +6,7 @@ Item {
     id: root
 
     property bool shown: false
-    // [{ text, value }]
+    // [{ text, value, icon (optional) }]
     property var options: []
     property var current
     property var pickFn: null
@@ -97,9 +97,20 @@ Item {
                     pressed: mouse.pressed
                 }
 
+                KIcon {
+                    id: entryIcon
+                    visible: !!entry.modelData.icon
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: entry.modelData.icon || ""
+                    fallback: "application-x-executable"
+                    implicitSize: 20
+                }
+
                 KText {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: entryIcon.visible ? 36 : 10
                     anchors.rightMargin: 30
                     text: entry.modelData.text
                 }

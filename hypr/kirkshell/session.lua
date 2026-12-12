@@ -96,14 +96,35 @@ function K.move_to_desktop(address, desktop)
     return noop()
 end
 
--- Apps asking to be minimized (title-bar buttons, the panel, ...)
+-- Apps asking to be minimized: from their own title-bar buttons (passed on
+-- by the kirkshell-minimize plugin, as Hyprland drops these requests) or
+-- from other taskbars. Asking to come back only restores a hidden window,
+-- so an app can't use it to take focus.
 hl.on("window.minimize", function(win, minimize)
+    if not win then return end
     if minimize then
         K.minimize(win.address)
-    else
+    elseif is_on(win, MINIMIZED) or is_on(win, DESKTOP) then
         K.activate(win.address)
     end
 end)
+
+-- Load that plugin, if it was built for the Hyprland that is running (one
+-- built for another version would not load). `kirkshell titlebars` builds
+-- it, with the title bars.
+do
+    local state = os.getenv("XDG_STATE_HOME")
+    if not state or state == "" then state = (os.getenv("HOME") or "") .. "/.local/state" end
+    local dir = state .. "/kirkshell/plugins"
+    local f = io.open(dir .. "/minimize.version", "r")
+    local built_for = f and f:read("l")
+    if f then f:close() end
+    local so = io.open(dir .. "/minimize.so", "r")
+    if so then so:close() end
+    if so and built_for == hl.version() then
+        hl.plugin.load(dir .. "/minimize.so")
+    end
+end
 
 -- Show desktop (Meta+D): hide every window on this desktop, again to bring them back.
 local hidden = {}

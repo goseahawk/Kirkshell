@@ -63,7 +63,7 @@ SettingsPage {
 
     Process {
         id: statusCheck
-        command: [page.tool, "status"]
+        command: [page.tool, "status", "titlebars"]
         onExited: code => {
             if (page.titleBars !== "building") page.titleBars = code === 0 ? "ready" : "missing";
         }
@@ -71,7 +71,7 @@ SettingsPage {
 
     Process {
         id: builder
-        command: [page.tool, "build"]
+        command: [page.tool, "build", "titlebars"]
         environment: ({ QUIET: "1" })
         stdout: StdioCollector { id: buildOut }
         stderr: StdioCollector { id: buildErr }

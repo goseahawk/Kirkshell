@@ -50,13 +50,15 @@ Your settings, the Kirkus theme and the packages stay.
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
   notifications), a clock with a calendar, and "Show Desktop".
 - Windows float, as in Plasma, with title bars to minimize, maximize and
-  close them. Double-click a title bar to maximize. A maximized window floats
-  with a gap round it, like the panel. Meta+arrow keys snap a window to half
-  or a quarter of the screen. Apps that draw their own buttons, such as
-  Firefox and Chrome, get no second title bar.
+  close them; the close button is in your accent colour. Double-click a title
+  bar to maximize. A maximized window floats with a gap round it, like the
+  panel. Meta+arrow keys snap a window to half or a quarter of the screen.
+  Apps that draw their own buttons, such as Firefox and Chrome, get no second
+  title bar, and their own minimize button works.
 - Icons on the desktop for the files in your Desktop folder, as in Plasma.
 - Kirkshell Settings, for what System Settings can't change in Kirkshell:
-  screens, touchpad, mouse, wallpaper, desktop icons, panel and windows.
+  screens, touchpad, mouse, wallpaper, desktop icons, panel, windows and
+  default apps.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
@@ -83,8 +85,8 @@ Meta is the Windows key (the Command key on a Mac).
 | --- | --- |
 | Meta | Application launcher |
 | Alt+Space or Alt+F2 | Search |
-| Meta+E | Dolphin |
-| Ctrl+Alt+T | Konsole |
+| Meta+E | File manager (Dolphin, unless you chose another) |
+| Ctrl+Alt+T | Terminal (Konsole, unless you chose another) |
 | Ctrl+Esc | System Monitor |
 | Meta+. | Emoji selector |
 | Meta+V | Clipboard history |
@@ -139,13 +141,19 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   bar from Kirkshell: the page lists them, and you can add an app or give
   one its title bar back. Right-clicking an app on the panel does the
   same (**Show Title Bar**).
+- **Default Apps**: the apps that open web links, folders, email links, text
+  files, pictures, music, videos, PDFs and archives, and your terminal.
+  **Other…** at the end of a list offers every app. These are the same
+  settings as Plasma's Default Applications page, so a choice made in either
+  one shows in both. Meta+E and Ctrl+Alt+T follow them, and apps that run in
+  a terminal open in the one you chose.
 
 Everything else (appearance, fonts, sound, network, Bluetooth and so on) is
 in System Settings, at the bottom of the list. Its Display, Touchpad and Mouse
 pages only work in Plasma.
 
 `kirkshell settings touchpad` opens a page straight away (`displays`,
-`touchpad`, `mouse`, `desktop` or `windows`).
+`touchpad`, `mouse`, `desktop`, `windows` or `apps`).
 
 ### Screens
 
@@ -228,10 +236,10 @@ the copy, and log out and in.
 ## If something goes wrong
 
 - The panel is gone: run `kirkshell restart`.
-- Windows have no title bars: run `kirkshell titlebars build` and read what
-  it says. The title bars are made for your version of Hyprland. After a
-  Hyprland update they are made again when you log in, which takes a minute
-  or two; windows have no title bars until then.
+- Windows have no title bars, or an app's own minimize button does nothing:
+  run `kirkshell titlebars build` and read what it says. Both are made for
+  your version of Hyprland. After a Hyprland update they are made again when
+  you log in, which takes a minute or two; until then they don't work.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**.
 - Kirkshell does not start, or a shortcut stopped working: log in to Plasma
@@ -243,9 +251,10 @@ the copy, and log out and in.
 
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
-settings checked by Hyprland itself, the title bars built for Hyprland 0.57.2,
-and the panel, launcher, pop-ups, lock screen, log out screen, desktop icons
-and Kirkshell Settings in a test session with pretend screens, touchpads and
-mice. It has not yet been run on a real computer (the Meta key, title bars on
-windows, the lid, real screens and touchpads included), so please report what
-you find.
+settings checked by Hyprland itself, the title bars and the minimize part
+built for Hyprland 0.57.2, default apps as KDE, GTK and xdg-utils apps see
+them, and the panel, launcher, pop-ups, lock screen, log out screen, desktop
+icons and Kirkshell Settings in a test session with pretend screens, touchpads
+and mice. It has not yet been run on a real computer (the Meta key, title bars
+on windows, apps minimizing themselves, the lid, real screens and touchpads
+included), so please report what you find.

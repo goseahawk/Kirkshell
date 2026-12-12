@@ -5,7 +5,7 @@ import qs.common
 
 // Kirkshell Settings: the settings of the Kirkshell session that Plasma's
 // System Settings can't change here (screens, touchpad, mouse, the panel,
-// windows). Everything else (appearance, fonts, sound, network, ...) is
+// windows), and the default apps. Everything else (appearance, fonts, sound, network, ...) is
 // still in System Settings, a click away at the bottom of the list.
 FloatingWindow {
     id: win
@@ -21,7 +21,8 @@ FloatingWindow {
         { id: "touchpad", name: "Touchpad", icon: "input-touchpad" },
         { id: "mouse", name: "Mouse", icon: "input-mouse" },
         { id: "desktop", name: "Desktop", icon: "preferences-desktop-wallpaper" },
-        { id: "windows", name: "Windows", icon: "preferences-system-windows" }
+        { id: "windows", name: "Windows", icon: "preferences-system-windows" },
+        { id: "apps", name: "Default Apps", icon: "preferences-desktop-default-applications" }
     ]
     readonly property int current: Math.max(0, pages.findIndex(p => p.id === Ui.settingsPage))
 
@@ -190,6 +191,9 @@ FloatingWindow {
                     popupLayer: dropLayer
                 }
                 WindowsPage {
+                    popupLayer: dropLayer
+                }
+                DefaultAppsPage {
                     popupLayer: dropLayer
                 }
             }

@@ -1,25 +1,42 @@
 #!/bin/bash
-# Window title bars: builds Hyprland's title bar plugin (hyprbars, from
-# github.com/hyprwm/hyprland-plugins) for the Hyprland installed on this
-# computer. A plugin only works with the Hyprland it was built for, so this
-# runs again after Hyprland updates.
+# Window title bars, and apps minimizing themselves: two small Hyprland
+# plugins, built here for the Hyprland installed on this computer.
+#   hyprbars   the title bars (from github.com/hyprwm/hyprland-plugins)
+#   minimize   lets apps minimize from their own title-bar buttons, which
+#              Hyprland ignores by itself (Kirkshell's, in plugins/minimize)
+# A plugin only works with the Hyprland it was built for, so this runs again
+# after Hyprland updates.
 #
-#   kirkshell-titlebars build     build it if it is missing or out of date
-#   kirkshell-titlebars rebuild   build it again anyway
-#   kirkshell-titlebars status    say whether it is ready
-#   kirkshell-titlebars check     at login: is it ready? (removes an outdated one)
-#   kirkshell-titlebars session   in a session: build if needed, then reload
+#   kirkshell-titlebars build     build them if missing or out of date
+#   kirkshell-titlebars rebuild   build them again anyway
+#   kirkshell-titlebars status    say whether they are ready
+#   kirkshell-titlebars check     at login: remove builds for another Hyprland
+#   kirkshell-titlebars session   in a session: build what is needed, then reload
+#
+# build, rebuild and status take "minimize" to work on that plugin alone
+# (the installer does that with title bars turned off).
 
 set -u
 
+KIRKSHELL_DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kirkshell
 DIR=$STATE/plugins
 SRC=${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins
 REPO=${KIRKSHELL_PLUGINS_REPO:-https://github.com/hyprwm/hyprland-plugins.git}
+MINIMIZE_SRC=$KIRKSHELL_DIR/plugins/minimize/main.cpp
+SETTINGS=${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell/settings.json
 PC=/usr/share/pkgconfig/hyprland.pc
 VERSION_H=/usr/include/hyprland/src/version.h
+PLUGINS=(minimize hyprbars)
 
 say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
+
+label() {
+    case $1 in
+        hyprbars) echo "Title bars" ;;
+        minimize) echo "Minimizing from apps' own buttons" ;;
+    esac
+}
 
 # What a build has to match: Hyprland's version, the commit it was built
 # from, and the Hyprland program itself (changes when it is rebuilt).
@@ -33,44 +50,41 @@ installed() {
     printf '%s\n%s %s\n' "$version" "$commit" "$(stat -Lc '%s-%Y' "$hyprland")"
 }
 
+# ...and Kirkshell's own plugin its source, so a Kirkshell update rebuilds it
+wanted() {
+    local hyprland
+    hyprland=$(installed) || return 1
+    case $1 in
+        hyprbars) printf '%s\n' "$hyprland" ;;
+        minimize)
+            [ -r "$MINIMIZE_SRC" ] || return 1
+            printf '%s\nsource %s\n' "$hyprland" "$(sha256sum < "$MINIMIZE_SRC" | cut -c1-16)" ;;
+    esac
+}
+
 up_to_date() {
     local want
+    want=$(wanted "$1") || return 1
+    [ -s "$DIR/$1.so" ] && [ -f "$DIR/$1.version" ] && [ "$(cat "$DIR/$1.version")" = "$want" ]
+}
+
+# Built for the Hyprland installed (from older source maybe, which still works)
+for_this_hyprland() {
+    local want
     want=$(installed) || return 1
-    [ -s "$DIR/hyprbars.so" ] && [ -f "$DIR/hyprbars.version" ] && [ "$(cat "$DIR/hyprbars.version")" = "$want" ]
+    [ -s "$DIR/$1.so" ] && [ "$(head -n 2 "$DIR/$1.version" 2>/dev/null)" = "$want" ]
 }
 
 missing_tools() {
     local tool missing=()
-    for tool in g++ make pkg-config git; do
+    for tool in "$@"; do
         command -v "$tool" >/dev/null || missing+=("$tool")
     done
     printf '%s\n' "${missing[@]}"
 }
 
-build() {
-    local force=$1 want commit pin
-    if [ "$force" = 0 ] && up_to_date; then
-        say "Title bars are ready."
-        return 0
-    fi
-    if ! want=$(installed); then
-        echo "Title bars: Hyprland's development files are missing (they come with the hyprland package)." >&2
-        return 2
-    fi
-    if [ -n "$(missing_tools)" ]; then
-        echo "Title bars need a compiler. Install it with:  sudo pacman -S --needed gcc make pkgconf git" >&2
-        return 2
-    fi
-    mkdir -p "$DIR" "$(dirname "$SRC")"
-
-    # One build at a time
-    exec 9>"$DIR/.lock"
-    if ! flock -n 9; then
-        say "Title bars are being built already; waiting for that..."
-        flock 9
-        if up_to_date; then return 0; fi
-    fi
-
+build_hyprbars() {
+    local want=$1 commit pin
     say "Building window title bars for Hyprland $(head -1 <<<"$want") (takes a minute or two)..."
     commit=$(sed -n '2s/ .*//p' <<<"$want")
 
@@ -94,36 +108,137 @@ build() {
     fi
     # Replace the old one in one step: a running Hyprland keeps using its copy.
     cp "$SRC/hyprbars/hyprbars.so" "$DIR/hyprbars.so.new" && mv -f "$DIR/hyprbars.so.new" "$DIR/hyprbars.so" &&
-        printf '%s\n' "$want" > "$DIR/hyprbars.version" || return 1
-    rm -f "$DIR"/.failed-*
-    say "Title bars are ready."
+        printf '%s\n' "$want" > "$DIR/hyprbars.version"
 }
 
-case "${1:-build}" in
-    build) build 0 ;;
-    rebuild) build 1 ;;
+build_minimize() {
+    local want=$1 log=$DIR/minimize-build.log flags
+    say "Building the part that lets apps minimize themselves..."
+    if ! flags=$(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon 2>"$log"); then
+        echo "Minimizing from apps' own buttons: Hyprland's development files are incomplete. See $log" >&2
+        return 1
+    fi
+    rm -f "$DIR/minimize.so.new"
+    # shellcheck disable=SC2086 # the flags are words
+    if ! nice -n 10 g++ -shared -fPIC --no-gnu-unique -std=c++2b -O2 \
+            "$MINIMIZE_SRC" -o "$DIR/minimize.so.new" $flags > "$log" 2>&1 || [ ! -s "$DIR/minimize.so.new" ]; then
+        echo "Minimizing from apps' own buttons: the build failed. What went wrong is in $log:" >&2
+        tail -n 15 "$log" >&2
+        return 1
+    fi
+    mv -f "$DIR/minimize.so.new" "$DIR/minimize.so" && printf '%s\n' "$want" > "$DIR/minimize.version"
+}
+
+# build FORCE PLUGIN...
+build() {
+    local force=$1 name want failed=0 todo=() tools=(g++ pkg-config)
+    shift
+    for name in "$@"; do
+        if [ "$force" = 1 ] || ! up_to_date "$name"; then todo+=("$name"); fi
+    done
+    if [ ${#todo[@]} = 0 ]; then
+        for name in "$@"; do say "$(label "$name"): ready"; done
+        return 0
+    fi
+    if ! installed >/dev/null; then
+        echo "Hyprland's development files are missing (they come with the hyprland package)." >&2
+        return 2
+    fi
+    if [[ " ${todo[*]} " == *" minimize "* ]] && [ ! -r "$MINIMIZE_SRC" ]; then
+        echo "Minimizing from apps' own buttons: $MINIMIZE_SRC is missing; run: kirkshell update" >&2
+        return 2
+    fi
+    [[ " ${todo[*]} " == *" hyprbars "* ]] && tools+=(make git)
+    if [ -n "$(missing_tools "${tools[@]}")" ]; then
+        echo "This needs a compiler. Install it with:  sudo pacman -S --needed gcc make pkgconf git" >&2
+        return 2
+    fi
+    mkdir -p "$DIR" "$(dirname "$SRC")"
+
+    # One build at a time
+    exec 9>"$DIR/.lock"
+    if ! flock -n 9; then
+        say "This is being built already; waiting for that..."
+        flock 9
+    fi
+
+    for name in "${todo[@]}"; do
+        if [ "$force" = 0 ] && up_to_date "$name"; then continue; fi
+        want=$(wanted "$name") && "build_$name" "$want" || failed=1
+    done
+    [ "$failed" = 0 ] || return 1
+    rm -f "$DIR"/.failed-*
+    for name in "$@"; do say "$(label "$name"): ready"; done
+}
+
+# The plugins a command works on: all, or those named
+pick() {
+    case ${1:-} in
+        "") printf '%s\n' "${PLUGINS[@]}" ;;
+        minimize|hyprbars) echo "$1" ;;
+        titlebars) echo hyprbars ;;
+        *) echo "kirkshell titlebars: unknown part: $1" >&2; return 2 ;;
+    esac
+}
+
+titlebars_off() {
+    grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "$SETTINGS"
+}
+
+cmd=${1:-build}
+[ $# -gt 0 ] && shift
+case $cmd in
+    build|rebuild)
+        list=$(pick "$@") || exit 2
+        mapfile -t names <<<"$list"
+        build "$([ "$cmd" = rebuild ] && echo 1 || echo 0)" "${names[@]}" ;;
     status)
-        if up_to_date; then echo "Title bars are ready."
-        elif [ -s "$DIR/hyprbars.so" ]; then echo "Title bars were built for another Hyprland version; run: kirkshell titlebars build"; exit 1
-        else echo "Title bars are not built yet; run: kirkshell titlebars build"; exit 1; fi ;;
+        list=$(pick "$@") || exit 2
+        mapfile -t names <<<"$list"
+        rc=0
+        for name in "${names[@]}"; do
+            if up_to_date "$name"; then echo "$(label "$name"): ready"
+            elif [ -s "$DIR/$name.so" ]; then echo "$(label "$name"): built for another version; run: kirkshell titlebars build"; rc=1
+            else echo "$(label "$name"): not built yet; run: kirkshell titlebars build"; rc=1; fi
+        done
+        exit $rc ;;
     check)
         # Before Hyprland starts: a build for another Hyprland must not be loaded.
-        up_to_date && exit 0
-        rm -f "$DIR/hyprbars.so" "$DIR/hyprbars.version"
-        exit 1 ;;
+        rc=0
+        for name in "${PLUGINS[@]}"; do
+            if ! for_this_hyprland "$name"; then
+                rm -f "$DIR/$name.so" "$DIR/$name.version"
+                rc=1
+            fi
+        done
+        exit $rc ;;
     session)
         # In a running session: build what is missing (after a Hyprland
         # update) and have Hyprland load it. Says so, once, if it cannot.
-        up_to_date && exit 0
-        grep -qs '"titleBars"[[:space:]]*:[[:space:]]*false' "${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell/settings.json" && exit 0
+        # Title bars only if they are on; the minimize part always.
+        todo=()
+        for name in "${PLUGINS[@]}"; do
+            [ "$name" = hyprbars ] && titlebars_off && continue
+            up_to_date "$name" || todo+=("$name")
+        done
+        [ ${#todo[@]} = 0 ] && exit 0
         # after a failure, try again a day later (says so at most once a day)
         mark="$DIR/.failed-$(installed | head -1)"
         [ -n "$(find "$mark" -mmin -1440 2>/dev/null)" ] && exit 0
-        if out=$(QUIET=1 build 0 2>&1); then
-            hyprctl reload >/dev/null 2>&1
-        else
+        out=$(QUIET=1 build 0 "${todo[@]}" 2>&1)
+        status=$?
+        # load what did get built, even if something else failed
+        for name in "${todo[@]}"; do
+            if up_to_date "$name"; then hyprctl reload >/dev/null 2>&1; break; fi
+        done
+        if [ "$status" != 0 ]; then
             mkdir -p "$DIR" && touch "$mark"
-            notify-send -a Kirkshell -i dialog-warning "Window title bars could not be set up" \
+            if [[ " ${todo[*]} " == *" hyprbars "* ]] && ! up_to_date hyprbars; then
+                title="Window title bars could not be set up"
+            else
+                title="Minimizing from apps' own buttons could not be set up"
+            fi
+            notify-send -a Kirkshell -i dialog-warning "$title" \
                 "$(printf '%s\n' "$out" | head -3)
 To try again, run in Konsole: kirkshell titlebars build" 2>/dev/null
         fi ;;

@@ -121,7 +121,10 @@ if hl.plugin.hyprbars ~= nil then
     local text = kde.hex(kde.get(g, "WM", "activeForeground")) or c.text
     local bar_inactive = kde.hex(kde.get(g, "WM", "inactiveBackground")) or bar
     local text_inactive = kde.hex(kde.get(g, "WM", "inactiveForeground")) or c.muted
-    local close = kde.hex(kde.get(g, "Colors:Window", "ForegroundNegative")) or "f07066"
+    -- the close button in the accent colour, its cross in the colour text
+    -- has on the accent (as on selected items)
+    local close = c.accent
+    local close_glyph = c.accent_text
 
     local font = kde.get(g, "WM", "activeFont") or kde.get(g, "General", "font") or "Noto Sans,10"
     local family = font:match("^([^,]+)") or "Noto Sans"
@@ -164,7 +167,7 @@ if hl.plugin.hyprbars ~= nil then
             action = "hyprctl dispatch '" .. action .. "'",
         })
     end
-    button("✕", "rgb(" .. close .. ")", text, "kirkshell.close()")
+    button("✕", "rgb(" .. close .. ")", close_glyph, "kirkshell.close()")
     button("□", "rgba(" .. text .. "1f)", text, "kirkshell.toggle_maximize()")
     button("−", "rgba(" .. text .. "1f)", text, "kirkshell.minimize()")
 

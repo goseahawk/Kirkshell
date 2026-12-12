@@ -5,17 +5,19 @@ import QtQuick
 Item {
     id: root
 
-    // [{ text, value }]
+    // [{ text, value, icon (optional) }]
     property var options: []
     property var value
     property Item popupLayer: null
     readonly property bool hovered: mouse.containsMouse
-    readonly property string currentText: {
+    readonly property var currentOption: {
         const v = JSON.stringify(value);
         for (const o of options)
-            if (JSON.stringify(o.value) === v) return o.text;
-        return "";
+            if (JSON.stringify(o.value) === v) return o;
+        return null;
     }
+    readonly property string currentText: currentOption ? currentOption.text : ""
+    readonly property string currentIcon: currentOption && currentOption.icon ? currentOption.icon : ""
 
     signal activated(var value)
 
@@ -37,9 +39,20 @@ Item {
         border.color: root.hovered || root.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.15)
     }
 
-    KText {
+    KIcon {
+        id: optionIcon
+        visible: root.currentIcon !== ""
         anchors.left: parent.left
-        anchors.leftMargin: 10
+        anchors.leftMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        name: root.currentIcon
+        fallback: "application-x-executable"
+        implicitSize: 20
+    }
+
+    KText {
+        anchors.left: optionIcon.visible ? optionIcon.right : parent.left
+        anchors.leftMargin: optionIcon.visible ? 8 : 10
         anchors.right: arrow.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter

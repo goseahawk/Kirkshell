@@ -118,6 +118,7 @@ Singleton {
     property var iconNames: ({})
     property var genericIcons: ({})
     property var parentTypes: ({})
+    property var aliases: ({})
     property var iconCache: ({})
     // (goes up each time the database has been read)
     property int mimeRevision: 0
@@ -159,6 +160,14 @@ Singleton {
         id: systemSubclasses
         property bool ok: false
         path: "/usr/share/mime/subclasses"
+        printErrors: false
+        onLoaded: { ok = true; parseMimeLater.restart(); }
+        onLoadFailed: { ok = false; parseMimeLater.restart(); }
+    }
+    FileView {
+        id: systemAliases
+        property bool ok: false
+        path: "/usr/share/mime/aliases"
         printErrors: false
         onLoaded: { ok = true; parseMimeLater.restart(); }
         onLoadFailed: { ok = false; parseMimeLater.restart(); }
@@ -228,13 +237,15 @@ Singleton {
                 else into[m[1]] = m[2];
             }
         };
-        const icons = {}, generic = {}, parents = {};
+        const icons = {}, generic = {}, parents = {}, alias = {};
         pairs(systemIcons, icons, false);
         pairs(systemGenericIcons, generic, false);
         pairs(systemSubclasses, parents, true);
+        pairs(systemAliases, alias, false);
         iconNames = icons;
         genericIcons = generic;
         parentTypes = parents;
+        aliases = alias;
         iconCache = {};
         mimeRevision++;
     }
@@ -291,114 +302,33 @@ Singleton {
         return list;
     }
 
-    // Apps that open a kind of file ----------------------------------------
-
-    // mimeapps.list and mimeinfo.cache: MIME type → desktop file names
-    property var associations: ({ defaults: {}, added: {}, removed: {}, cache: {} })
-
-    readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
-
-    // (most important first; each has `ok` once read)
-    FileView {
-        id: userApps
-        property bool ok: false
-        path: root.configHome + "/mimeapps.list"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { ok = true; parseAppsLater.restart(); }
-        onLoadFailed: { ok = false; parseAppsLater.restart(); }
-    }
-    FileView {
-        id: systemApps
-        property bool ok: false
-        path: "/usr/share/applications/mimeapps.list"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { ok = true; parseAppsLater.restart(); }
-        onLoadFailed: { ok = false; parseAppsLater.restart(); }
-    }
-    FileView {
-        id: userCache
-        property bool ok: false
-        path: root.home + "/.local/share/applications/mimeinfo.cache"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { ok = true; parseAppsLater.restart(); }
-        onLoadFailed: { ok = false; parseAppsLater.restart(); }
-    }
-    FileView {
-        id: systemCache
-        property bool ok: false
-        path: "/usr/share/applications/mimeinfo.cache"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { ok = true; parseAppsLater.restart(); }
-        onLoadFailed: { ok = false; parseAppsLater.restart(); }
+    // The type's proper name, for an old or other name ("audio/x-mp3")
+    function canonical(mime) {
+        const m = String(mime || "").toLowerCase();
+        return aliases[m] || m;
     }
 
-    Timer {
-        id: parseAppsLater
-        interval: 50
-        onTriggered: root.parseAssociations()
-    }
-
-    function parseAssociations() {
-        const a = { defaults: {}, added: {}, removed: {}, cache: {} };
-        const groups = {
-            "Default Applications": "defaults",
-            "Added Associations": "added",
-            "Removed Associations": "removed",
-            "MIME Cache": "cache"
-        };
-        for (const f of [userApps, systemApps, userCache, systemCache]) {
-            if (!f.ok) continue;
-            let into = null;
-            for (const raw of f.text().split("\n")) {
-                const line = raw.trim();
-                const g = line.match(/^\[(.*)\]$/);
-                if (g) {
-                    into = groups[g[1]] ? a[groups[g[1]]] : null;
-                    continue;
+    // What the type is a kind of, nearest first ("text/markdown": plain text)
+    function ancestorsOf(mime) {
+        const out = [];
+        const queue = [canonical(mime)];
+        while (queue.length > 0 && out.length < 20) {
+            for (const p of parentsOf(queue.shift())) {
+                const c = canonical(p);
+                if (out.indexOf(c) < 0 && c !== canonical(mime)) {
+                    out.push(c);
+                    queue.push(c);
                 }
-                const eq = line.indexOf("=");
-                if (!into || eq <= 0) continue;
-                const mime = line.slice(0, eq).trim();
-                const ids = line.slice(eq + 1).split(";").map(s => s.trim()).filter(s => s !== "");
-                into[mime] = (into[mime] || []).concat(ids);
             }
         }
-        associations = a;
+        return out;
     }
+
+    // Apps that open a kind of file ----------------------------------------
 
     // The apps that can open a kind of file, the default one first
     function appsFor(mime) {
-        const a = associations;
-        const ids = [];
-        const seen = {};
-        const removed = {};
-        const visit = (m, depth) => {
-            if (!m || depth > 6) return;
-            for (const id of (a.removed[m] || [])) removed[id] = true;
-            for (const list of [a.defaults[m] || [], a.added[m] || [], a.cache[m] || []]) {
-                for (const id of list) {
-                    if (seen[id] || removed[id]) continue;
-                    seen[id] = true;
-                    ids.push(id);
-                }
-            }
-            for (const p of parentsOf(m)) visit(p, depth + 1);
-        };
-        visit(mime, 0);
-        const apps = [];
-        for (const id of ids) {
-            const e = DesktopEntries.byId(id.replace(/\.desktop$/, "")) || DesktopEntries.byId(id);
-            if (e && !e.noDisplay && Apps.visible(e) && apps.indexOf(e) < 0) apps.push(e);
-        }
-        return apps;
+        return DefaultApps.appsFor(mime);
     }
 
     // What you can do with files ---------------------------------------------

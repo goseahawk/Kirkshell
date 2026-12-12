@@ -23,8 +23,10 @@ hl.bind("ALT + F1", global("launcher"), { description = "Application launcher" }
 hl.bind("ALT + space", global("search"), { description = "Search" })
 hl.bind("ALT + F2", global("search"), { description = "Search" })
 hl.bind("XF86Search", global("search"), { description = "Search" })
-hl.bind("SUPER + E", hl.dsp.exec_cmd("dolphin"), { description = "Dolphin" })
-hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd("konsole"), { description = "Konsole" })
+-- (the file manager and terminal chosen in Kirkshell Settings: Dolphin and
+-- Konsole unless you changed them)
+hl.bind("SUPER + E", run("files"), { description = "File manager" })
+hl.bind("CTRL + ALT + T", run("terminal"), { description = "Terminal" })
 hl.bind("CTRL + Escape", hl.dsp.exec_cmd("plasma-systemmonitor"), { description = "System Monitor" })
 hl.bind("SUPER + period", hl.dsp.exec_cmd("plasma-emojier"), { description = "Emoji selector" })
 hl.bind("SUPER + V", global("clipboard"), { description = "Clipboard history" })

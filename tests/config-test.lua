@@ -193,6 +193,12 @@ for _, key in ipairs({ "SUPER + Super_L", "SUPER + Super_R" }) do
 end
 check(H.binds["SUPER + P"] and H.binds["SUPER + P"].fn.args == "kirkshell:display-settings"
       and not H.binds["SUPER + P"].opts.release, "Meta+P opens the Displays page of Kirkshell Settings")
+-- the file manager and terminal chosen in Kirkshell Settings
+for key, cmd in pairs({ ["SUPER + E"] = "files", ["CTRL + ALT + T"] = "terminal" }) do
+    local b = H.binds[key]
+    local ran = b and type(b.fn) == "function" and (b.fn() or true) and H.exec[#H.exec]
+    check(ran and ran:match("/bin/kirkshell' " .. cmd .. "$"), key .. " opens the chosen " .. cmd)
+end
 
 -- 2. Tiling instead ------------------------------------------------------------
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true, "desktops": 3 }')
@@ -473,6 +479,7 @@ load_config({ hyprbars = true })
 check(#H.buttons == 3, "three title bar buttons")
 if #H.buttons == 3 then
     check(H.buttons[1].action:match("kirkshell%.close%(%)"), "rightmost button closes")
+    check(H.buttons[1].bg_color == "rgb(" .. require("kirkshell.kde").colors().accent .. ")", "close button in the accent colour")
     check(H.buttons[2].action:match("kirkshell%.toggle_maximize%(%)"), "middle button maximizes")
     check(H.buttons[3].action:match("kirkshell%.minimize%(%)"), "left button minimizes")
 end
@@ -510,6 +517,40 @@ write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }
 load_config({})
 check(#H.plugins == 0, "titleBars false: no plugin")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
+-- Apps minimizing themselves: the kirkshell-minimize plugin passes their own
+-- minimize button on as "window.minimize"
+local function loaded(file)
+    for _, p in ipairs(H.plugins) do
+        if p == plugin_dir .. "/" .. file then return true end
+    end
+    return false
+end
+write(plugin_dir .. "/minimize.so", "\127ELF pretend")
+write(plugin_dir .. "/minimize.version", "0.57.1\nold\nsource 1\n")
+load_config({})
+check(not loaded("minimize.so"), "a minimize plugin built for another Hyprland is not loaded")
+write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 1\n")
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
+load_config({})
+check(loaded("minimize.so") and not loaded("hyprbars.so"), "the minimize plugin loads with title bars off too")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+os.remove(plugin_dir .. "/minimize.so")
+os.remove(plugin_dir .. "/minimize.version")
+
+local showing = { address = "0xabc", floating = true, workspace = { id = 1, name = "1" } }
+load_config({ active_window = showing })
+fire("window.minimize", showing, true)
+check(H.dispatched[1] and H.dispatched[1].dsp == "window.move"
+      and H.dispatched[1].args.workspace == "special:minimized", "an app's own minimize button minimizes it")
+H.dispatched = {}
+fire("window.minimize", showing, false)
+check(#H.dispatched == 0, "an app can't take focus by asking to come back while showing")
+local minimized = { address = "0xabc", floating = true, workspace = { id = -98, name = "special:minimized" } }
+load_config({ active_window = minimized })
+fire("window.minimize", minimized, false)
+check(H.dispatched[1] and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.workspace == 1,
+      "a minimized app can bring itself back")
 
 -- 5. Screens and the lid ---------------------------------------------------------
 local lid = tmp .. "/lid"

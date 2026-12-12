@@ -32,11 +32,12 @@ Singleton {
         "display": "displays", "screen": "displays", "screens": "displays",
         "monitor": "displays", "monitors": "displays",
         "trackpad": "touchpad", "wallpaper": "desktop", "panel": "desktop",
-        "window": "windows", "titlebars": "windows"
+        "window": "windows", "titlebars": "windows",
+        "defaults": "apps", "default-apps": "apps", "defaultapps": "apps", "applications": "apps"
     })
 
     // Open Kirkshell Settings (at a page: displays, touchpad, mouse,
-    // desktop, windows), or bring it to the front if it is open.
+    // desktop, windows, apps), or bring it to the front if it is open.
     function openSettings(page) {
         if (page) {
             const name = String(page).toLowerCase();

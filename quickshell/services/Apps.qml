@@ -12,8 +12,10 @@ Singleton {
 
     // Desktop entry ids hidden because they are meant for other desktops
     property var showIn: ({})
-    property string browserId: ""
-    property string fileManagerId: ""
+    // What else the desktop files say, by entry id: the kinds of file an
+    // app opens ({ mimes, pref }), and for a terminal how to run a command
+    // in it ({ termArg })
+    property var info: ({})
     property int revision: 0
 
     // We run KDE apps and Hyprland, so entries for either are shown
@@ -38,8 +40,8 @@ Singleton {
     // "preferred://browser" and friends, or a desktop file name, to an entry
     function resolve(id) {
         if (!id) return null;
-        if (id === "preferred://browser") id = browserId || "firefox.desktop";
-        else if (id === "preferred://filemanager") id = fileManagerId || "org.kde.dolphin.desktop";
+        if (id === "preferred://browser") id = DefaultApps.currentId("browser") || "firefox.desktop";
+        else if (id === "preferred://filemanager") id = DefaultApps.currentId("files") || "org.kde.dolphin.desktop";
         const bare = id.replace(/\.desktop$/, "");
         return DesktopEntries.byId(bare) || DesktopEntries.byId(id) || null;
     }
@@ -51,7 +53,8 @@ Singleton {
     function launch(entry) {
         if (!entry) return;
         if (entry.runInTerminal) {
-            Quickshell.execDetached(["konsole", "-e"].concat(entry.command));
+            // in the terminal chosen in Kirkshell Settings
+            Quickshell.execDetached([Quickshell.shellDir + "/../bin/kirkshell", "terminal"].concat(entry.command));
         } else {
             entry.execute();
         }
@@ -149,21 +152,44 @@ Singleton {
         return scored.slice(0, 40).map(s => s.entry);
     }
 
-    function parseShowIn(text) {
+    // The scan's lines: a folder of desktop files ("\x1d" and its path),
+    // then grep's "path:Key=value" lines for the files in it
+    function parseScan(text) {
         const map = {};
+        const more = {};
+        const owner = {};
+        let dir = "";
         for (const line of text.split("\n")) {
-            const tab = line.indexOf("\t");
-            if (tab < 0) continue;
-            const id = line.slice(0, tab).replace(/\.desktop$/, "");
-            const kv = line.slice(tab + 1);
+            if (line.startsWith("\x1d")) {
+                dir = line.slice(1);
+                continue;
+            }
+            const end = line.indexOf(".desktop:");
+            if (end < 0 || !line.startsWith(dir + "/")) continue;
+            const file = line.slice(0, end + 8);
+            const id = file.slice(dir.length + 1, -8).replace(/\//g, "-");
+            // (the first file found for an id is the one in use)
+            if (owner[id] === undefined) owner[id] = file;
+            else if (owner[id] !== file) continue;
+            const kv = line.slice(end + 9);
             const eq = kv.indexOf("=");
+            if (eq <= 0) continue;
             const key = kv.slice(0, eq);
-            const vals = kv.slice(eq + 1).split(";").map(s => s.trim()).filter(s => s !== "");
-            if (!map[id]) map[id] = {};
-            if (key === "OnlyShowIn" && !map[id].only) map[id].only = vals;
-            if (key === "NotShowIn" && !map[id].not) map[id].not = vals;
+            const value = kv.slice(eq + 1).trim();
+            const vals = value.split(";").map(s => s.trim()).filter(s => s !== "");
+            if (key === "OnlyShowIn" || key === "NotShowIn") {
+                if (!map[id]) map[id] = {};
+                if (key === "OnlyShowIn" && !map[id].only) map[id].only = vals;
+                if (key === "NotShowIn" && !map[id].not) map[id].not = vals;
+                continue;
+            }
+            if (!more[id]) more[id] = { mimes: [], pref: 0, termArg: null };
+            if (key === "MimeType" && more[id].mimes.length === 0) more[id].mimes = vals.map(v => v.toLowerCase());
+            else if (key === "InitialPreference") more[id].pref = parseInt(value) || 0;
+            else if (key === "X-TerminalArgExec" && more[id].termArg === null) more[id].termArg = value;
         }
         showIn = map;
+        info = more;
         revision++;
     }
 
@@ -175,30 +201,18 @@ Singleton {
             for d in "\${XDG_DATA_HOME:-$HOME/.local/share}" \${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
                 a="$d/applications"
                 [ -d "$a" ] || continue
-                grep -rsE '^(OnlyShowIn|NotShowIn)=' --include='*.desktop' "$a" | while IFS= read -r line; do
-                    f=\${line%%.desktop:*}.desktop
-                    kv=\${line#*.desktop:}
-                    id=\${f#"$a"/}
-                    printf '%s\\t%s\\n' "$(printf %s "$id" | tr / -)" "$kv"
-                done
+                printf '\\035%s\\n' "$a"
+                grep -RsE '^(OnlyShowIn|NotShowIn|MimeType|InitialPreference|X-TerminalArgExec)=' --include='*.desktop' "$a"
             done`]
         stdout: StdioCollector {
-            onStreamFinished: root.parseShowIn(text)
+            onStreamFinished: root.parseScan(text)
         }
     }
 
-    Process {
-        id: preferred
-        running: true
-        command: ["sh", "-c", "printf '%s\\n%s\\n' \"$(xdg-mime query default x-scheme-handler/https 2>/dev/null)\" \"$(xdg-mime query default inode/directory 2>/dev/null)\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.split("\n");
-                root.browserId = (lines[0] || "").trim();
-                root.fileManagerId = (lines[1] || "").trim();
-                root.revision++;
-            }
-        }
+    // Look again from the start (Kirkshell Settings, when it shows apps)
+    function rescan() {
+        scanLater.stop();
+        if (!scan.running) scan.running = true;
     }
 
     // Look again when apps are installed or removed
