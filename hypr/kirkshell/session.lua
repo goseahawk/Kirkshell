@@ -39,7 +39,7 @@ local function current_workspace()
     return 1
 end
 
--- Minimize: park the window on a hidden workspace; the task manager shows it.
+-- Minimize: park the window on a hidden workspace; the panel shows it.
 function K.minimize(address)
     local win = window_by_address(address)
     if win and not is_on(win, MINIMIZED) then
@@ -62,7 +62,8 @@ function K.activate(address)
     return noop()
 end
 
--- Task manager click: focus it, or minimize it if it is already focused.
+-- A click on the app on the panel: focus it, or minimize it if it is
+-- already focused.
 function K.toggle(address)
     local win = window_by_address(address)
     if not win then return noop() end
@@ -95,7 +96,7 @@ function K.move_to_desktop(address, desktop)
     return noop()
 end
 
--- Apps asking to be minimized (title-bar buttons, task manager, ...)
+-- Apps asking to be minimized (title-bar buttons, the panel, ...)
 hl.on("window.minimize", function(win, minimize)
     if minimize then
         K.minimize(win.address)

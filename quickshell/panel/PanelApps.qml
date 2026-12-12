@@ -3,7 +3,7 @@ import Quickshell
 import qs.common
 import qs.services
 
-// Icons-only task manager: pinned apps and open windows grouped by app
+// The apps on the panel: pinned apps and open windows, grouped by app
 Item {
     id: root
 

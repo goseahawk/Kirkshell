@@ -71,8 +71,10 @@ hl.window_rule({
     no_focus = true,
 })
 
--- The Kirkshell panel, popups and notifications: blur what is behind them.
-for _, ns in ipairs({ "kirkshell-panel", "kirkshell-popup", "kirkshell-notifications", "kirkshell-osd", "kirkshell-launcher", "kirkshell-switcher" }) do
+-- The Kirkshell panel, popups, menus and notifications: blur what is
+-- behind them.
+for _, ns in ipairs({ "kirkshell-panel", "kirkshell-popup", "kirkshell-notifications", "kirkshell-osd", "kirkshell-launcher",
+    "kirkshell-switcher", "kirkshell-menu", "kirkshell-dialog" }) do
     hl.layer_rule({
         name = "kirkshell-blur-" .. ns,
         match = { namespace = "^" .. ns .. "$" },

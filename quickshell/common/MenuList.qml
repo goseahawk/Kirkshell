@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 
 // A list of menu entries, like a context menu's contents.
-// entries: [{ text, icon, enabled, checked, separator, header, run: function }]
+// entries: [{ text, icon, enabled, checked, separator, header, run: function,
+//             submenu: [entries] }]
+// An entry with a submenu shows it in place of the list, with a way back.
 Item {
     id: root
 
@@ -10,25 +12,45 @@ Item {
     property int menuWidth: 240
     // Index of the entry under the keyboard selection
     property int current: -1
+    // The entries of the submenu that is open, if one is
+    property var submenu: null
+    readonly property var shown: submenu
+        ? [{ text: "Back", icon: "go-previous", back: true }, { separator: true }].concat(submenu)
+        : entries
 
     signal triggered
 
     implicitWidth: menuWidth
     implicitHeight: col.implicitHeight + 8
 
+    onEntriesChanged: {
+        submenu = null;
+        current = -1;
+    }
+
     function activate(i) {
-        const e = entries[i];
+        const e = shown[i];
         if (!e || e.separator || e.header || e.enabled === false) return;
+        if (e.back) {
+            submenu = null;
+            current = -1;
+            return;
+        }
+        if (e.submenu) {
+            submenu = e.submenu;
+            current = -1;
+            return;
+        }
         root.triggered();
         if (e.run) e.run();
     }
 
     function move(step) {
-        if (entries.length === 0) return;
+        if (shown.length === 0) return;
         let i = current;
-        for (let n = 0; n < entries.length; n++) {
-            i = (i + step + entries.length) % entries.length;
-            const e = entries[i];
+        for (let n = 0; n < shown.length; n++) {
+            i = (i + step + shown.length) % shown.length;
+            const e = shown[i];
             if (!e.separator && !e.header && e.enabled !== false) { current = i; return; }
         }
     }
@@ -37,6 +59,8 @@ Item {
     Keys.onDownPressed: move(1)
     Keys.onReturnPressed: activate(current)
     Keys.onEnterPressed: activate(current)
+    Keys.onRightPressed: if (shown[current] && shown[current].submenu) activate(current)
+    Keys.onLeftPressed: if (submenu) { submenu = null; current = -1; }
 
     ColumnLayout {
         id: col
@@ -46,7 +70,7 @@ Item {
         spacing: 0
 
         Repeater {
-            model: root.entries
+            model: root.shown
 
             Item {
                 id: entry
@@ -104,6 +128,13 @@ Item {
                         visible: entry.modelData.checked === true
                         name: "checkmark"
                         fallback: "dialog-ok"
+                        implicitSize: 16
+                    }
+
+                    // An arrow for an entry with a submenu
+                    KIcon {
+                        visible: !!entry.modelData.submenu
+                        name: "go-next"
                         implicitSize: 16
                     }
                 }

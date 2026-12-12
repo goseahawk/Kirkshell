@@ -186,7 +186,7 @@ PanelPopup {
         list.push({ text: fav ? "Remove from Favorites" : "Add to Favorites", icon: fav ? "bookmark-remove" : "bookmark-new",
                     run: () => Apps.toggleFavorite(entry) });
         const pinned = Apps.isPinned(entry);
-        list.push({ text: pinned ? "Unpin from Task Manager" : "Pin to Task Manager", icon: pinned ? "window-unpin" : "window-pin",
+        list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "window-unpin" : "window-pin",
                     run: () => Apps.togglePinned(entry) });
         return list;
     }

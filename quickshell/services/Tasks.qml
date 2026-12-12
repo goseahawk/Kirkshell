@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.common
 
-// Open windows, grouped by app the way Plasma's task manager does it, plus
-// the window actions (activate, minimize, close, ...).
+// Open windows, grouped by app the way Plasma's panel does it, plus the
+// window actions (activate, minimize, close, ...).
 Singleton {
     id: root
 
@@ -60,7 +60,7 @@ Singleton {
         return n === "special:minimized" || n === "special:desktop";
     }
 
-    // Task manager entries: pinned apps first, then other open apps
+    // The apps on the panel: pinned apps first, then other open apps
     readonly property var groups: {
         const byKey = {};
         const order = [];

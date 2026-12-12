@@ -94,8 +94,8 @@ for i = 1, 4 do
 end
 for i = 1, 9 do
     hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i, follow = false }), { description = "Window to desktop " .. i })
-    -- Meta+1..9 opens the matching task manager entry, as in Plasma
-    hl.bind("SUPER + " .. i, global("task-" .. i), { description = "Task manager entry " .. i })
+    -- Meta+1..9 opens or switches to the matching app on the panel, as in Plasma
+    hl.bind("SUPER + " .. i, global("task-" .. i), { description = "App " .. i .. " on the panel" })
 end
 hl.bind("CTRL + SUPER + Left", function() return K.desktop_step(-1) end, { description = "Previous desktop" })
 hl.bind("CTRL + SUPER + Right", function() return K.desktop_step(1) end, { description = "Next desktop" })

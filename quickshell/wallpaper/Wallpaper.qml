@@ -3,9 +3,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.common
+import qs.desktop
 
 // The desktop background. Uses, in order: the picture set in Kirkshell's
 // settings, the wallpaper you chose in Plasma, or the Kirkus wallpaper.
+// The desktop's icons and menu are drawn on it.
 PanelWindow {
     id: root
 
@@ -17,7 +19,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "kirkshell-wallpaper"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // (the desktop takes the keyboard when it is clicked)
+    WlrLayershell.keyboardFocus: !desktop.wantKeys ? WlrKeyboardFocus.None
+        : desktop.keysKick ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     anchors {
         top: true
@@ -93,5 +97,11 @@ PanelWindow {
         cache: false
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 400 } }
+    }
+
+    Desktop {
+        id: desktop
+        anchors.fill: parent
+        screen: root.screen
     }
 }

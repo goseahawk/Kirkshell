@@ -14,6 +14,8 @@ Singleton {
     property string avatar: ""
     readonly property string name: fullName !== "" ? fullName : login
     property var dirs: ({})
+    // (dirs has been read)
+    property bool dirsLoaded: false
 
     // Places in the launcher, like Kickoff's "Computer" list
     readonly property var places: {
@@ -61,6 +63,7 @@ Singleton {
                     else if (f[0] === "dir" && f[2]) dirs[f[1]] = f[2];
                 }
                 root.dirs = dirs;
+                root.dirsLoaded = true;
             }
         }
     }

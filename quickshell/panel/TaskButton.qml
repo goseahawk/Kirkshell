@@ -3,7 +3,7 @@ import Quickshell
 import qs.common
 import qs.services
 
-// One entry in the task manager: an app with its windows
+// One app on the panel, with its windows
 Item {
     id: root
 

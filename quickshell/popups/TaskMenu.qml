@@ -3,7 +3,7 @@ import Quickshell
 import qs.common
 import qs.services
 
-// Right-click menu of a task manager entry, like Plasma's
+// Right-click menu of an app on the panel, like Plasma's
 PanelPopup {
     id: root
 
@@ -67,7 +67,7 @@ PanelPopup {
 
         if (entry) {
             const pinned = Apps.isPinned(entry);
-            list.push({ text: pinned ? "Unpin from Task Manager" : "Pin to Task Manager", icon: pinned ? "window-unpin" : "window-pin",
+            list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "window-unpin" : "window-pin",
                         run: () => Apps.togglePinned(entry) });
         }
 

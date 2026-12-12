@@ -46,7 +46,7 @@ Your settings, the Kirkus theme and the packages stay.
 ## What you get
 
 - A panel at the bottom with the application launcher, virtual desktops,
-  a task manager with pinned apps and window previews, the system tray
+  your pinned and open apps with window previews, the system tray
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
   notifications), a clock with a calendar, and "Show Desktop".
 - Windows float, as in Plasma, with title bars to minimize, maximize and
@@ -54,8 +54,9 @@ Your settings, the Kirkus theme and the packages stay.
   with a gap round it, like the panel. Meta+arrow keys snap a window to half
   or a quarter of the screen. Apps that draw their own buttons, such as
   Firefox and Chrome, get no second title bar.
+- Icons on the desktop for the files in your Desktop folder, as in Plasma.
 - Kirkshell Settings, for what System Settings can't change in Kirkshell:
-  screens, touchpad, mouse, wallpaper, panel and windows.
+  screens, touchpad, mouse, wallpaper, desktop icons, panel and windows.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
@@ -107,7 +108,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Ctrl+Meta+Left or Right | Previous or next desktop |
 | Ctrl+Meta+Shift+Left or Right | Take the window to the previous or next desktop |
 | Meta+Shift+1 to 9 | Move the window to desktop 1 to 9 |
-| Meta+1 to 9 | Open or switch to app 1 to 9 in the task manager |
+| Meta+1 to 9 | Open or switch to app 1 to 9 on the panel |
 | Meta+Alt+K | Next keyboard layout |
 | Meta+P | Display settings |
 | Print or Meta+Shift+S | Screenshot of an area |
@@ -130,12 +131,13 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   tap to click until you turn that on. On Kirkus, **Physical clicks** can
   ignore a touchpad's stuck or broken click; that applies from your next
   login.
-- **Desktop**: the wallpaper, the panel and its clock.
+- **Desktop**: the wallpaper, the desktop icons (on or off, their size, and
+  which screen they are on), the panel and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
   keep a gap round them, title bars, and the number of virtual desktops.
   Apps that draw their own minimize, maximize and close buttons get no title
   bar from Kirkshell: the page lists them, and you can add an app or give
-  one its title bar back. Right-clicking an app in the task manager does the
+  one its title bar back. Right-clicking an app on the panel does the
   same (**Show Title Bar**).
 
 Everything else (appearance, fonts, sound, network, Bluetooth and so on) is
@@ -163,9 +165,32 @@ turns off; the monitor stays on and the computer stays awake. Open the lid
 and the laptop screen comes back. Without a monitor, closing the lid puts the
 computer to sleep, as before.
 
+## Desktop icons
+
+The files and folders in your Desktop folder show on the desktop, on one
+screen: the top-left one, unless you choose another in Kirkshell Settings.
+
+- Double-click an icon to open it (one click, if System Settings is set to
+  open files with one click).
+- Click to select an icon, Ctrl+click to select more, or drag over the
+  desktop to select several.
+- Drag icons to move them; they stay where you put them. Drop them on a
+  folder to move them into it, or on an app such as Dolphin.
+- Drop files from Dolphin onto the desktop to move, copy or link them there.
+- Right-click an icon to open it with another app, copy it, rename it, move
+  it to the trash or see its properties.
+- Right-click the desktop for a new folder or text file, **Paste**, and
+  **Sort Icons by Name**.
+- After clicking the desktop: Delete moves the selected icons to the trash,
+  F2 renames, Enter opens, and Ctrl+A, Ctrl+C, Ctrl+V and the arrow keys work
+  as in Dolphin.
+
+To hide the icons, change their size or put them on another screen, go to
+Kirkshell Settings > **Desktop**.
+
 ## Your own settings
 
-Right-click an app in the task manager or the launcher to pin it, add it to
+Right-click an app on the panel or in the launcher to pin it, add it to
 Favorites or move it to another desktop. The arrow in the tray shows the
 hidden icons; the pin button next to one keeps it on the panel.
 
@@ -180,13 +205,16 @@ You can also change them there; changes apply straight away:
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |
 | `showDate`, `showSeconds` | What the clock shows |
 | `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the same as Plasma |
-| `pinned`, `favorites` | Apps in the task manager and in the launcher's Favorites, for example `"org.kde.kate.desktop"` |
+| `pinned`, `favorites` | Apps pinned to the panel and in the launcher's Favorites, for example `"org.kde.kate.desktop"` |
 | `hiddenTrayItems` | Tray icons to keep in the hidden icons, by name |
 | `doNotDisturb` | `true` hides notifications as they come in |
 | `tiling` | `true` tiles windows side by side instead of floating them (`false`). Run `kirkshell reload` after changing it |
 | `titleBars` | `false` takes the title bars away (`true`). Run `kirkshell reload` after changing it |
 | `floatingMaximized` | `false` makes maximized windows fill the screen up to the panel, with no gap (`true`). Run `kirkshell reload` after changing it |
 | `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one after all, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
+| `desktopIcons` | `false` hides the icons on the desktop (`true`) |
+| `desktopIconSize` | Size of the desktop icons in pixels (48) |
+| `desktopIconsScreen` | The screen the desktop icons are on, for example `"DP-1"`. Empty: the top-left screen |
 
 Your own Hyprland settings and shortcuts go in
 `~/.config/kirkshell/hyprland.lua`. It has examples, and updates never change
@@ -205,7 +233,7 @@ the copy, and log out and in.
   Hyprland update they are made again when you log in, which takes a minute
   or two; windows have no title bars until then.
 - A window has two sets of minimize, maximize and close buttons, or none:
-  right-click the app in the task manager and click **Show Title Bar**.
+  right-click the app on the panel and click **Show Title Bar**.
 - Kirkshell does not start, or a shortcut stopped working: log in to Plasma
   and run the install line again. It checks the settings, your own
   `hyprland.lua` included, and says what is wrong.
@@ -216,7 +244,8 @@ the copy, and log out and in.
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
 settings checked by Hyprland itself, the title bars built for Hyprland 0.57.2,
-and the panel, launcher, pop-ups, lock screen, log out screen and Kirkshell
-Settings in a test session with pretend screens, touchpads and mice. It has
-not yet been run on a real computer (the Meta key, title bars on windows, the
-lid, real screens and touchpads included), so please report what you find.
+and the panel, launcher, pop-ups, lock screen, log out screen, desktop icons
+and Kirkshell Settings in a test session with pretend screens, touchpads and
+mice. It has not yet been run on a real computer (the Meta key, title bars on
+windows, the lid, real screens and touchpads included), so please report what
+you find.

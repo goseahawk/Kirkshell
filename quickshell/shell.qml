@@ -117,13 +117,13 @@ ShellRoot {
     Shortcut { name: "media-previous"; description: "Previous track"; onPressed: Media.previous() }
     Shortcut { name: "media-stop"; description: "Stop media"; onPressed: Media.stop() }
 
-    // Meta+1 ... Meta+9: the task manager's entries, like Plasma
+    // Meta+1 ... Meta+9: the apps on the panel, like Plasma
     Variants {
         model: [1, 2, 3, 4, 5, 6, 7, 8, 9]
         Shortcut {
             required property int modelData
             name: "task-" + modelData
-            description: "Activate task manager entry " + modelData
+            description: "Open or switch to app " + modelData + " on the panel"
             onPressed: {
                 const g = Tasks.groups[modelData - 1];
                 if (g) Tasks.activateGroup(g);

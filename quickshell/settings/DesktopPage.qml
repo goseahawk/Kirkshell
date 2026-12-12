@@ -3,13 +3,48 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.common
+import qs.services
 
-// The wallpaper, the panel and its clock. These apply straight away.
+// The wallpaper, the desktop's icons, the panel and its clock. These apply
+// straight away.
 SettingsPage {
     id: page
 
     title: "Desktop"
-    description: "The wallpaper, the panel and its clock."
+    description: "The wallpaper, the icons on the desktop, the panel and its clock."
+
+    // The screens the icons can be on (and the one chosen, if it is not
+    // connected now)
+    readonly property var screenOptions: {
+        const list = [{ text: "The top-left one", value: "" }];
+        let found = Settings.desktopIconsScreen === "";
+        for (const s of Quickshell.screens) {
+            const key = DesktopFiles.screenKey(s);
+            if (key === Settings.desktopIconsScreen || s.name === Settings.desktopIconsScreen) found = true;
+            list.push({ text: (s.model !== "" ? s.model + " (" + s.name + ")" : s.name), value: key });
+        }
+        if (!found) list.push({ text: Settings.desktopIconsScreen + " (not connected)", value: Settings.desktopIconsScreen });
+        return list;
+    }
+
+    // (a screen saved by its port name shows as the screen)
+    readonly property string screenValue: {
+        for (const s of Quickshell.screens)
+            if (s.name === Settings.desktopIconsScreen) return DesktopFiles.screenKey(s);
+        return Settings.desktopIconsScreen;
+    }
+
+    readonly property var sizeOptions: {
+        const list = [
+            { text: "Small", value: 32 },
+            { text: "Medium", value: 48 },
+            { text: "Large", value: 64 },
+            { text: "Huge", value: 96 }
+        ];
+        if (!list.some(o => o.value === Settings.desktopIconSize))
+            list.push({ text: Settings.desktopIconSize + " px", value: Settings.desktopIconSize });
+        return list;
+    }
 
     property string message: ""
 
@@ -56,6 +91,39 @@ SettingsPage {
                 visible: page.message !== ""
                 text: page.message
             }
+        }
+
+        FormLabel { text: "Desktop icons:" }
+        SwitchRow {
+            text: "Show the files in your Desktop folder"
+            checked: Settings.desktopIcons
+            onToggled: c => Settings.desktopIcons = c
+        }
+
+        FormLabel {
+            text: "Icon size:"
+            visible: Settings.desktopIcons
+        }
+        KComboBox {
+            Layout.preferredWidth: 320
+            visible: Settings.desktopIcons
+            popupLayer: page.popupLayer
+            options: page.sizeOptions
+            value: Settings.desktopIconSize
+            onActivated: v => Settings.desktopIconSize = v
+        }
+
+        FormLabel {
+            text: "Show them on:"
+            visible: Settings.desktopIcons && page.screenOptions.length > 2
+        }
+        KComboBox {
+            Layout.preferredWidth: 320
+            visible: Settings.desktopIcons && page.screenOptions.length > 2
+            popupLayer: page.popupLayer
+            options: page.screenOptions
+            value: page.screenValue
+            onActivated: v => Settings.desktopIconsScreen = v
         }
 
         FormLabel { text: "Panel:" }

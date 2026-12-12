@@ -7,7 +7,7 @@ import qs.services
 import qs.popups
 
 // The panel along the bottom of each screen, laid out like Plasma's default
-// panel: launcher, pager, task manager, system tray, clock, show desktop.
+// panel: launcher, pager, apps, system tray, clock, show desktop.
 PanelWindow {
     id: panel
 
@@ -81,7 +81,7 @@ PanelWindow {
             visible: Settings.desktops > 1
         }
 
-        TaskManager {
+        PanelApps {
             panel: panel
             Layout.fillWidth: true
             Layout.fillHeight: true

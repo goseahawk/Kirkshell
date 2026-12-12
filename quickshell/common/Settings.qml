@@ -11,7 +11,7 @@ Singleton {
 
     readonly property string dir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/kirkshell"
 
-    // Apps pinned to the task manager, in order. "preferred://browser" and
+    // Apps pinned to the panel, in order. "preferred://browser" and
     // "preferred://filemanager" mean your default browser and file manager.
     property alias pinned: adapter.pinned
     // Favourites in the application launcher
@@ -43,6 +43,11 @@ Singleton {
     // back (see services/TitleBars.qml)
     property alias noTitleBar: adapter.noTitleBar
     property alias withTitleBar: adapter.withTitleBar
+    // the files in the Desktop folder as icons on the desktop: their size,
+    // and the screen they are on ("": the top-left one)
+    property alias desktopIcons: adapter.desktopIcons
+    property alias desktopIconSize: adapter.desktopIconSize
+    property alias desktopIconsScreen: adapter.desktopIconsScreen
 
     // Kirkshell Settings takes System Settings' place in the panel (System
     // Settings can't change Kirkshell's screens, touchpad or mouse), once,
@@ -107,6 +112,9 @@ Singleton {
             property bool floatingMaximized: true
             property var noTitleBar: []
             property var withTitleBar: []
+            property bool desktopIcons: true
+            property int desktopIconSize: 48
+            property string desktopIconsScreen: ""
             // Which of the changes in upgrade() are done
             property int settingsVersion: 0
         }
