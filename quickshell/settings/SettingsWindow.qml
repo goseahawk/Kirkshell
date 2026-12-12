@@ -20,6 +20,7 @@ FloatingWindow {
         { id: "displays", name: "Displays", icon: "preferences-desktop-display" },
         { id: "touchpad", name: "Touchpad", icon: "input-touchpad" },
         { id: "mouse", name: "Mouse", icon: "input-mouse" },
+        { id: "keyboard", name: "Keyboard", icon: "input-keyboard" },
         { id: "desktop", name: "Desktop", icon: "preferences-desktop-wallpaper" },
         { id: "windows", name: "Windows", icon: "preferences-system-windows" },
         { id: "apps", name: "Default Apps", icon: "preferences-desktop-default-applications" }
@@ -185,6 +186,9 @@ FloatingWindow {
                 }
                 PointerPage {
                     kind: "mouse"
+                    popupLayer: dropLayer
+                }
+                KeyboardPage {
                     popupLayer: dropLayer
                 }
                 DesktopPage {

@@ -2,13 +2,13 @@
 Type=Application
 Name=Kirkshell Settings
 GenericName=Desktop Settings
-Comment=Screens, touchpad, mouse, panel and windows in Kirkshell
+Comment=Screens, touchpad, mouse, keyboard, panel and windows in Kirkshell
 Icon=preferences-system
 Exec="@KIRKSHELL@/bin/kirkshell" settings
-Keywords=settings;display;displays;screen;monitor;resolution;scale;refresh;rotate;arrange;lid;touchpad;trackpad;tap;click;scroll;natural;mouse;pointer;speed;acceleration;panel;clock;wallpaper;background;windows;title bars;tiling;desktops;
+Keywords=settings;display;displays;screen;monitor;resolution;scale;refresh;rotate;arrange;lid;touchpad;trackpad;tap;click;scroll;natural;mouse;pointer;speed;acceleration;keyboard;wake;sleep;suspend;panel;clock;wallpaper;background;windows;title bars;tiling;desktops;
 Categories=Settings;
 OnlyShowIn=Hyprland;
-Actions=Displays;Touchpad;Mouse;
+Actions=Displays;Touchpad;Mouse;Keyboard;
 
 [Desktop Action Displays]
 Name=Displays
@@ -24,3 +24,8 @@ Exec="@KIRKSHELL@/bin/kirkshell" settings touchpad
 Name=Mouse
 Icon=input-mouse
 Exec="@KIRKSHELL@/bin/kirkshell" settings mouse
+
+[Desktop Action Keyboard]
+Name=Keyboard
+Icon=input-keyboard
+Exec="@KIRKSHELL@/bin/kirkshell" settings keyboard

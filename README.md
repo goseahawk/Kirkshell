@@ -15,8 +15,8 @@ You need Arch Linux (or kirkus) with Plasma installed. Open Konsole and run:
 curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash
 ```
 
-It asks for your password, to install a few packages and to add Kirkshell to
-the login screen. When it is done:
+It asks for your password, to install a few packages, add Kirkshell to the
+login screen and let a USB keyboard wake the computer. When it is done:
 
 1. Log out.
 2. On the login screen, choose **Kirkshell** as the session.
@@ -60,10 +60,12 @@ Your settings, the Kirkus theme and the packages stay.
   title bar, and their own minimize button works.
 - Icons on the desktop for the files in your Desktop folder, as in Plasma.
 - Kirkshell Settings, for what System Settings can't change in Kirkshell:
-  screens, touchpad, mouse, wallpaper, desktop icons, panel, windows and
-  default apps.
+  screens, touchpad, mouse, waking up with the keyboard, wallpaper, desktop
+  icons, panel, windows and default apps.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
+- A key press on a USB keyboard wakes the computer from sleep, even with the
+  lid closed, on a Mac with Kirkus too.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
   screen and Alt+Tab, all in the Kirkus style.
 - KDE apps look and behave as they do in Plasma: the same colours, icons,
@@ -136,6 +138,13 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   tap to click until you turn that on. On Kirkus, **Physical clicks** can
   ignore a touchpad's stuck or broken click; that applies from your next
   login.
+- **Keyboard**: **Wake from sleep** lets a key press on a USB keyboard wake
+  the computer, even with the lid closed. It is on unless you turn it off.
+  On a Mac, Kirkus stops USB devices from waking it, because some Macs then
+  wake up again right after going to sleep; Kirkshell lets USB keyboards
+  wake it, and nothing else on USB. If your computer wakes up by itself
+  right after going to sleep, turn this off. Keyboard layouts and typing
+  speed are in System Settings.
 - **Desktop**: the wallpaper, the desktop icons (on or off, their size, and
   which screen they are on), the panel and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
@@ -157,7 +166,7 @@ in System Settings, at the bottom of the list. Its Display, Touchpad and Mouse
 pages only work in Plasma.
 
 `kirkshell settings touchpad` opens a page straight away (`displays`,
-`touchpad`, `mouse`, `desktop`, `windows` or `apps`).
+`touchpad`, `mouse`, `keyboard`, `desktop`, `windows` or `apps`).
 
 ### Screens
 
@@ -175,7 +184,8 @@ settings come back, in case a screen shows nothing.
 Close the laptop's lid while a monitor is plugged in and the laptop screen
 turns off; the monitor stays on and the computer stays awake. Open the lid
 and the laptop screen comes back. Without a monitor, closing the lid puts the
-computer to sleep, as before.
+computer to sleep, as before. When it is asleep, a key press on a USB
+keyboard wakes it, lid closed or not.
 
 ## Desktop icons
 
@@ -229,6 +239,7 @@ You can also change them there; changes apply straight away:
 | `titleBars` | `false` takes the title bars away (`true`). Run `kirkshell reload` after changing it |
 | `floatingMaximized` | `false` makes maximized windows fill the screen up to the panel, with no gap (`true`). Run `kirkshell reload` after changing it |
 | `animateMinimize` | `false` turns off the animation of windows going into the panel when minimized (`true`) |
+| `keyboardWake` | `false`: USB keyboards don't wake the computer from sleep (`true`) |
 | `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one after all, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
 | `desktopIcons` | `false` hides the icons on the desktop (`true`) |
 | `desktopIconSize` | Size of the desktop icons in pixels (48) |
@@ -255,6 +266,12 @@ the copy, and log out and in.
 - Kirkshell does not start, or a shortcut stopped working: log in to Plasma
   and run the install line again. It checks the settings, your own
   `hyprland.lua` included, and says what is wrong.
+- The computer wakes up again right after going to sleep: turn off **Wake
+  from sleep** in Kirkshell Settings > **Keyboard**.
+- A USB keyboard doesn't wake the computer: plug it straight into the
+  computer. A monitor or dock may turn its USB ports off while the computer
+  sleeps. On a Mac, `journalctl -b -u systemd-suspend` shows which keyboards
+  could wake it the last time it went to sleep.
 - To see what the panel reported: `journalctl --user -u kirkshell-shell`.
 
 ## Tested
@@ -265,7 +282,8 @@ settings checked by Hyprland itself, the title bars and the minimize part
 built for Hyprland 0.57.2, default apps as KDE, GTK and xdg-utils apps see
 them, and the panel, launcher, pop-ups, lock screen, log out screen, desktop
 icons, drag and drop and Kirkshell Settings in a test session with pretend
-screens, touchpads and mice. It has not yet been run on a real computer (the
-Meta key, title bars on windows, apps minimizing themselves, the minimize
-animation, the lid, real screens and touchpads included), so please report
-what you find.
+screens, touchpads and mice, and waking up with a USB keyboard on the USB
+devices of a pretend MacBook Air. It has not yet been run on a real computer
+(the Meta key, title bars on windows, apps minimizing themselves, the minimize
+animation, the lid, waking up with a keyboard, real screens and touchpads
+included), so please report what you find.

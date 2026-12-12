@@ -40,6 +40,9 @@ Singleton {
     property alias floatingMaximized: adapter.floatingMaximized
     // minimized windows go into their icon on the panel (and come back out)
     property alias animateMinimize: adapter.animateMinimize
+    // a key press on a USB keyboard wakes the computer from sleep (read by
+    // share/kirkshell-keyboard-wake as the computer goes to sleep)
+    property alias keyboardWake: adapter.keyboardWake
     // apps without Kirkshell's title bar because they draw their own
     // buttons: ones added, and ones from share/own-title-bars.txt given it
     // back (see services/TitleBars.qml)
@@ -113,6 +116,7 @@ Singleton {
             property bool titleBars: true
             property bool floatingMaximized: true
             property bool animateMinimize: true
+            property bool keyboardWake: true
             property var noTitleBar: []
             property var withTitleBar: []
             property bool desktopIcons: true

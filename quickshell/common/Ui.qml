@@ -33,13 +33,14 @@ Singleton {
     readonly property var settingsPageNames: ({
         "display": "displays", "screen": "displays", "screens": "displays",
         "monitor": "displays", "monitors": "displays",
-        "trackpad": "touchpad", "wallpaper": "desktop", "panel": "desktop",
+        "trackpad": "touchpad", "keyboards": "keyboard", "wallpaper": "desktop", "panel": "desktop",
         "window": "windows", "titlebars": "windows",
         "defaults": "apps", "default-apps": "apps", "defaultapps": "apps", "applications": "apps"
     })
 
     // Open Kirkshell Settings (at a page: displays, touchpad, mouse,
-    // desktop, windows, apps), or bring it to the front if it is open.
+    // keyboard, desktop, windows, apps), or bring it to the front if it is
+    // open.
     function openSettings(page) {
         if (page) {
             const name = String(page).toLowerCase();

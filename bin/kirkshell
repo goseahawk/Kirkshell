@@ -3,7 +3,7 @@
 #   kirkshell lock | logout | launcher | restart | reload
 #   kirkshell screenshot region|window|screen
 #   kirkshell brightness up|down     kirkshell kbd-brightness up|down
-#   kirkshell settings [displays|touchpad|mouse|desktop|windows|apps]
+#   kirkshell settings [displays|touchpad|mouse|keyboard|desktop|windows|apps]
 #   kirkshell terminal [COMMAND...]  kirkshell files [FOLDER]
 #   kirkshell titlebars build|rebuild|status
 #   kirkshell update | uninstall | version

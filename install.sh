@@ -150,12 +150,12 @@ fetch() {
 
 # ---------------------------------------------------------------- set up
 
-# system_file SOURCE TARGET MODE: put a file outside your home folder
+# system_file SOURCE TARGET MODE WHY: put a file outside your home folder
 system_file() {
     if [ -f "$2" ] && [ "$(sha256sum <"$1")" = "$(sha256sum <"$2")" ] && [ "$(stat -c %a "$2")" = "$3" ]; then
         return 0
     fi
-    sudo_note "add Kirkshell to the login screen"
+    sudo_note "$4"
     sudo install -Dm"$3" "$1" "$2" || die "Could not write $2."
 }
 
@@ -196,8 +196,10 @@ configure() {
     fi
 
     # "Kirkshell" on the login screen
-    system_file "$DEST/share/kirkshell-session" /usr/local/bin/kirkshell-session 755
-    system_file "$DEST/share/kirkshell.desktop" /usr/share/wayland-sessions/kirkshell.desktop 644
+    system_file "$DEST/share/kirkshell-session" /usr/local/bin/kirkshell-session 755 "add Kirkshell to the login screen"
+    system_file "$DEST/share/kirkshell.desktop" /usr/share/wayland-sessions/kirkshell.desktop 644 "add Kirkshell to the login screen"
+    # A USB keyboard wakes the computer from sleep (on a Mac too)
+    system_file "$DEST/share/kirkshell-keyboard-wake" /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake 755 "let a USB keyboard wake the computer"
 
     theme
     titlebars
@@ -442,12 +444,14 @@ uninstall() {
     if [ -L "$HOME/.local/bin/kirkshell" ]; then rm -f "$HOME/.local/bin/kirkshell"; fi
     rm -f "$DATA_HOME/applications/kirkshell-settings.desktop" "$DATA_HOME/applications/kirkshell-displays.desktop"
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
-    if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ]; then
+    if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ] ||
+        [ -e /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ]; then
         sudo_note "remove Kirkshell from the login screen"
         if [ -n "$(others_using)" ]; then
             info "Other accounts on this computer use Kirkshell too, so it stays on the login screen."
         else
-            sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session ||
+            sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session \
+                /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ||
                 warn "Could not remove the login screen entry (/usr/share/wayland-sessions/kirkshell.desktop)."
         fi
     fi
