@@ -267,6 +267,11 @@ the copy, and log out and in.
 - Kirkshell does not start, or a shortcut stopped working: log in to Plasma
   and run the install line again. It checks the settings, your own
   `hyprland.lua` included, and says what is wrong.
+- Links still open in the browser you had before: choose your browser again
+  in Kirkshell Settings > **Default Apps**. It now also changes the list of
+  default apps that only Hyprland reads (`~/.config/hyprland-mimeapps.list`)
+  and KDE's old browser setting, if you have them.
+  `gio mime x-scheme-handler/https` shows which browser opens links.
 - The computer wakes up again right after going to sleep: turn off **Wake
   from sleep** in Kirkshell Settings > **Keyboard**.
 - A USB keyboard doesn't wake the computer: plug it straight into the

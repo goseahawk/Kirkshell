@@ -13,11 +13,14 @@ import qs.common
 Singleton {
     id: root
 
-    // The kinds of app. Each lists the apps of its category that open its
-    // main type; choosing one makes it the default for the types it opens
-    // (those in `always` whatever it says). The types are Plasma's.
+    // The kinds of app. Each lists the apps of its category that open one
+    // of its main types (`always`); choosing one makes it the default for
+    // the types it opens, and for those in `always` whatever it says. The
+    // one chosen now is the default for `mime` (for a browser, the one for
+    // https links, as KDE apps look for that one first). The types are
+    // Plasma's.
     readonly property var kinds: [
-        { id: "browser", name: "Web browser", categories: [], mime: "x-scheme-handler/http",
+        { id: "browser", name: "Web browser", categories: [], mime: "x-scheme-handler/https",
           always: ["x-scheme-handler/http", "x-scheme-handler/https"],
           // (and web pages saved as files, as other desktops do)
           types: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"] },
@@ -119,6 +122,7 @@ Singleton {
             onFileChanged: reload()
             onLoaded: { ok = true; parseLater.restart(); }
             onLoadFailed: { ok = false; parseLater.restart(); }
+            onSaveFailed: e => root.error = "The choice could not be saved in " + modelData + ": " + FileViewError.toString(e)
         }
     }
 
@@ -145,21 +149,29 @@ Singleton {
         const out = [];
         for (const f of listFiles.instances) {
             if (!f.ok) continue;
-            const l = { path: String(f.modelData), defaults: {}, added: {}, removed: {} };
+            // Each group's lines. A type written twice (or a group that is
+            // in the file twice) counts as KDE and GTK read it: the last one.
+            const raw = { defaults: {}, added: {}, removed: {} };
             let into = null;
-            for (const raw of f.text().split("\n")) {
-                const line = raw.trim();
+            for (const text of f.text().split("\n")) {
+                const line = text.trim();
                 if (line === "" || line[0] === "#") continue;
                 const g = line.match(/^\[(.*)\]$/);
                 if (g) {
-                    into = groups[g[1]] ? l[groups[g[1]]] : null;
+                    into = groups[g[1]] ? raw[groups[g[1]]] : null;
                     continue;
                 }
                 const eq = line.indexOf("=");
                 if (!into || eq <= 0) continue;
-                const mime = DesktopFiles.canonical(line.slice(0, eq).trim());
-                const ids = line.slice(eq + 1).split(";").map(s => bare(s)).filter(s => s !== "");
-                into[mime] = (into[mime] || []).concat(ids);
+                into[line.slice(0, eq).trim()] = line.slice(eq + 1).split(";").map(s => bare(s)).filter(s => s !== "");
+            }
+            // (and a type written under two of its names counts under both)
+            const l = { path: String(f.modelData), defaults: {}, added: {}, removed: {} };
+            for (const group in raw) {
+                for (const key in raw[group]) {
+                    const mime = DesktopFiles.canonical(key);
+                    l[group][mime] = (l[group][mime] || []).concat(raw[group][key]);
+                }
             }
             out.push(l);
         }
@@ -278,7 +290,7 @@ Singleton {
             if (!everything) {
                 const cats = e.categories || [];
                 if (kind.categories.length > 0 && !kind.categories.some(c => cats.indexOf(c) >= 0)) continue;
-                if (kind.mime !== "" && !opens(e.id, kind.mime)) continue;
+                if (kind.always.length > 0 && !kind.always.some(t => opens(e.id, t))) continue;
             }
             // (one app under two names, such as Okular for PDFs)
             if (current && e.name === current.name) continue;
@@ -333,50 +345,81 @@ Singleton {
             return;
         }
         const text = userList.problem === FileViewError.FileNotFound ? "" : userList.text();
-        userList.setText(editList(text, types, app));
+        userList.setText(editList(text, types, app, true));
+        // A list for this desktop alone ("hyprland-mimeapps.list") counts for
+        // more than that one: where it names apps for these types, it names
+        // this one now, or the old choice would still win.
+        for (const f of listFiles.instances) {
+            const path = String(f.modelData);
+            if (!f.ok || path === userListPath || !path.startsWith(configHome + "/")) continue;
+            const old = f.text();
+            const edited = editList(old, types, app, false);
+            if (edited !== old) f.setText(edited);
+        }
+        if (types.indexOf("x-scheme-handler/http") >= 0) saveBrowserApplication(app);
     }
 
-    function editList(text, types, app) {
+    // The text of a list with `app` first for `types`: their default (in
+    // "Default Applications") and the first of the apps "added" for them.
+    // A type that is there more than once (or in a group that is) is
+    // changed everywhere. With `add` false, only types already there are
+    // changed. Everything else stays as it is; the text is the same if
+    // nothing changed.
+    function editList(text, types, app, add) {
         const lines = text === "" ? [] : text.split("\n");
         if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-        // a group's header line, and the line after its last one
-        const find = group => {
-            let start = -1;
+        let changed = false;
+        // the groups with this name: each one's header line, and the line
+        // after its last one
+        const groupsNamed = name => {
+            const out = [];
+            let open = null;
             for (let i = 0; i < lines.length; i++) {
                 const h = lines[i].trim().match(/^\[(.*)\]$/);
                 if (!h) continue;
-                if (start >= 0) return { start: start, end: i };
-                if (h[1] === group) start = i;
+                if (open) {
+                    open.end = i;
+                    out.push(open);
+                    open = null;
+                }
+                if (h[1] === name) open = { start: i, end: lines.length };
             }
-            return start >= 0 ? { start: start, end: lines.length } : null;
+            if (open) out.push(open);
+            return out;
+        };
+        const keyOf = line => {
+            const eq = line.indexOf("=");
+            return eq > 0 ? line.slice(0, eq).trim() : "";
         };
         const setAll = (group, valueFor) => {
-            let g = find(group);
-            if (!g) {
-                if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
-                lines.push("[" + group + "]");
-                g = { start: lines.length - 1, end: lines.length };
-            }
             for (const mime of types) {
-                let at = -1;
-                for (let i = g.start + 1; i < g.end; i++) {
-                    const eq = lines[i].indexOf("=");
-                    if (eq > 0 && lines[i].slice(0, eq).trim() === mime) {
-                        at = i;
-                        break;
+                const at = [];
+                for (const g of groupsNamed(group)) {
+                    for (let i = g.start + 1; i < g.end; i++)
+                        if (keyOf(lines[i]) === mime) at.push(i);
+                }
+                if (at.length > 0) {
+                    // (from the last one, the one that counts)
+                    const last = lines[at[at.length - 1]];
+                    const line = mime + "=" + valueFor(last.slice(last.indexOf("=") + 1));
+                    for (const i of at) {
+                        if (lines[i] !== line) changed = true;
+                        lines[i] = line;
                     }
+                    continue;
                 }
-                const old = at >= 0 ? lines[at].slice(lines[at].indexOf("=") + 1) : "";
-                const line = mime + "=" + valueFor(old);
-                if (at >= 0) {
-                    lines[at] = line;
-                } else {
-                    // after the group's last line that isn't empty
-                    let pos = g.end;
-                    while (pos > g.start + 1 && lines[pos - 1].trim() === "") pos--;
-                    lines.splice(pos, 0, line);
-                    g.end++;
+                if (!add) continue;
+                let g = groupsNamed(group)[0];
+                if (!g) {
+                    if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
+                    lines.push("[" + group + "]");
+                    g = { start: lines.length - 1, end: lines.length };
                 }
+                // after the group's last line that isn't empty
+                let pos = g.end;
+                while (pos > g.start + 1 && lines[pos - 1].trim() === "") pos--;
+                lines.splice(pos, 0, mime + "=" + valueFor(""));
+                changed = true;
             }
         };
         setAll("Default Applications", () => app + ";");
@@ -384,7 +427,27 @@ Singleton {
             const ids = old.split(";").map(s => s.trim()).filter(s => s !== "" && s !== app);
             return [app].concat(ids).join(";") + ";";
         });
-        return lines.join("\n") + "\n";
+        return changed ? lines.join("\n") + "\n" : text;
+    }
+
+    // KDE's old place for the browser (BrowserApplication in kdeglobals).
+    // Plasma no longer uses it, but where it is still there, tools such as
+    // xdg-settings may read it: it names the new browser too.
+    Process {
+        id: browserAppWriter
+        stderr: StdioCollector { id: browserAppWriterErr }
+        onExited: code => {
+            if (code !== 0) root.error = "The browser could not be saved in kdeglobals: " + browserAppWriterErr.text.trim();
+        }
+    }
+
+    function saveBrowserApplication(app) {
+        browserAppWriter.running = false;
+        browserAppWriter.command = ["sh", "-c",
+            '[ -z "$(kreadconfig6 --file kdeglobals --group General --key BrowserApplication)" ] || ' +
+            'kwriteconfig6 --file kdeglobals --group General --key BrowserApplication --notify "$1"',
+            "sh", app];
+        browserAppWriter.running = true;
     }
 
     // The terminal -------------------------------------------------------------
