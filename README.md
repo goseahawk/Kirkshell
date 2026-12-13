@@ -1,11 +1,11 @@
 # Kirkshell
 
-Hyprland and Quickshell, set up to look and work like KDE Plasma, in the
+A desktop built on Hyprland and Quickshell, in the
 [Kirkus](https://github.com/goseahawk/kirkus) style.
 
 It uses the KDE apps you already have: Dolphin, Konsole, System Settings, Kate
-and the rest. Your Plasma desktop stays as it is. You choose which one to use
-on the login screen.
+and the rest. It installs next to Plasma and leaves it as it is; you choose
+which one to use on the login screen.
 
 ## Install
 
@@ -52,14 +52,14 @@ Your settings, the Kirkus theme and the packages stay.
   notifications), a clock with a calendar, and "Show Desktop". Drag the apps
   on the panel to change their order, and drag an app from the launcher to
   the panel to pin it.
-- Windows float, as in Plasma, with title bars to minimize, maximize and
+- Windows float, with title bars to minimize, maximize and
   close them; the close button is in your accent colour. Double-click a title
   bar to maximize. A minimized window goes into its icon on the panel, and
   comes back out of it. A maximized window floats with a gap round it, like
   the panel. Meta+arrow keys snap a window to half or a quarter of the screen.
   Apps that draw their own buttons, such as Firefox and Chrome, get no second
   title bar, and their own minimize button works.
-- Icons on the desktop for the files in your Desktop folder, as in Plasma.
+- Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for what System Settings can't change in Kirkshell:
   screens, touchpad, mouse, waking up with the keyboard, wallpaper, desktop
   icons, panel, windows and default apps.
@@ -69,13 +69,13 @@ Your settings, the Kirkus theme and the packages stay.
   lid closed, on a Mac with Kirkus too.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
   screen and Alt+Tab, all in the Kirkus style.
-- KDE apps look and behave as they do in Plasma: the same colours, icons,
-  fonts, file dialogs and "Open with" window.
+- KDE apps keep your colours, icons, fonts, file dialogs and "Open with"
+  window.
 - Your settings from System Settings: keyboard layout, colours, fonts and
   pointer. Mouse and touchpad settings are shared with Plasma both ways, and
   Kirkus's touchpad settings carry over too (physical clicks ignored, tap to
   click).
-- The same wallpaper as your Plasma desktop.
+- Your current wallpaper, until you choose another.
 
 If your colours and icons are still KDE's default Breeze, the installer
 switches KDE apps to the Kirkus theme (the old settings are kept in
@@ -134,9 +134,9 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
   its own settings: choose one under **Device**. Changes apply straight away.
-  Plasma keeps the same settings, so they follow you between the two
-  sessions. As in Plasma, a touchpad you can press down to click does not
-  tap to click until you turn that on. On Kirkus, **Physical clicks** can
+  The settings are shared with Plasma, so they follow you between the two
+  sessions. A touchpad you can press down to click does not tap to click
+  until you turn that on. On Kirkus, **Physical clicks** can
   ignore a touchpad's stuck or broken click; that applies from your next
   login.
 - **Keyboard**: **Wake from sleep** lets a key press on a USB keyboard wake
@@ -157,9 +157,8 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   same (**Show Title Bar**).
 - **Default Apps**: the apps that open web links, folders, email links, text
   files, pictures, music, videos, PDFs and archives, and your terminal.
-  **Other…** at the end of a list offers every app. These are the same
-  settings as Plasma's Default Applications page, so a choice made in either
-  one shows in both. Meta+E and Ctrl+Alt+T follow them, and apps that run in
+  **Other…** at the end of a list offers every app. Plasma uses the same
+  settings, so a choice made in either one shows in both. Meta+E and Ctrl+Alt+T follow them, and apps that run in
   a terminal open in the one you chose.
 
 Everything else (appearance, fonts, sound, network, Bluetooth and so on) is
@@ -232,7 +231,7 @@ You can also change them there; changes apply straight away:
 | `floatingPanel` | `true` for a panel with a gap around it, `false` for one at the edge |
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |
 | `showDate`, `showSeconds` | What the clock shows |
-| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the same as Plasma |
+| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the one Plasma uses |
 | `pinned`, `favorites` | Apps pinned to the panel and in the launcher's Favorites, for example `"org.kde.kate.desktop"` |
 | `hiddenTrayItems` | Tray icons to keep in the hidden icons, by name |
 | `doNotDisturb` | `true` hides notifications as they come in |
