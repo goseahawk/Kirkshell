@@ -45,7 +45,8 @@ Your settings, the Kirkus theme and the packages stay.
 
 ## What you get
 
-- A panel at the bottom with the application launcher, virtual desktops,
+- A panel at the bottom with the application launcher, virtual desktops
+  (once you add more than one),
   your pinned and open apps with window previews, the system tray
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
   notifications), a clock with a calendar, and "Show Desktop". Drag the apps
@@ -111,7 +112,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Meta+Alt+arrow keys | Go to the window in that direction |
 | Meta+Shift+Left or Right | Move the window to another screen |
 | Meta+drag | Move a window with the mouse (right button: resize) |
-| Ctrl+F1 to Ctrl+F4 | Go to desktop 1 to 4 |
+| Ctrl+F1 to Ctrl+F4 | Go to desktop 1 to 4 (once you have more than one) |
 | Ctrl+Meta+Left or Right | Previous or next desktop |
 | Ctrl+Meta+Shift+Left or Right | Take the window to the previous or next desktop |
 | Meta+Shift+1 to 9 | Move the window to desktop 1 to 9 |
@@ -149,7 +150,7 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   which screen they are on), the panel and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
   keep a gap round them, the minimize animation, title bars, and the number
-  of virtual desktops.
+  of virtual desktops (one at first; with more, the panel shows them).
   Apps that draw their own minimize, maximize and close buttons get no title
   bar from Kirkshell: the page lists them, and you can add an app or give
   one its title bar back. Right-clicking an app on the panel does the
@@ -226,7 +227,7 @@ You can also change them there; changes apply straight away:
 
 | Setting | What it does |
 | --- | --- |
-| `desktops` | Number of virtual desktops (4) |
+| `desktops` | Number of virtual desktops (1) |
 | `panelHeight` | Panel height in pixels (44) |
 | `floatingPanel` | `true` for a panel with a gap around it, `false` for one at the edge |
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |

@@ -12,7 +12,12 @@ local here = debug.getinfo(1, "S").source:gsub("^@", "")
 K.dir = here:match("^(.*)/hypr/kirkshell/[^/]*$") or ((os.getenv("HOME") or "") .. "/.local/share/kirkshell")
 
 -- Number of virtual desktops shown in the pager (settings.json "desktops").
-K.desktops = math.max(1, math.min(20, kde.setting_number("desktops", 4)))
+-- One unless you choose more. Settings saved before that was the default
+-- (settingsVersion below 2) with the old default of 4 mean one too; the
+-- panel makes the same change in the file (quickshell/common/Settings.qml).
+K.desktops = kde.setting_number("desktops", 1)
+if kde.setting_number("settingsVersion", 0) < 2 and K.desktops == 4 then K.desktops = 1 end
+K.desktops = math.max(1, math.min(20, K.desktops))
 
 local MINIMIZED = "special:minimized"
 local DESKTOP = "special:desktop"
@@ -271,6 +276,18 @@ hl.on("workspace.active", function(ws)
         end
     end
 end)
+
+-- Go to desktop N, or take the window there; nothing for a desktop you
+-- don't have, as in Plasma.
+function K.to_desktop(n, take_window)
+    if n > K.desktops then return noop() end
+    if take_window then
+        hl.dispatch(hl.dsp.window.move({ workspace = n, follow = false }))
+    else
+        hl.dispatch(hl.dsp.focus({ workspace = n }))
+    end
+    return noop()
+end
 
 -- Next/previous virtual desktop, wrapping around like Plasma's pager.
 function K.desktop_step(delta, take_window)

@@ -92,10 +92,10 @@ hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Virtual desktops ----------------------------------------------------
 for i = 1, 4 do
-    hl.bind("CTRL + F" .. i, hl.dsp.focus({ workspace = i }), { description = "Switch to desktop " .. i })
+    hl.bind("CTRL + F" .. i, function() return K.to_desktop(i) end, { description = "Switch to desktop " .. i })
 end
 for i = 1, 9 do
-    hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i, follow = false }), { description = "Window to desktop " .. i })
+    hl.bind("SUPER + SHIFT + " .. i, function() return K.to_desktop(i, true) end, { description = "Window to desktop " .. i })
     -- Meta+1..9 opens or switches to the matching app on the panel, as in Plasma
     hl.bind("SUPER + " .. i, global("task-" .. i), { description = "App " .. i .. " on the panel" })
 end

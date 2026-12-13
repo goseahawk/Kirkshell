@@ -223,6 +223,26 @@ load_config({})
 check(rule_named("kirkshell-float") == nil, "tiling setting: windows do not all float")
 check(rule_named("kirkshell-no-maximize-requests") ~= nil, "tiling setting: maximize requests ignored")
 check(kirkshell.desktops == 3, "desktops setting read")
+H.dispatched = {}
+H.binds["CTRL + F3"].fn()
+check(#H.dispatched == 1 and H.dispatched[1].dsp == "focus" and H.dispatched[1].args.workspace == 3,
+      "Ctrl+F3 goes to desktop 3 of 3")
+H.dispatched = {}
+H.binds["CTRL + F4"].fn()
+H.binds["SUPER + SHIFT + 4"].fn()
+check(#H.dispatched == 0, "Ctrl+F4 and Meta+Shift+4 do nothing with 3 desktops")
+H.binds["SUPER + SHIFT + 2"].fn()
+check(#H.dispatched == 1 and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.workspace == 2,
+      "Meta+Shift+2 takes the window to desktop 2")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+-- one desktop unless you choose more; the old default of 4 counts as unchosen
+for _, t in ipairs({ { '{}', 1 }, { '{ "desktops": 4, "settingsVersion": 1 }', 1 },
+                     { '{ "desktops": 4 }', 1 }, { '{ "desktops": 4, "settingsVersion": 2 }', 4 },
+                     { '{ "desktops": 2, "settingsVersion": 1 }', 2 } }) do
+    write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", t[1])
+    load_config({})
+    check(kirkshell.desktops == t[2], t[1] .. ": " .. t[2] .. " desktop(s)")
+end
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 
 -- Maximized windows edge to edge instead

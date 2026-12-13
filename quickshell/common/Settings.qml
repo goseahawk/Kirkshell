@@ -54,11 +54,21 @@ Singleton {
     property alias desktopIconSize: adapter.desktopIconSize
     property alias desktopIconsScreen: adapter.desktopIconsScreen
 
-    // Kirkshell Settings takes System Settings' place in the panel (System
-    // Settings can't change Kirkshell's screens, touchpad or mouse), once,
-    // for settings saved before it existed.
+    // Changes to settings saved by older versions, each made once:
+    // 1. Kirkshell Settings takes System Settings' place in the panel (System
+    //    Settings can't change Kirkshell's screens, touchpad or mouse).
+    // 2. One virtual desktop instead of four, unless you chose another number
+    //    (4 was the default, so it is taken as not chosen). Hyprland makes
+    //    the same change as it reads the settings (hypr/kirkshell/session.lua).
     function upgrade() {
-        if (adapter.settingsVersion >= 1) return;
+        if (adapter.settingsVersion < 1) upgradeTo1();
+        if (adapter.settingsVersion < 2) {
+            if (adapter.desktops === 4) adapter.desktops = 1;
+            adapter.settingsVersion = 2;
+        }
+    }
+
+    function upgradeTo1() {
         const pinned = Array.from(adapter.pinned);
         const i = pinned.indexOf("systemsettings.desktop");
         if (pinned.indexOf("kirkshell-settings.desktop") < 0) {
@@ -90,7 +100,7 @@ Singleton {
         onLoaded: root.upgrade()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
-                adapter.settingsVersion = 1;
+                adapter.settingsVersion = 2;
                 Quickshell.execDetached(["mkdir", "-p", root.dir]);
                 saveLater.restart();
             }
@@ -102,7 +112,7 @@ Singleton {
             property list<string> pinned: ["kirkshell-settings.desktop", "org.kde.discover.desktop", "preferred://filemanager", "preferred://browser"]
             property list<string> favorites: ["preferred://browser", "kirkshell-settings.desktop", "systemsettings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
             property var launchCounts: ({})
-            property int desktops: 4
+            property int desktops: 1
             property int panelHeight: 44
             property bool floatingPanel: true
             property string clockFormat: ""
