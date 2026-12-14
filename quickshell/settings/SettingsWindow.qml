@@ -3,10 +3,10 @@ import QtQuick.Layouts
 import Quickshell
 import qs.common
 
-// Kirkshell Settings: the settings of the Kirkshell session that Plasma's
-// System Settings can't change here (screens, touchpad, mouse, the panel,
-// windows), and the default apps. Everything else (appearance, fonts, sound, network, ...) is
-// still in System Settings, a click away at the bottom of the list.
+// Kirkshell Settings: screens, sound, network, Bluetooth, power,
+// notifications, appearance, the desktop and panel, windows, touchpad,
+// mouse, keyboard and default apps. If System Settings is installed, it is
+// a click away at the bottom of the list, for anything else.
 FloatingWindow {
     id: win
 
@@ -18,6 +18,11 @@ FloatingWindow {
 
     readonly property var pages: [
         { id: "displays", name: "Displays", icon: "preferences-desktop-display" },
+        { id: "sound", name: "Sound", icon: "audio-volume-high" },
+        { id: "network", name: "Network", icon: "preferences-system-network" },
+        { id: "bluetooth", name: "Bluetooth", icon: "preferences-system-bluetooth" },
+        { id: "power", name: "Power", icon: "preferences-system-power-management" },
+        { id: "notifications", name: "Notifications", icon: "preferences-desktop-notification-bell" },
         { id: "touchpad", name: "Touchpad", icon: "input-touchpad" },
         { id: "mouse", name: "Mouse", icon: "input-mouse" },
         { id: "keyboard", name: "Keyboard", icon: "input-keyboard" },
@@ -63,17 +68,23 @@ FloatingWindow {
                         font.weight: Font.DemiBold
                     }
 
-                    Repeater {
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 2
+                        boundsBehavior: Flickable.StopAtBounds
                         model: win.pages
+                        currentIndex: win.current
 
-                        Item {
+                        delegate: Item {
                             id: entry
 
                             required property var modelData
                             required property int index
 
-                            Layout.fillWidth: true
-                            implicitHeight: 38
+                            width: ListView.view.width
+                            implicitHeight: 36
 
                             HoverRect {
                                 anchors.fill: parent
@@ -109,10 +120,9 @@ FloatingWindow {
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
-                    // Plasma's own settings, for everything else
+                    // System Settings, for everything else (when installed)
                     Item {
+                        visible: DesktopEntries.byId("systemsettings") !== null
                         Layout.fillWidth: true
                         implicitHeight: moreCol.implicitHeight + 16
 
@@ -146,7 +156,7 @@ FloatingWindow {
                             }
                             KText {
                                 width: parent.width
-                                text: "Appearance, fonts, sound, network and more"
+                                text: "Printers, users, date and time, and more"
                                 color: Theme.textMuted
                                 font.pointSize: Theme.smallFontSize
                                 wrapMode: Text.WordWrap
@@ -178,6 +188,21 @@ FloatingWindow {
 
                 DisplaysPage {
                     id: displaysPage
+                    popupLayer: dropLayer
+                }
+                SoundPage {
+                    popupLayer: dropLayer
+                }
+                NetworkPage {
+                    popupLayer: dropLayer
+                }
+                BluetoothPage {
+                    popupLayer: dropLayer
+                }
+                PowerPage {
+                    popupLayer: dropLayer
+                }
+                NotificationsPage {
                     popupLayer: dropLayer
                 }
                 PointerPage {

@@ -33,8 +33,8 @@ PanelPopup {
             IconButton {
                 icon: "configure"
                 iconSize: 16
-                tooltip: "Configure Notifications…"
-                onClicked: { Ui.close(); Quickshell.execDetached(["systemsettings", "kcm_notifications"]); }
+                tooltip: "Notification Settings…"
+                onClicked: { Ui.close(); Ui.openSettings("notifications"); }
             }
         }
 

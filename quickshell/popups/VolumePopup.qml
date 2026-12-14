@@ -30,8 +30,8 @@ PanelPopup {
                 IconButton {
                     icon: "configure"
                     iconSize: 16
-                    tooltip: "Configure Audio Devices…"
-                    onClicked: { Ui.close(); Quickshell.execDetached(["systemsettings", "kcm_pulseaudio"]); }
+                    tooltip: "Sound Settings…"
+                    onClicked: { Ui.close(); Ui.openSettings("sound"); }
                 }
             }
 

@@ -13,6 +13,14 @@ Item {
     property Item popupLayer: null
     default property alias content: body.data
 
+    // When the page comes into view, also when the window opens on it (for
+    // pages that read things afresh then)
+    signal shown()
+    onVisibleChanged: if (visible) shown()
+    Component.onCompleted: Qt.callLater(() => {
+        if (page.visible) page.shown();
+    })
+
     Flickable {
         id: flick
         anchors.fill: parent

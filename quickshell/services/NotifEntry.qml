@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Services.Notifications
+import qs.common
 
 // One notification in the list, with the timer that hides its pop-up
 QtObject {
@@ -10,12 +11,15 @@ QtObject {
     property bool popup: true
     property bool hovered: false
 
+    // as long as Kirkshell Settings says, longer for long ones, unless the
+    // app asks for another time; urgent ones stay until closed
     readonly property int timeout: {
         const n = notification;
-        if (!n) return 5000;
+        const base = Math.max(1, Settings.notificationSeconds) * 1000;
+        if (!n) return base;
         if (n.urgency === NotificationUrgency.Critical) return 0;
         if (n.expireTimeout > 0) return Math.max(2000, n.expireTimeout);
-        return 5000 + Math.min(5000, (n.body || "").length * 25);
+        return base + Math.min(base, (n.body || "").length * 25);
     }
 
     signal hide

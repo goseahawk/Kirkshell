@@ -33,13 +33,22 @@ Singleton {
     readonly property var settingsPageNames: ({
         "display": "displays", "screen": "displays", "screens": "displays",
         "monitor": "displays", "monitors": "displays",
-        "trackpad": "touchpad", "keyboards": "keyboard", "wallpaper": "desktop", "panel": "desktop",
+        "trackpad": "touchpad", "keyboards": "keyboard", "layout": "keyboard", "layouts": "keyboard",
+        "wallpaper": "desktop", "panel": "desktop",
         "window": "windows", "titlebars": "windows",
-        "defaults": "apps", "default-apps": "apps", "defaultapps": "apps", "applications": "apps"
+        "defaults": "apps", "default-apps": "apps", "defaultapps": "apps", "applications": "apps",
+        "energy": "power", "battery": "power", "idle": "power", "sleep": "power",
+        "notification": "notifications",
+        "audio": "sound", "volume": "sound", "speakers": "sound", "microphone": "sound",
+        "wifi": "network", "wi-fi": "network", "internet": "network", "networks": "network",
+        "bt": "bluetooth",
+        "colors": "appearance", "colours": "appearance", "theme": "appearance", "fonts": "appearance",
+        "icons": "appearance", "cursor": "appearance", "look": "appearance"
     })
 
-    // Open Kirkshell Settings (at a page: displays, touchpad, mouse,
-    // keyboard, desktop, windows, apps), or bring it to the front if it is
+    // Open Kirkshell Settings (at a page: displays, sound, network,
+    // bluetooth, power, notifications, appearance, desktop, windows,
+    // touchpad, mouse, keyboard, apps), or bring it to the front if it is
     // open.
     function openSettings(page) {
         if (page) {

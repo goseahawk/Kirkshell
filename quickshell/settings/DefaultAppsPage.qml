@@ -16,7 +16,7 @@ SettingsPage {
     readonly property string other: "\u0001other"
 
     // (apps may have been installed since)
-    onVisibleChanged: if (visible) DefaultApps.refresh()
+    onShown: DefaultApps.refresh()
 
     Form {
         Repeater {

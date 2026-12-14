@@ -25,6 +25,42 @@ Singleton {
         Settings.doNotDisturb = on;
     }
 
+    // ---- Apps that have sent notifications (Kirkshell Settings >
+    // Notifications lists them, to turn their pop-ups off)
+    function appKey(n) {
+        return n.desktopEntry || n.appName || "";
+    }
+
+    function rememberApp(n, key) {
+        const known = Settings.notificationApps[key];
+        if (key === "" || (known && known.icon)) return;
+        // (its desktop file, or one that goes by its name)
+        const e = (n.desktopEntry ? DesktopEntries.heuristicLookup(n.desktopEntry) : null)
+                  || (n.appName ? DesktopEntries.heuristicLookup(n.appName) : null);
+        const app = { name: (e && e.name) || n.appName || key, icon: (e && e.icon) || n.appIcon || "" };
+        if (known && known.name === app.name && known.icon === app.icon) return;
+        const apps = Object.assign({}, Settings.notificationApps);
+        apps[key] = app;
+        Settings.notificationApps = apps;
+    }
+
+    function popupsOn(key) {
+        return Settings.mutedApps.indexOf(key) < 0;
+    }
+
+    function setPopups(key, on) {
+        const list = Array.from(Settings.mutedApps).filter(k => k !== key);
+        if (!on) list.push(key);
+        Settings.mutedApps = list;
+    }
+
+    function forgetApp(key) {
+        const apps = Object.assign({}, Settings.notificationApps);
+        delete apps[key];
+        Settings.notificationApps = apps;
+        setPopups(key, true);
+    }
+
     function removeEntry(e) {
         if (!entries.includes(e)) return;
         entries = entries.filter(x => x !== e);
@@ -91,7 +127,10 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true;
-            const showPopup = !root.dnd || n.urgency === NotificationUrgency.Critical;
+            const key = root.appKey(n);
+            root.rememberApp(n, key);
+            // urgent ones always pop up
+            const showPopup = n.urgency === NotificationUrgency.Critical || (!root.dnd && root.popupsOn(key));
             const e = entryComponent.createObject(root, { notification: n, popup: showPopup });
             e.hide.connect(() => root.hidePopup(e));
             n.closed.connect(() => root.removeEntry(e));

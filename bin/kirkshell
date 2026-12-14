@@ -62,12 +62,89 @@ brightness() {   # brightness [device-args...] up|down|set N
     printf '%s\n' "$out" | head -1 | cut -d, -f4 | tr -d '%'
 }
 
+# A number, true/false or word from Kirkshell's settings.json, or DEFAULT
+setting() {   # setting KEY DEFAULT
+    local v
+    v=$(sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\{0,1\}\([A-Za-z0-9._-]*\).*/\1/p' \
+        "$CONFIG/settings.json" 2>/dev/null | head -n 1)
+    printf '%s\n' "${v:-$2}"
+}
+
+# A time in seconds from settings.json (0: never)
+seconds() {   # seconds KEY DEFAULT
+    local v
+    v=$(setting "$1" "$2")
+    [[ $v =~ ^[0-9]+$ ]] || v=$2
+    printf '%s\n' "$((10#$v))"
+}
+
+# Is the computer running on its battery? Only when it has mains power
+# and that is unplugged.
+on_battery() {
+    local supply none=1
+    for supply in /sys/class/power_supply/*; do
+        [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
+        none=0
+        [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && return 1
+    done
+    return $none
+}
+
+# hypridle's settings, from Kirkshell Settings > Power
+idle_config() {
+    local lock off battery plugged first dim
+    lock=$(seconds lockAfter 300)
+    off=$(seconds screenOffAfter 600)
+    battery=$(seconds sleepOnBattery 900)
+    plugged=$(seconds sleepPluggedIn 0)
+    cat <<'EOF'
+# Kirkshell: what happens when you leave the computer alone, as set in
+# Kirkshell Settings > Power. To use your own settings instead, save this
+# ("kirkshell idle config" prints it) as ~/.config/kirkshell/hypridle.conf,
+# edit that, and log out and in.
+
+general {
+    lock_cmd = kirkshell lock                  # "loginctl lock-session", Meta+L, ...
+    unlock_cmd = kirkshell unlock
+    before_sleep_cmd = loginctl lock-session   # lock before the computer sleeps
+    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'
+    inhibit_sleep = 3                          # wait for the lock screen before sleeping
+}
+EOF
+    # Dim the screen half a minute before it locks or turns off
+    first=$lock
+    if [ "$off" -gt 0 ] && { [ "$first" -eq 0 ] || [ "$off" -lt "$first" ]; }; then first=$off; fi
+    if [ "$(setting dimScreen true)" != false ] && [ "$first" -gt 0 ]; then
+        dim=$((first - 30))
+        [ "$dim" -ge $((first / 2)) ] || dim=$((first / 2))
+        printf '\n# Dim the screen\nlistener {\n    timeout = %s\n    on-timeout = kirkshell idle dim\n    on-resume = kirkshell idle undim\n}\n' "$dim"
+    fi
+    [ "$lock" -gt 0 ] &&
+        printf '\n# Lock the screen\nlistener {\n    timeout = %s\n    on-timeout = loginctl lock-session\n}\n' "$lock"
+    [ "$off" -gt 0 ] &&
+        printf '\n# Turn the screen off\nlistener {\n    timeout = %s\n    on-timeout = %s\n    on-resume = %s\n}\n' "$off" \
+            "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'" "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'"
+    [ "$battery" -gt 0 ] &&
+        printf '\n# Sleep on battery\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle on-battery\n    on-timeout = systemctl suspend\n}\n' "$battery"
+    [ "$plugged" -gt 0 ] &&
+        printf '\n# Sleep when plugged in\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle plugged-in\n    on-timeout = systemctl suspend\n}\n' "$plugged"
+    return 0
+}
+
 idle() {
     case $1 in
         daemon)
-            local conf="$CONFIG/hypridle.conf"
-            [ -f "$conf" ] || conf="$KIRKSHELL_DIR/hypr/hypridle.conf"
+            # your own settings, or the ones from Kirkshell Settings
+            local conf="$CONFIG/hypridle.conf" dir
+            if [ ! -f "$conf" ]; then
+                dir=${XDG_RUNTIME_DIR:-$CONFIG}
+                mkdir -p "$dir"
+                conf=$dir/kirkshell-hypridle.conf
+                idle_config > "$conf"
+            fi
             exec hypridle -c "$conf" ;;
+        config)
+            idle_config ;;
         dim)
             # halve the screen brightness (remembering it), but only if it is not low already
             local pct
@@ -77,15 +154,9 @@ idle() {
         undim)
             brightnessctl -q -r 2>/dev/null; exit 0 ;;
         on-battery)
-            # exit 0 only when there is mains power that is unplugged
-            local supply found=0
-            for supply in /sys/class/power_supply/*; do
-                [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
-                found=1
-                [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && exit 1
-            done
-            [ $found = 1 ] && exit 0
-            exit 1 ;;
+            on_battery; exit ;;
+        plugged-in)
+            ! on_battery; exit ;;
     esac
 }
 

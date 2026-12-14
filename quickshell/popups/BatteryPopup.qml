@@ -30,8 +30,8 @@ PanelPopup {
             IconButton {
                 icon: "configure"
                 iconSize: 16
-                tooltip: "Configure Energy Saving…"
-                onClicked: { Ui.close(); Quickshell.execDetached(["systemsettings", "kcm_powerdevilprofilesconfig"]); }
+                tooltip: "Power Settings…"
+                onClicked: { Ui.close(); Ui.openSettings("power"); }
             }
         }
 

@@ -113,6 +113,11 @@ ShellRoot {
         description: "Show the log out screen"
         onPressed: if (!Session.locked) Session.showLogout("logout")
     }
+    Shortcut {
+        name: "power-button"
+        description: "The power button (as set in Kirkshell Settings > Power)"
+        onPressed: Power.powerButton()
+    }
     Shortcut { name: "switcher-next"; description: "Switch windows"; onPressed: Switcher.next() }
     Shortcut { name: "switcher-prev"; description: "Switch windows (reverse)"; onPressed: Switcher.previous() }
     Shortcut { name: "switcher-accept"; description: "Switch to the selected window"; onPressed: Switcher.accept() }

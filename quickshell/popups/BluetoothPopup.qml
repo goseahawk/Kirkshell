@@ -38,8 +38,8 @@ PanelPopup {
             IconButton {
                 icon: "configure"
                 iconSize: 16
-                tooltip: "Configure Bluetooth…"
-                onClicked: { Ui.close(); Quickshell.execDetached(["systemsettings", "kcm_bluetooth"]); }
+                tooltip: "Bluetooth Settings…"
+                onClicked: { Ui.close(); Ui.openSettings("bluetooth"); }
             }
         }
 

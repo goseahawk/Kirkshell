@@ -29,6 +29,15 @@ Singleton {
     // Picture behind the windows; empty for the Kirkus wallpaper
     property alias wallpaper: adapter.wallpaper
     property alias doNotDisturb: adapter.doNotDisturb
+    // Notification pop-ups: how long they stay (seconds; long ones stay up
+    // to twice as long), where they are ("bottom-right", "top-right",
+    // "top-left", "bottom-left"), the apps that have sent any (by desktop
+    // file or app name, with the name and icon to show them by), and the
+    // ones whose notifications only go in the list, without a pop-up
+    property alias notificationSeconds: adapter.notificationSeconds
+    property alias notificationPosition: adapter.notificationPosition
+    property alias notificationApps: adapter.notificationApps
+    property alias mutedApps: adapter.mutedApps
     // Tray icons to keep in the "show hidden icons" popup / always show
     property alias hiddenTrayItems: adapter.hiddenTrayItems
     property alias shownTrayItems: adapter.shownTrayItems
@@ -53,6 +62,20 @@ Singleton {
     property alias desktopIcons: adapter.desktopIcons
     property alias desktopIconSize: adapter.desktopIconSize
     property alias desktopIconsScreen: adapter.desktopIconsScreen
+    // When you leave the computer alone (seconds, 0 for never; read by
+    // "kirkshell idle daemon", which Kirkshell restarts when they change):
+    // dim the screen first, lock it, turn it off, and sleep on battery and
+    // plugged in
+    property alias dimScreen: adapter.dimScreen
+    property alias lockAfter: adapter.lockAfter
+    property alias screenOffAfter: adapter.screenOffAfter
+    property alias sleepOnBattery: adapter.sleepOnBattery
+    property alias sleepPluggedIn: adapter.sleepPluggedIn
+    // The power button: "logout" (the log out screen), "sleep", "lock",
+    // "shutdown" or "nothing"
+    property alias powerButton: adapter.powerButton
+    // A warning when the battery is down to this many percent (0: none)
+    property alias lowBattery: adapter.lowBattery
 
     // Changes to settings saved by older versions, each made once:
     // 1. Kirkshell Settings takes System Settings' place in the panel (System
@@ -120,6 +143,10 @@ Singleton {
             property bool showSeconds: false
             property string wallpaper: ""
             property bool doNotDisturb: false
+            property int notificationSeconds: 5
+            property string notificationPosition: "bottom-right"
+            property var notificationApps: ({})
+            property list<string> mutedApps: []
             property list<string> hiddenTrayItems: []
             property list<string> shownTrayItems: []
             property bool tiling: false
@@ -132,6 +159,13 @@ Singleton {
             property bool desktopIcons: true
             property int desktopIconSize: 48
             property string desktopIconsScreen: ""
+            property bool dimScreen: true
+            property int lockAfter: 300
+            property int screenOffAfter: 600
+            property int sleepOnBattery: 900
+            property int sleepPluggedIn: 0
+            property string powerButton: "logout"
+            property int lowBattery: 10
             // Which of the changes in upgrade() are done
             property int settingsVersion: 0
         }

@@ -35,7 +35,8 @@ hl.bind("SUPER + N", global("notifications"), { description = "Notifications" })
 -- Session --------------------------------------------------------------
 hl.bind("SUPER + L", run("lock"), { locked = true, description = "Lock screen" })
 hl.bind("CTRL + ALT + Delete", global("logout"), { description = "Log out, restart or shut down" })
-hl.bind("XF86PowerOff", global("logout"), { description = "Log out, restart or shut down" })
+-- (what the power button does is chosen in Kirkshell Settings > Power)
+hl.bind("XF86PowerOff", global("power-button"), { locked = true, description = "Power button" })
 
 -- Windows --------------------------------------------------------------
 hl.bind("ALT + F4", hl.dsp.window.close(), { description = "Close window" })
