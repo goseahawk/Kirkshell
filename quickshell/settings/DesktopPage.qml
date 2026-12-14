@@ -150,7 +150,8 @@ SettingsPage {
             }
 
             Note {
-                text: "On the desktop, in Dolphin and in other KDE apps."
+                text: AppLook.qt6ct ? "On the desktop. Dolphin and other KDE apps open files with a double-click when Plasma isn't installed."
+                                    : "On the desktop, in Dolphin and in other KDE apps."
             }
         }
 

@@ -16,6 +16,7 @@ import qs.switcher
 import qs.wallpaper
 import qs.settings
 import qs.effects
+import qs.auth
 
 // Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
@@ -42,8 +43,13 @@ ShellRoot {
         MinimizeOverlay {}
     }
 
+    // How Qt and KDE apps look when Plasma isn't installed
+    Component.onCompleted: AppLook.start()
+
     Toasts {}
     OsdWindow {}
+    // the admin password prompt
+    AuthPrompt {}
     SwitcherWindow {}
     Lock {}
 

@@ -12,15 +12,23 @@
 REPO_URL=${KIRKSHELL_REPO:-https://github.com/goseahawk/Kirkshell.git}
 KIRKUS_URL=${KIRKSHELL_KIRKUS_REPO:-https://github.com/goseahawk/kirkus.git}
 
-# Packages Kirkshell uses. The KDE ones are already there with Plasma; nano is
-# for fixing things on a text console.
+# Packages Kirkshell uses (Plasma isn't one of them). qt6ct sets the look of
+# Qt apps when Plasma isn't installed; nano is for fixing things on a text
+# console.
 PACKAGES=(
-    'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-kde
-    wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
-    plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
-    dolphin konsole breeze breeze-icons noto-fonts upower kdialog nano
+    'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+    wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-wayland qt6-imageformats qt6ct
+    xdg-user-dirs xdg-utils git polkit kwallet-pam kded kconfig kde-cli-tools kde-gtk-config bluedevil
+    dolphin konsole breeze breeze-icons breeze-gtk noto-fonts ttf-hack upower kdialog nano
     gcc make pkgconf    # to build the title bars (and minimizing) for your Hyprland
 )
+# Kept when they're already there: what Kirkshell's menus and login use (Wi-Fi,
+# Bluetooth, sound, power modes, the login screen), System Monitor
+# (Ctrl+Esc), emoji, and what KDE apps use from Plasma's packages (more
+# picture formats, remote files in other apps, the look of some apps,
+# printers)
+KEEP=(networkmanager bluez bluez-utils pipewire pipewire-pulse wireplumber power-profiles-daemon sddm
+    plasma-systemmonitor noto-fonts-emoji kimageformats kio-fuse qqc2-desktop-style print-manager)
 
 usage() {
     cat <<'EOF'
@@ -83,7 +91,7 @@ in_kirkshell() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -n "${KIRKSHELL_
 kirkshell_running() {
     local pid
     for pid in $(pgrep -u "$(id -u)" -x Hyprland 2>/dev/null); do
-        tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -q '^KIRKSHELL_DIR=' && return 0
+        grep -qz '^KIRKSHELL_DIR=' "/proc/$pid/environ" 2>/dev/null && return 0
     done
     return 1
 }
@@ -116,6 +124,21 @@ packages() {
     fi
     [ -z "$(pacman -T 'hyprland>=0.57' 'quickshell>=0.3')" ] ||
         die "Kirkshell needs Hyprland 0.57 and Quickshell 0.3 or newer. $(update_hint), then run this again."
+    keep_packages
+}
+
+# Mark the packages Kirkshell uses as installed on purpose, so that removing
+# other packages (Plasma, for one) doesn't take them along
+keep_packages() {
+    local names=() deps=() p
+    for p in "${PACKAGES[@]}" "${KEEP[@]}"; do names+=("${p%%[<>=]*}"); done
+    while IFS= read -r p; do
+        [ -n "$p" ] && deps+=("$p")
+    done < <(pacman -Qdq "${names[@]}" 2>/dev/null)
+    [ ${#deps[@]} -gt 0 ] || return 0
+    sudo_note "keep the packages Kirkshell uses (${deps[*]})"
+    sudo pacman -D --asexplicit "${deps[@]}" >/dev/null ||
+        warn "Could not mark ${deps[*]} as installed on purpose."
 }
 
 fetch() {
@@ -196,6 +219,10 @@ configure() {
     # Your own settings, kept through updates
     mkdir -p "$CONFIG_HOME/kirkshell"
     [ -e "$CONFIG_HOME/kirkshell/hyprland.lua" ] || cp "$DEST/share/hyprland-user.lua" "$CONFIG_HOME/kirkshell/hyprland.lua"
+
+    # The app menu KDE apps show ("Open with")
+    mkdir -p "$CONFIG_HOME/menus"
+    ln -sfn "$DEST/share/kirkshell-applications.menu" "$CONFIG_HOME/menus/kirkshell-applications.menu"
 
     # KDE's file picker and "Open with" window for all apps
     if [ ! -e "$portal" ] || grep -q '^# Written by Kirkshell' "$portal"; then
@@ -458,6 +485,10 @@ uninstall() {
     systemctl --user daemon-reload 2>/dev/null
     if [ -L "$HOME/.local/bin/kirkshell" ]; then rm -f "$HOME/.local/bin/kirkshell"; fi
     rm -f "$DATA_HOME/applications/kirkshell-settings.desktop" "$DATA_HOME/applications/kirkshell-displays.desktop"
+    link=$CONFIG_HOME/menus/kirkshell-applications.menu
+    if [ -L "$link" ]; then
+        case $(readlink "$link") in "$DEST"/*) rm -f "$link" ;; esac
+    fi
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ] ||
         [ -e /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ]; then
@@ -516,6 +547,9 @@ main() {
     if [ "$ACTION" = uninstall ]; then
         uninstall
     elif [ "$STAGE" = configure ]; then
+        # packages this version added (the version that downloaded it
+        # didn't know them)
+        packages
         configure
     else
         packages

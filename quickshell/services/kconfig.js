@@ -79,9 +79,13 @@ function setKeys(blocks, group, entries) {
             delete left[k];
         }
     }
+    // new keys go after the last line of the group, not after blank lines
+    let end = lines.length;
+    while (end > 0 && lines[end - 1].trim() === "") end--;
+    const added = [];
     for (const k in left)
-        if (left[k] !== null) lines.push(k + "=" + left[k]);
-    b.lines = lines;
+        if (left[k] !== null) added.push(k + "=" + left[k]);
+    b.lines = lines.slice(0, end).concat(added, lines.slice(end));
 }
 
 // Remove a group and the groups inside it
@@ -430,4 +434,265 @@ function preview(schemeText) {
         selection: pick("Colors:Selection", "BackgroundNormal", "#3daee9"),
         header: pick("Colors:Header", "BackgroundNormal", pick("Colors:Window", "BackgroundNormal", "#808080")),
     };
+}
+
+// ---------------------------------------------------------------- apps without Plasma
+
+// Without Plasma's platform theme (plasma-integration), qt6ct sets the look
+// of Qt apps, and KDE apps take their colors from the scheme kdeglobals
+// names under [UiSettings]. Both get the colors kdeglobals has, worked out
+// as KDE's KColorScheme does.
+
+// More of KDE's KColorUtils
+function kdeMix(c1, c2, bias) {
+    if (!(bias > 0)) return c1;
+    if (bias >= 1) return c2;
+    const a1 = c1.a / 255, a2 = c2.a / 255;
+    const a = a1 + (a2 - a1) * bias;
+    if (a <= 0) return { r: 0, g: 0, b: 0, a: 0 };
+    const ch = (v1, v2) => {
+        const p1 = v1 / 255 * a1, p2 = v2 / 255 * a2;
+        return Math.round(Math.max(0, Math.min(1, p1 + (p2 - p1) * bias)) / a * 255);
+    };
+    return { r: ch(c1.r, c2.r), g: ch(c1.g, c2.g), b: ch(c1.b, c2.b), a: Math.round(a * 255) };
+}
+
+function kdeShade(c, ky, kc) {
+    const k = toHCY(c);
+    k.y = norm(k.y + ky);
+    k.c = norm(k.c + (kc || 0));
+    return fromHCY(k);
+}
+
+function kdeTint(base, c, amount) {
+    if (!(amount > 0)) return base;
+    if (amount >= 1) return c;
+    const ratio = (y1, y2) => y1 > y2 ? (y1 + 0.05) / (y2 + 0.05) : (y2 + 0.05) / (y1 + 0.05);
+    const baseLuma = luma(base);
+    const goal = 1 + (ratio(baseLuma, luma(c)) + 1) * amount * amount * amount;
+    const at = x => {
+        const k = toHCY(kdeMix(base, c, Math.pow(x, 0.3)));
+        k.y = baseLuma + (k.y - baseLuma) * x;
+        return k;
+    };
+    let u = 1, l = 0, a = 0.5;
+    for (let i = 12; i; --i) {
+        a = 0.5 * (l + u);
+        if (ratio(baseLuma, at(a).y) > goal) u = a;
+        else l = a;
+    }
+    return fromHCY(at(a));
+}
+
+// KDE's own colors for keys a scheme leaves out (Breeze Light)
+const DEFAULT_COLORS = {
+    //                 background     alternate      text           inactive       active         link           visited
+    "Colors:View":      ["255,255,255", "247,247,247", "35,38,41", "112,125,138", "61,174,233", "41,128,185", "155,89,182"],
+    "Colors:Window":    ["239,240,241", "227,229,231", "35,38,41", "112,125,138", "61,174,233", "41,128,185", "155,89,182"],
+    "Colors:Button":    ["252,252,252", "163,212,250", "35,38,41", "112,125,138", "61,174,233", "41,128,185", "155,89,182"],
+    "Colors:Selection": ["61,174,233", "163,212,250", "255,255,255", "112,125,138", "255,255,255", "253,188,75", "155,89,182"],
+    "Colors:Tooltip":   ["247,247,247", "239,240,241", "35,38,41", "112,125,138", "61,174,233", "41,128,185", "155,89,182"],
+};
+const COLOR_KEYS = ["BackgroundNormal", "BackgroundAlternate", "ForegroundNormal", "ForegroundInactive",
+                    "ForegroundActive", "ForegroundLink", "ForegroundVisited"];
+
+// A value KDE reads as missing when it is empty
+function entry(group, key) {
+    const v = (group || {})[key];
+    return v === undefined || String(v).trim() === "" ? undefined : v;
+}
+
+// How a color changes in inactive windows or on disabled controls
+// (KColorScheme's StateEffects), or null for no change
+function stateEffects(g, state) {
+    const disabled = state === "disabled";
+    const cfg = g[disabled ? "ColorEffects:Disabled" : "ColorEffects:Inactive"] || {};
+    if (!bool(entry(cfg, "Enable"), disabled)) return null;
+    const num = (k, d) => {
+        const v = parseFloat(entry(cfg, k));
+        return isNaN(v) ? d : v;
+    };
+    const e = {
+        intensity: num("IntensityEffect", disabled ? 2 : 0),
+        intensityAmount: num("IntensityAmount", disabled ? 0.10 : 0),
+        color: num("ColorEffect", disabled ? 0 : 1),
+        colorAmount: num("ColorAmount", disabled ? 0 : -0.9),
+        contrast: num("ContrastEffect", disabled ? 1 : 2),
+        contrastAmount: num("ContrastAmount", disabled ? 0.65 : 0.25),
+        with: { r: 0, g: 0, b: 0, a: 0 },
+    };
+    if (e.color > 0) e.with = color(entry(cfg, "Color")) || (disabled ? color("56,56,56") : color("112,111,110"));
+    return e;
+}
+
+function backgroundEffect(e, c) {
+    if (e.intensity === 1) c = kdeShade(c, e.intensityAmount);
+    else if (e.intensity === 2) c = darken(c, e.intensityAmount);
+    else if (e.intensity === 3) c = lighten(c, e.intensityAmount);
+    if (e.color === 1) c = darken(c, 0, 1 - e.colorAmount);
+    else if (e.color === 2) c = kdeMix(c, e.with, e.colorAmount);
+    else if (e.color === 3) c = kdeTint(c, e.with, e.colorAmount);
+    return c;
+}
+
+function foregroundEffect(e, c, background) {
+    if (e.contrast === 1) c = kdeMix(c, background, e.contrastAmount);
+    else if (e.contrast === 2) c = kdeTint(c, background, e.contrastAmount);
+    return backgroundEffect(e, c);
+}
+
+// One color set ("Colors:View", ...) in one state ("active", "inactive",
+// "disabled"): { BackgroundNormal: {r,g,b,a}, ... }, as KColorScheme has it
+function colorSet(g, set, state) {
+    let name = set, defaults = set, tintWith = null;
+    if (set === "Colors:Selection" && state !== "active") {
+        const effects = g["ColorEffects:Inactive"] || {};
+        const changeSelection = bool(entry(effects, "ChangeSelectionColor"), bool(entry(effects, "Enable"), true));
+        if (state === "disabled" || changeSelection) {
+            name = defaults = "Colors:Window";
+            if (state === "inactive")
+                tintWith = color(entry(g["Colors:Selection"], "BackgroundNormal")) || color(DEFAULT_COLORS["Colors:Selection"][0]);
+        }
+    }
+    let cfg = g[name] || {};
+    if (state === "inactive" && g[name + "][Inactive"]) cfg = g[name + "][Inactive"];
+
+    const out = {};
+    COLOR_KEYS.forEach((key, i) => {
+        out[key] = color(entry(cfg, key)) || color(DEFAULT_COLORS[defaults][i]);
+    });
+    if (tintWith) {
+        out.BackgroundNormal = kdeTint(out.BackgroundNormal, tintWith, 0.4);
+        out.BackgroundAlternate = kdeTint(out.BackgroundAlternate, tintWith, 0.4);
+    }
+    const e = state === "active" ? null : stateEffects(g, state);
+    if (e) {
+        for (const key of COLOR_KEYS)
+            if (key.startsWith("Foreground")) out[key] = foregroundEffect(e, out[key], out.BackgroundNormal);
+        out.BackgroundNormal = backgroundEffect(e, out.BackgroundNormal);
+        out.BackgroundAlternate = backgroundEffect(e, out.BackgroundAlternate);
+    }
+    return out;
+}
+
+// The lighter and darker shades of a color (KColorScheme::shade):
+// "light", "midlight", "mid", "dark" or "shadow"
+function shadeOf(c, role, contrast) {
+    contrast = isNaN(contrast) ? 1 : Math.max(-1, Math.min(1, contrast));
+    const y = luma(c), yi = 1 - y;
+    if (y < 0.006) {
+        if (role === "light") return kdeShade(c, 0.05 + 0.95 * contrast);
+        if (role === "mid") return kdeShade(c, 0.01 + 0.20 * contrast);
+        if (role === "dark") return kdeShade(c, 0.02 + 0.40 * contrast);
+        return kdeShade(c, 0.03 + 0.60 * contrast);
+    }
+    if (y > 0.93) {
+        if (role === "midlight") return kdeShade(c, -0.02 - 0.20 * contrast);
+        if (role === "dark") return kdeShade(c, -0.06 - 0.60 * contrast);
+        if (role === "shadow") return kdeShade(c, -0.10 - 0.90 * contrast);
+        return kdeShade(c, -0.04 - 0.40 * contrast);
+    }
+    const lightAmount = (0.05 + y * 0.55) * (0.25 + contrast * 0.75);
+    const darkAmount = -y * (0.55 + contrast * 0.35);
+    if (role === "light") return kdeShade(c, lightAmount);
+    if (role === "midlight") return kdeShade(c, (0.15 + 0.35 * yi) * lightAmount);
+    if (role === "mid") return kdeShade(c, (0.35 + 0.15 * y) * darkAmount);
+    if (role === "dark") return kdeShade(c, darkAmount);
+    return darken(kdeShade(c, darkAmount), 0.5 + 0.3 * y);
+}
+
+// The palette Qt apps get from kdeglobals (KColorScheme's
+// createApplicationPalette): { active, inactive, disabled }, each the 22
+// colors in Qt's order, as "#aarrggbb"
+function appPalette(globalsText) {
+    const g = read(globalsText);
+    const setContrast = parseFloat(entry(g["KDE"], "contrast"));
+    const contrast = 0.1 * (isNaN(setContrast) ? 7 : setContrast);
+    const tooltip = colorSet(g, "Colors:Tooltip", "active");
+    const argb = c => "#" + ("0" + c.a.toString(16)).slice(-2) + hex(c).slice(1);
+    const out = {};
+    for (const state of ["active", "inactive", "disabled"]) {
+        const view = colorSet(g, "Colors:View", state);
+        const win = colorSet(g, "Colors:Window", state);
+        const button = colorSet(g, "Colors:Button", state);
+        const selection = colorSet(g, "Colors:Selection", state);
+        const shade = role => shadeOf(win.BackgroundNormal, role, contrast);
+        out[state] = [
+            win.ForegroundNormal,           // WindowText
+            button.BackgroundNormal,        // Button
+            shade("light"),                 // Light
+            shade("midlight"),              // Midlight
+            shade("dark"),                  // Dark
+            shade("mid"),                   // Mid
+            view.ForegroundNormal,          // Text
+            WHITE,                          // BrightText
+            button.ForegroundNormal,        // ButtonText
+            view.BackgroundNormal,          // Base
+            win.BackgroundNormal,           // Window
+            shade("shadow"),                // Shadow
+            selection.BackgroundNormal,     // Highlight
+            selection.ForegroundNormal,     // HighlightedText
+            view.ForegroundLink,            // Link
+            view.ForegroundVisited,         // LinkVisited
+            view.BackgroundAlternate,       // AlternateBase
+            BLACK,                          // NoRole
+            tooltip.BackgroundNormal,       // ToolTipBase
+            tooltip.ForegroundNormal,       // ToolTipText
+            view.ForegroundInactive,        // PlaceholderText
+            selection.BackgroundNormal,     // Accent
+        ].map(argb);
+    }
+    return out;
+}
+
+// qt6ct's color scheme file, with the palette kdeglobals gives
+function qt6ctColors(globalsText) {
+    const p = appPalette(globalsText);
+    return "# Written by Kirkshell from your colors (Kirkshell Settings > Appearance)\n" +
+           "[ColorScheme]\n" +
+           "active_colors=" + p.active.join(", ") + "\n" +
+           "inactive_colors=" + p.inactive.join(", ") + "\n" +
+           "disabled_colors=" + p.disabled.join(", ") + "\n";
+}
+
+// A color scheme with the colors kdeglobals has (its accent color too),
+// for KDE apps to use without Plasma
+function currentScheme(globalsText, name) {
+    const blocks = parse(globalsText);
+    let out = "[General]\nName=" + name + "\n";
+    for (const b of blocks) {
+        if (b.name === null) continue;
+        let lines = b.lines.filter(l => keyOf(l) !== null);
+        if (b.name === "KDE") lines = lines.filter(l => keyOf(l) === "contrast");
+        else if (!/^(Colors:|ColorEffects:|WM$)/.test(b.name)) continue;
+        if (lines.length > 0) out += "\n[" + b.name + "]\n" + lines.join("\n") + "\n";
+    }
+    return out;
+}
+
+// QSettings' way of writing a value with commas: in quotes
+function quoted(text) {
+    return '"' + String(text).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+
+// qt6ct.conf with the colors, icons and fonts from Kirkshell Settings in it:
+//  { colors: path of the color scheme file, icons, font, fixed }. Breeze,
+// KDE's button order and shortcuts and the shared file dialog are put in
+// only where nothing is set, so that changes made in qt6ct stay.
+function qt6ctConfig(oldText, s) {
+    const blocks = parse(oldText || "");
+    const old = read(oldText || "");
+    setKeys(blocks, "Appearance", { custom_palette: "true", color_scheme_path: s.colors, icon_theme: s.icons });
+    setKeys(blocks, "Fonts", { general: quoted(s.font), fixed: quoted(s.fixed) });
+    const defaults = {
+        Appearance: { style: "Breeze", standard_dialogs: "xdgdesktopportal" },
+        Interface: { buttonbox_layout: "2", keyboard_scheme: "3" },
+    };
+    for (const group in defaults) {
+        const missing = {};
+        for (const key in defaults[group])
+            if (entry(old[group], key) === undefined) missing[key] = defaults[group][key];
+        if (Object.keys(missing).length > 0) setKeys(blocks, group, missing);
+    }
+    return stringify(blocks);
 }

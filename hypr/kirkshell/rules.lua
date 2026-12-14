@@ -16,7 +16,6 @@ hl.window_rule({
 })
 
 local floating = {
-    "^(org\\.kde\\.polkit-kde-authentication-agent-1)$",
     "^(org\\.kde\\.kdialog|kdialog)$",
     "^(org\\.kde\\.kwalletd6|kwalletd6|org\\.kde\\.ksecretd|ksecretd)$",
     "^(org\\.kde\\.plasma\\.emojier)$",
@@ -100,6 +99,14 @@ hl.layer_rule({
 hl.layer_rule({
     name = "kirkshell-logout",
     match = { namespace = "^kirkshell-logout$" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
+
+-- The admin password prompt
+hl.layer_rule({
+    name = "kirkshell-password",
+    match = { namespace = "^kirkshell-password$" },
     blur = true,
     ignore_alpha = 0.1,
 })

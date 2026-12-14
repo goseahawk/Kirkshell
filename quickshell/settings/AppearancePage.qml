@@ -51,7 +51,8 @@ SettingsPage {
 
     Section {
         title: "Mode"
-        note: Appearance.loaded && page.modes.length === 0 ? "No light or dark colors were found. Run the install line again to put them back." : ""
+        note: Appearance.loaded && page.modes.length === 0 ? "No light or dark colors were found. Run the install line again to put them back."
+            : AppLook.qt6ct ? "KDE apps that are open take new colors once they're opened again." : ""
 
         Flow {
             Layout.fillWidth: true

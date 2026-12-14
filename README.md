@@ -3,13 +3,14 @@
 A desktop built on Hyprland and Quickshell, in the
 [Kirkus](https://github.com/goseahawk/kirkus) style.
 
-It uses the KDE apps you already have: Dolphin, Konsole, Kate and the rest.
-It installs next to Plasma and leaves it as it is; you choose which one to use
-on the login screen.
+It uses KDE apps: Dolphin, Konsole, Kate and the rest. It doesn't need
+Plasma; if Plasma is installed, Kirkshell leaves it as it is, and you choose
+which one to use on the login screen.
 
 ## Install
 
-You need Arch Linux (or kirkus) with Plasma installed. Open Konsole and run:
+You need Arch Linux (or kirkus) with a login screen such as SDDM. Open a
+terminal, such as Konsole, and run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash
@@ -22,7 +23,8 @@ login screen and let a USB keyboard wake the computer. When it is done:
 2. On the login screen, choose **Kirkshell** as the session.
 3. Log in.
 
-To go back to Plasma, log out and choose **Plasma** on the login screen.
+To use Plasma again (if it's installed), log out and choose **Plasma** on the
+login screen.
 
 ## Update
 
@@ -42,6 +44,40 @@ kirkshell uninstall
 ```
 
 Your settings, the Kirkus theme and the packages stay.
+
+## Without Plasma
+
+If you only use Kirkshell, you can remove Plasma:
+
+1. Run `kirkshell update`, so Kirkshell has everything it needs without
+   Plasma.
+2. In Kirkshell, open Konsole and run:
+
+   ```bash
+   sudo pacman -Rsc plasma-workspace
+   ```
+
+   Before it removes anything, pacman lists what goes: Plasma, KWin, Plasma's
+   pages in System Settings and the like. Kirkshell's packages and your login
+   screen stay. If an app you use is on the list, answer no, keep it with
+   `sudo pacman -D --asexplicit spectacle` (with its name in place of
+   spectacle) and run the line again. If your login screen is Plasma Login
+   Manager, switch to SDDM first: `sudo pacman -S --needed sddm`, then
+   `sudo systemctl enable --force sddm`.
+3. Log out and log in again.
+
+Without Plasma:
+
+- Qt and KDE apps get your colors, fonts and icons from Kirkshell Settings
+  through qt6ct. A KDE app that is open takes new colors once you open it
+  again.
+- Open and Save windows are GTK's.
+- Dolphin and other KDE apps open files with a double-click, even if you
+  chose one click.
+- Meta+. (the emoji selector) does nothing.
+- Some older apps' icons don't show in the tray.
+
+To get Plasma back: `sudo pacman -S plasma-meta`.
 
 ## Text console
 
@@ -82,9 +118,9 @@ instead.
 - A key press on a USB keyboard wakes the computer from sleep, even with the
   lid closed, on a Mac with Kirkus too.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
-  screen and Alt+Tab, all in the Kirkus style.
-- KDE apps keep your colors, icons, fonts, file dialogs and "Open with"
-  window.
+  screen, Alt+Tab, and the password prompt for when an app needs an
+  administrator's permission, all in the Kirkus style.
+- KDE and other Qt apps use your colors, icons and fonts.
 - Your settings from Plasma carry over, and Kirkshell Settings saves them in
   the same place, so a change shows in both: keyboard layouts, colors, fonts,
   icons, pointer, mouse, touchpad and default apps. Kirkus's touchpad
@@ -108,7 +144,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Meta+E | File manager (Dolphin, unless you chose another) |
 | Ctrl+Alt+T | Terminal (Konsole, unless you chose another) |
 | Ctrl+Esc | System Monitor |
-| Meta+. | Emoji selector |
+| Meta+. | Emoji selector (comes with Plasma) |
 | Meta+V | Clipboard history |
 | Meta+N | Notifications |
 | Meta+L | Lock the screen |
@@ -328,14 +364,17 @@ and log out and in.
 ## Tested
 
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
-Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
-settings checked by Hyprland itself, the title bars and the minimize part
-built for Hyprland 0.57.2, default apps as KDE, GTK and xdg-utils apps see
-them, color schemes put in place the same way as Plasma's own tool does it,
-and the panel, launcher, pop-ups, lock screen, log out screen, desktop icons,
-drag and drop and Kirkshell Settings in a test session with pretend screens,
-touchpads, mice, keyboards and Bluetooth devices, and waking up with a USB
-keyboard on the USB devices of a pretend MacBook Air. It has not yet been run
-on a real computer (the Meta key, title bars on windows, apps minimizing
-themselves, the minimize animation, the lid, waking up with a keyboard, real
-screens and touchpads included), so please report what you find.
+Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
+with Plasma and after removing it as described above, the settings checked by
+Hyprland itself, the title bars and the minimize part built for Hyprland
+0.57.2, default apps as KDE, GTK and xdg-utils apps see them, color schemes
+put in place the same way as Plasma's own tool does it, Dolphin's colors and
+icons in light and dark mode without Plasma, and the panel, launcher, pop-ups,
+lock screen, log out screen, desktop icons, drag and drop, the password prompt
+(with a pretend request) and Kirkshell Settings in a test session with
+pretend screens, touchpads, mice, keyboards and Bluetooth devices, and waking
+up with a USB keyboard on the USB devices of a pretend MacBook Air. It has not
+yet been run on a real computer (the Meta key, title bars on windows, apps
+minimizing themselves, the minimize animation, the lid, waking up with a
+keyboard, a real password request, real screens and touchpads included), so
+please report what you find.

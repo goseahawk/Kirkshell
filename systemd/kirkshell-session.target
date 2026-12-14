@@ -5,8 +5,10 @@ Requires=hyprland-session.target
 After=hyprland-session.target
 BindsTo=graphical-session.target
 Wants=kirkshell-shell.service kirkshell-clipboard.service kirkshell-idle.service kirkshell-powerkey.service
-# The same helpers a Plasma session starts
-Wants=plasma-polkit-agent.service plasma-kwallet-pam.service plasma-xembedsniproxy.service plasma-kded6.service kde-baloo.service
+# KDE's helpers: the wallet, its background services (which also keep GTK
+# apps' look in step), file search, and old-style tray icons (with Plasma).
+# Kirkshell asks for admin passwords itself.
+Wants=plasma-kwallet-pam.service plasma-kded6.service kde-baloo.service plasma-xembedsniproxy.service
 # Apps set to start at login (~/.config/autostart)
 Wants=xdg-desktop-autostart.target
 Before=xdg-desktop-autostart.target

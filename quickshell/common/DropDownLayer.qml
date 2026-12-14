@@ -15,9 +15,11 @@ Item {
     visible: shown
     z: 1000
 
-    // Going to another window closes the list, as it would a menu.
+    // Going to another window closes the list, as it would a menu (not in
+    // windows that keep the keyboard to themselves)
+    property bool closeWhenInactive: true
     readonly property bool windowActive: Window.active
-    onWindowActiveChanged: if (!windowActive) close()
+    onWindowActiveChanged: if (!windowActive && closeWhenInactive) close()
 
     function same(a, b) {
         return JSON.stringify(a) === JSON.stringify(b);
