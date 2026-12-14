@@ -6,12 +6,12 @@ import Quickshell.Io
 import qs.common
 import "kconfig.js" as KConfig
 
-// Colours, fonts, icons and the mouse pointer, for Kirkshell Settings.
+// Colors, fonts, icons and the mouse pointer, for Kirkshell Settings.
 //
 // They are kept where Plasma keeps them (kdeglobals and kcminputrc), so KDE
 // apps, GTK apps (through KDE's GTK settings helper) and Kirkshell all use
-// them. A colour scheme goes into kdeglobals the way System Settings puts it
-// there (kconfig.js); then apps are told, and Hyprland reads its colours and
+// them. A color scheme goes into kdeglobals the way System Settings puts it
+// there (kconfig.js); then apps are told, and Hyprland reads its colors and
 // fonts again.
 Singleton {
     id: root
@@ -19,7 +19,7 @@ Singleton {
     // ---- What is set now (Theme reads kdeglobals)
 
     readonly property string scheme: Theme.value("General", "ColorScheme", "BreezeLight")
-    // "r,g,b", or "" for the colour scheme's own
+    // "r,g,b", or "" for the color scheme's own
     readonly property string accent: Theme.value("General", "AccentColor", "")
     readonly property string font: Theme.value("General", "font", "Noto Sans,10")
     readonly property string fixedFont: Theme.value("General", "fixed", "Hack,10")
@@ -27,10 +27,36 @@ Singleton {
     property string cursorTheme: "breeze_cursors"
     property int cursorSize: 24
 
-    // The accent colour the current scheme has of its own
+    // The accent color the current scheme has of its own
     readonly property string schemeAccent: {
         const s = schemes.find(x => x.id === scheme);
         return s ? s.preview.selection : "";
+    }
+
+    // Light and dark mode: Kirkus Light and Kirkus Dark, or Breeze's when
+    // the Kirkus ones aren't there
+    function firstScheme(ids) {
+        for (const id of ids) {
+            const s = schemes.find(x => x.id === id);
+            if (s) return s;
+        }
+        return null;
+    }
+    readonly property var lightScheme: firstScheme(["KirkusLight", "BreezeLight", "BreezeClassic"])
+    readonly property var darkScheme: firstScheme(["KirkusDark", "BreezeDark"])
+    // Whether the colors now are dark (by the window color, for any scheme)
+    readonly property bool dark: {
+        const s = schemes.find(x => x.id === scheme);
+        if (!s) return /dark/i.test(scheme);
+        const h = s.preview.window.replace("#", "");
+        const v = i => parseInt(h.substr(i, 2), 16);
+        return 0.299 * v(0) + 0.587 * v(2) + 0.114 * v(4) < 128;
+    }
+
+    function setMode(dark) {
+        const s = dark ? darkScheme : lightScheme;
+        if (s) setScheme(s.id);
+        else failed(dark ? "No dark colors were found." : "No light colors were found.");
     }
 
     // ---- What there is to choose from (call load() first)
@@ -61,7 +87,7 @@ Singleton {
         command: ["sh", "-c",
             'data() { printf "%s\\n" "${XDG_DATA_HOME:-$HOME/.local/share}"; ' +
             '  printf "%s\\n" "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ":" "\\n"; }; ' +
-            // colour schemes, with their text (the first of a name wins)
+            // color schemes, with their text (the first of a name wins)
             'seen=" "; data | while IFS= read -r d; do for f in "$d"/color-schemes/*.colors; do ' +
             '  [ -f "$f" ] || continue; id=$(basename "$f" .colors); ' +
             '  case "$seen" in *" $id "*) continue ;; esac; seen="$seen$id "; ' +
@@ -185,19 +211,19 @@ Singleton {
     }
 
     // Tell apps, after kdeglobals changed, as System Settings does: KDE apps
-    // ($1: 0 colours, 4 icons, 5 pointer, or "fonts"), and Hyprland when $2
+    // ($1: 0 colors, 4 icons, 5 pointer, or "fonts"), and Hyprland when $2
     // is "reload"
     readonly property string notifyScript:
         'if [ "$1" = fonts ]; then dbus-send --session --type=signal /KDEPlatformTheme org.kde.KDEPlatformTheme.refreshFonts 2>/dev/null; ' +
         'else dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange "int32:$1" int32:0 2>/dev/null; fi; ' +
         'if [ "$2" = reload ]; then hyprctl reload >/dev/null 2>&1; fi; true'
 
-    // The colour scheme with this id, keeping the accent colour
+    // The color scheme with this id, keeping the accent color
     function setScheme(id) {
         applyColors(id, accent);
     }
 
-    // c: "r,g,b" or "#rrggbb", or "" for the colour scheme's own
+    // c: "r,g,b" or "#rrggbb", or "" for the color scheme's own
     function setAccent(c) {
         const parsed = c ? KConfig.color(c) : null;
         applyColors(scheme, parsed ? KConfig.colorText(parsed) : "");
@@ -206,7 +232,7 @@ Singleton {
     function applyColors(id, accentText) {
         const s = schemes.find(x => x.id === id);
         if (!s) {
-            failed("The colour scheme “" + id + "” was not found.");
+            failed("The color scheme “" + id + "” was not found.");
             return;
         }
         // kdeglobals, the scheme and its SHA-1
@@ -215,12 +241,12 @@ Singleton {
             (code, out) => {
                 const parts = out.split("\x1e");
                 if (code !== 0 || parts.length < 3) {
-                    failed("Couldn't read the colour scheme " + s.path + ".");
+                    failed("Couldn't read the color scheme " + s.path + ".");
                     return;
                 }
                 const text = KConfig.applyScheme(parts[0], parts[1], id, accentText, parts[2].split(" ")[0].trim(), false);
                 // written next to it, then put in its place; the name and
-                // accent colour last, so that apps are told
+                // accent color last, so that apps are told
                 run(["sh", "-c",
                      'f="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"; f=$(readlink -f "$f") || exit 1; ' +
                      'printf "%s" "$1" > "$f.kirkshell" || exit 1; chmod --reference="$f" "$f.kirkshell" 2>/dev/null; ' +
@@ -279,7 +305,7 @@ Singleton {
              "sh", id], () => redraw.restart());
     }
 
-    // The shell's own icons, drawn again with the new icon theme or colours
+    // The shell's own icons, drawn again with the new icon theme or colors
     // once it has them
     Timer {
         id: redraw

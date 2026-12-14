@@ -1,5 +1,5 @@
 -- Reads the settings Plasma already keeps, so Kirkshell looks and behaves
--- the same way: colours (kdeglobals), keyboard layout (kxkbrc) and mouse,
+-- the same way: colors (kdeglobals), keyboard layout (kxkbrc) and mouse,
 -- touchpad and cursor settings (kcminputrc).
 
 local M = {}
@@ -77,7 +77,7 @@ function M.hex(value)
     return nil
 end
 
--- Kirkus palette, used when the colour scheme does not say otherwise.
+-- Kirkus palette, used when the color scheme does not say otherwise.
 M.kirkus = {
     ink = "16171b",
     bone = "f3efe6",
@@ -87,7 +87,7 @@ M.kirkus = {
     muted = "a29e95",
 }
 
--- Colours for window borders and the like, from the active colour scheme.
+-- Colors for window borders and the like, from the active color scheme.
 function M.colors()
     local g = M.read("kdeglobals")
     local k = M.kirkus

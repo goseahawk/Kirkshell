@@ -14,7 +14,7 @@ Singleton {
     // Apps pinned to the panel, in order. "preferred://browser" and
     // "preferred://filemanager" mean your default browser and file manager.
     property alias pinned: adapter.pinned
-    // Favourites in the application launcher
+    // Favorites in the application launcher
     property alias favorites: adapter.favorites
     // How often each app was started from the launcher (sorts search results)
     property alias launchCounts: adapter.launchCounts

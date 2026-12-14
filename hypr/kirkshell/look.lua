@@ -1,4 +1,4 @@
--- Window look: Kirkus colours, soft Breeze-style shadows, calm animations.
+-- Window look: Kirkus colors, soft Breeze-style shadows, calm animations.
 
 local kde = require("kirkshell.kde")
 local c = kde.colors()

@@ -11,7 +11,7 @@ Singleton {
     // Panel pop-ups: "launcher", "calendar", "volume", "network", ...
     property string popup: ""
     property var popupScreen: null
-    // Horizontal centre (in screen coordinates) of the button that opened it
+    // Horizontal center (in screen coordinates) of the button that opened it
     property real popupX: 0
     // Extra data for the pop-up (for example the task a menu is for)
     property var popupData: null
@@ -42,7 +42,7 @@ Singleton {
         "audio": "sound", "volume": "sound", "speakers": "sound", "microphone": "sound",
         "wifi": "network", "wi-fi": "network", "internet": "network", "networks": "network",
         "bt": "bluetooth",
-        "colors": "appearance", "colours": "appearance", "theme": "appearance", "fonts": "appearance",
+        "colors": "appearance", "colors": "appearance", "theme": "appearance", "fonts": "appearance",
         "icons": "appearance", "cursor": "appearance", "look": "appearance"
     })
 

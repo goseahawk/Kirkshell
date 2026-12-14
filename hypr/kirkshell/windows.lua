@@ -139,7 +139,7 @@ if hl.plugin.hyprbars ~= nil then
     local text = kde.hex(kde.get(g, "WM", "activeForeground")) or c.text
     local bar_inactive = kde.hex(kde.get(g, "WM", "inactiveBackground")) or bar
     local text_inactive = kde.hex(kde.get(g, "WM", "inactiveForeground")) or c.muted
-    -- the close button in the accent colour, its cross in the colour text
+    -- the close button in the accent color, its cross in the color text
     -- has on the accent (as on selected items)
     local close = c.accent
     local close_glyph = c.accent_text
@@ -313,7 +313,7 @@ function K.quick_tile(dir)
     local win = hl.get_active_window()
     if not win then return noop() end
     if not win.floating then
-        -- a tiled window: swap it with its neighbour, as before
+        -- a tiled window: swap it with its neighbor, as before
         hl.dispatch(hl.dsp.window.move({ direction = dir }))
         return noop()
     end

@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Colours and fonts. Taken from the KDE colour scheme (kdeglobals), the one
+// Colors and fonts. Taken from the KDE color scheme (kdeglobals), the one
 // Kirkshell Settings > Appearance sets, so the shell always matches KDE apps.
 // Falls back to the Kirkus palette.
 Singleton {
@@ -18,7 +18,7 @@ Singleton {
 
     property var scheme: ({})
 
-    // Goes up when the icon theme or the colours change (Kirkshell Settings >
+    // Goes up when the icon theme or the colors change (Kirkshell Settings >
     // Appearance), once the shell has them, so that icons are drawn again
     property int iconRevision: 0
 
@@ -41,7 +41,7 @@ Singleton {
     readonly property color tooltipText: schemeColor("Colors:Tooltip", "ForegroundNormal", "#f3efe6")
     readonly property bool dark: (0.299 * window.r + 0.587 * window.g + 0.114 * window.b) < 0.5
 
-    // Lines and hover/press shades on top of the window colour
+    // Lines and hover/press shades on top of the window color
     readonly property color line: Qt.rgba(text.r, text.g, text.b, 0.12)
     readonly property color hover: Qt.rgba(text.r, text.g, text.b, 0.08)
     readonly property color pressed: Qt.rgba(text.r, text.g, text.b, 0.14)

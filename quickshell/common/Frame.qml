@@ -1,6 +1,6 @@
 import QtQuick
 
-// Background of pop-ups and dialogs: the window colour with a thin border
+// Background of pop-ups and dialogs: the window color with a thin border
 // and a soft shadow, like Plasma's Breeze pop-ups.
 Item {
     id: root

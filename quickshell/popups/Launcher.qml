@@ -401,7 +401,7 @@ PanelPopup {
                 width: parent.width - x - 8
                 height: parent.height - 16
 
-                // Favourites as a grid of icons
+                // Favorites as a grid of icons
                 GridView {
                     id: favoritesView
                     anchors.fill: parent

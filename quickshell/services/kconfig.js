@@ -1,8 +1,8 @@
 .pragma library
 
-// KDE config files (kdeglobals and colour schemes) and colour schemes,
+// KDE config files (kdeglobals and color schemes) and color schemes,
 // worked out the way Plasma does it (plasma-workspace's colorsapplicator,
-// KDE's KColorUtils), so KDE apps and Plasma see the same colours.
+// KDE's KColorUtils), so KDE apps and Plasma see the same colors.
 
 // ---------------------------------------------------------------- files
 
@@ -90,7 +90,7 @@ function deleteGroup(blocks, group) {
         if (b.name === group || (b.name !== null && b.name.startsWith(group + "]["))) b.lines = [];
 }
 
-// ---------------------------------------------------------------- colours
+// ---------------------------------------------------------------- colors
 
 // "r,g,b", "r,g,b,a" or "#rrggbb" to { r, g, b, a } (0-255), or null
 function color(text) {
@@ -125,7 +125,7 @@ function fromF(r, g, b) {
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const WHITE = { r: 255, g: 255, b: 255, a: 255 };
 
-// KDE's HCY colour space (KColorSpaces::KHCY, Rec. 709)
+// KDE's HCY color space (KColorSpaces::KHCY, Rec. 709)
 const YC = [0.2126, 0.7152, 0.0722];
 const norm = a => a < 1 ? (a > 0 ? a : 0) : 1;
 const gamma = n => Math.pow(norm(n), 2.2);
@@ -205,7 +205,7 @@ function darken(c, ky, kc) {
     return fromHCY(k);
 }
 
-// One colour over another (Qt keeps whole numbers: the fractions are cut off)
+// One color over another (Qt keeps whole numbers: the fractions are cut off)
 function alphaBlend(fg, fa, bg) {
     if (fa === 0) return bg;
     const mix = (f, b) => Math.floor(fa * f + (1 - fa) * b);
@@ -216,13 +216,13 @@ function accentBackground(accent, background) {
     return alphaBlend(accent, 0.7, background || BLACK);
 }
 
-// Black or white text on the accent colour, dimmed when not active
+// Black or white text on the accent color, dimmed when not active
 function accentForeground(accent, active) {
     const text = contrastRatio(accent, WHITE) < 4.5 ? BLACK : WHITE;
     return alphaBlend(text, active ? 1 : 0.6, accent);
 }
 
-// Tint a colour with another, keeping its lightness (OKLab)
+// Tint a color with another, keeping its lightness (OKLab)
 function toLinear(v) {
     v /= 255;
     return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -280,12 +280,12 @@ function bool(text, fallback) {
     return s === "true" || s === "1" || s === "yes" || s === "on";
 }
 
-// kdeglobals with a colour scheme put in, as System Settings does it.
+// kdeglobals with a color scheme put in, as System Settings does it.
 //  name: the scheme's name (its file name without ".colors")
-//  accent: "r,g,b" for an accent colour, "" for the scheme's own, or
+//  accent: "r,g,b" for an accent color, "" for the scheme's own, or
 //          undefined to keep the accent kdeglobals has
 //  hash: the scheme file's SHA-1, which Plasma keeps to see it change
-//  writeGeneral: false leaves the scheme's name and the accent colour out,
+//  writeGeneral: false leaves the scheme's name and the accent color out,
 //           to be written afterwards so that apps are told (kwriteconfig6)
 function applyScheme(globalsText, schemeText, name, accent, hash, writeGeneral) {
     const blocks = parse(globalsText);
@@ -364,7 +364,7 @@ function applyScheme(globalsText, schemeText, name, accent, hash, writeGeneral) 
         if (inactive) setKeys(blocks, set + "][Inactive", inactive);
     }
 
-    // Window title bars: the scheme's, or its header colours
+    // Window title bars: the scheme's, or its header colors
     const wm = scheme["WM"] || {};
     const header = scheme["Colors:Header"] || scheme["Colors:Window"] || {};
     const headerInactive = scheme["Colors:Header][Inactive"] || header;
@@ -416,7 +416,7 @@ function applyScheme(globalsText, schemeText, name, accent, hash, writeGeneral) 
     return stringify(blocks);
 }
 
-// The colours to show a scheme with: { window, view, text, selection }
+// The colors to show a scheme with: { window, view, text, selection }
 function preview(schemeText) {
     const s = read(schemeText);
     const pick = (g, k, fallback) => {

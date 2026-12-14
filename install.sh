@@ -33,7 +33,7 @@ Options:
   --update        get the newest version (the same as installing again)
   --uninstall     remove Kirkshell (your settings and the packages stay)
   --branch NAME   install another branch of Kirkshell
-  --no-theme      leave your colours, icons and Konsole profile as they are
+  --no-theme      leave your colors, icons and Konsole profile as they are
   --theme         use the Kirkus theme again after --no-theme
   --yes           do not ask before installing packages or removing
 EOF
@@ -294,7 +294,7 @@ theme() {
     apply_theme
 }
 
-# Download the Kirkus colours, icons, wallpaper, Konsole profile and font
+# Download the Kirkus colors, icons, wallpaper, Konsole profile and font
 # into ~/.local/share
 get_theme() {
     local tmp src d latest share=$DATA_HOME
@@ -309,7 +309,7 @@ get_theme() {
     src=$tmp/kirkus/overlay/installed/usr/share
     if ! git clone -q --depth 1 "$KIRKUS_URL" "$tmp/kirkus" 2>/dev/null || [ ! -f "$src/color-schemes/KirkusDark.colors" ]; then
         rm -rf "$tmp"
-        warn "Could not download the Kirkus theme. Kirkshell still uses the Kirkus colours; run the update later to try again."
+        warn "Could not download the Kirkus theme. Kirkshell still uses the Kirkus colors; run the update later to try again."
         return 1
     fi
     mkdir -p "$share/color-schemes" "$share/icons/hicolor/scalable/apps" "$share/wallpapers" "$share/konsole" "$share/fonts"
@@ -356,7 +356,7 @@ backup() {
     mkdir -p "$BACKUP" && cp -a "$CONFIG_HOME/$1" "$BACKUP/$1"
 }
 
-# copy_scheme FILE: put a colour scheme into kdeglobals, as System Settings > Colors does
+# copy_scheme FILE: put a color scheme into kdeglobals, as System Settings > Colors does
 copy_scheme() {
     awk '/^\[/ { group = substr($0, 2, length($0) - 2); next }
          /=/ && group != "General" && group != "" {
@@ -371,7 +371,7 @@ copy_scheme() {
     kwriteconfig6 --file kdeglobals --group General --key ColorScheme --notify KirkusDark
 }
 
-# Switch KDE apps (and so Kirkshell) to the Kirkus colours, icons and Konsole
+# Switch KDE apps (and so Kirkshell) to the Kirkus colors, icons and Konsole
 # profile, but only where they are still on KDE's defaults (or on Kirkus)
 apply_theme() {
     local scheme="" f own changed=""
@@ -389,10 +389,10 @@ apply_theme() {
         Breeze|BreezeLight|BreezeClassic|BreezeDark)
             backup kdeglobals
             copy_scheme "$scheme"
-            changed="colours" ;;
+            changed="colors" ;;
         *)
-            # a colour scheme picked by hand: leave the whole look alone
-            [ "$ACTION" = update ] || info "Kept your colour scheme ($own). Kirkus Dark is in Kirkshell Settings > Appearance."
+            # a color scheme picked by hand: leave the whole look alone
+            [ "$ACTION" = update ] || info "Kept your color scheme ($own). Kirkus Dark is in Kirkshell Settings > Appearance."
             return 0 ;;
     esac
 
@@ -413,7 +413,7 @@ apply_theme() {
     fi
 
     if [ -n "$changed" ]; then
-        # tell running KDE apps: colours, then icons (the theme's name first,
+        # tell running KDE apps: colors, then icons (the theme's name first,
         # then once for each kind of icon, as System Settings does)
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:4 int32:0 2>/dev/null

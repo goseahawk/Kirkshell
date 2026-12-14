@@ -1,6 +1,6 @@
 import QtQuick
 
-// Text in the KDE font and colours
+// Text in the KDE font and colors
 Text {
     color: Theme.text
     font.family: Theme.fontFamily

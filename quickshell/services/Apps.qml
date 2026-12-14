@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.common
 
-// Installed applications: the launcher's list, search, favourites and
+// Installed applications: the launcher's list, search, favorites and
 // starting apps.
 Singleton {
     id: root

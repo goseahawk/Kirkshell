@@ -516,7 +516,7 @@ load_config({ hyprbars = true })
 check(#H.buttons == 3, "three title bar buttons")
 if #H.buttons == 3 then
     check(H.buttons[1].action:match("kirkshell%.close%(%)"), "rightmost button closes")
-    check(H.buttons[1].bg_color == "rgb(" .. require("kirkshell.kde").colors().accent .. ")", "close button in the accent colour")
+    check(H.buttons[1].bg_color == "rgb(" .. require("kirkshell.kde").colors().accent .. ")", "close button in the accent color")
     check(H.buttons[2].action:match("kirkshell%.toggle_maximize%(%)"), "middle button maximizes")
     check(H.buttons[3].action:match("kirkshell%.minimize%(%)"), "left button minimizes")
 end

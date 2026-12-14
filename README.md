@@ -67,7 +67,7 @@ instead.
   on the panel to change their order, and drag an app from the launcher to
   the panel to pin it.
 - Windows float, with title bars to minimize, maximize and
-  close them; the close button is in your accent colour. Double-click a title
+  close them; the close button is in your accent color. Double-click a title
   bar to maximize. A minimized window goes into its icon on the panel, and
   comes back out of it. A maximized window floats with a gap round it, like
   the panel. Meta+arrow keys snap a window to half or a quarter of the screen.
@@ -75,7 +75,7 @@ instead.
   title bar, and their own minimize button works.
 - Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
-  notifications, colours, fonts, icons, touchpad, mouse, keyboard, wallpaper,
+  notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
   desktop icons, panel, windows and default apps.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
@@ -83,17 +83,17 @@ instead.
   lid closed, on a Mac with Kirkus too.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
   screen and Alt+Tab, all in the Kirkus style.
-- KDE apps keep your colours, icons, fonts, file dialogs and "Open with"
+- KDE apps keep your colors, icons, fonts, file dialogs and "Open with"
   window.
 - Your settings from Plasma carry over, and Kirkshell Settings saves them in
-  the same place, so a change shows in both: keyboard layouts, colours, fonts,
+  the same place, so a change shows in both: keyboard layouts, colors, fonts,
   icons, pointer, mouse, touchpad and default apps. Kirkus's touchpad
   settings carry over too (physical clicks ignored, tap to click).
 - Your current wallpaper, until you choose another.
 
-If your colours and icons are still KDE's default Breeze, the installer
+If your colors and icons are still KDE's default Breeze, the installer
 switches KDE apps to the Kirkus theme (the old settings are kept in
-`~/.local/state/kirkshell`). A colour scheme you picked yourself is left
+`~/.local/state/kirkshell`). Colors you picked yourself are left
 alone. To skip the theme, install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
@@ -159,7 +159,7 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   profile; and the low battery warning.
 - **Notifications**: do not disturb, how long pop-ups stay, which corner they
   go in, and which apps pop up.
-- **Appearance**: the colour scheme, the accent colour, fonts, icons and the
+- **Appearance**: light or dark mode, the accent color, fonts, icons and the
   mouse pointer. Apps use them too.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
@@ -331,7 +331,7 @@ Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts, the
 settings checked by Hyprland itself, the title bars and the minimize part
 built for Hyprland 0.57.2, default apps as KDE, GTK and xdg-utils apps see
-them, colour schemes put in place the same way as Plasma's own tool does it,
+them, color schemes put in place the same way as Plasma's own tool does it,
 and the panel, launcher, pop-ups, lock screen, log out screen, desktop icons,
 drag and drop and Kirkshell Settings in a test session with pretend screens,
 touchpads, mice, keyboards and Bluetooth devices, and waking up with a USB

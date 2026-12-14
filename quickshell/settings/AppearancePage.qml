@@ -3,18 +3,18 @@ import QtQuick.Layouts
 import qs.common
 import qs.services
 
-// Colours (the colour scheme and the accent colour), fonts, icons and the
+// Light or dark mode, the accent color, fonts, icons and the
 // mouse pointer. Saved where KDE keeps them, so apps use them too
 // (services/Appearance.qml).
 SettingsPage {
     id: page
 
     title: "Appearance"
-    description: "Colours, fonts, icons and the mouse pointer, for Kirkshell and your apps."
+    description: "Colors, fonts, icons and the mouse pointer, for Kirkshell and your apps."
 
     onShown: Appearance.load()
 
-    // Accent colours to pick from: Kirkus marigold first
+    // Accent colors to pick from: Kirkus marigold first
     readonly property var accents: ["#f2a93b", "#e9643a", "#e5484d", "#e93a9a", "#9b6ef3",
                                     "#3d8fe9", "#12a594", "#46a758", "#8b8d98"]
     readonly property string accentHex: {
@@ -43,10 +43,15 @@ SettingsPage {
                                         .sort((a, b) => a.localeCompare(b)).map(f => ({ value: f, text: f }))
     readonly property var fontSizes: [8, 9, 10, 11, 12, 13, 14, 16, 18, 20]
 
-    // ---- Colours
+    // ---- Light or dark (Kirkus Light or Kirkus Dark)
+    readonly property var modes: [
+        { dark: false, name: "Light", scheme: Appearance.lightScheme },
+        { dark: true, name: "Dark", scheme: Appearance.darkScheme }
+    ].filter(m => m.scheme)
+
     Section {
-        title: "Colours"
-        note: Appearance.loaded && Appearance.schemes.length === 0 ? "No colour schemes found." : ""
+        title: "Mode"
+        note: Appearance.loaded && page.modes.length === 0 ? "No light or dark colors were found. Run the install line again to put them back." : ""
 
         Flow {
             Layout.fillWidth: true
@@ -54,14 +59,14 @@ SettingsPage {
             spacing: 12
 
             Repeater {
-                model: Appearance.schemes
+                model: page.modes
 
                 Item {
                     id: card
 
                     required property var modelData
-                    readonly property var p: modelData.preview
-                    readonly property bool current: modelData.id === Appearance.scheme
+                    readonly property var p: modelData.scheme.preview
+                    readonly property bool current: modelData.dark === Appearance.dark
 
                     width: 146
                     height: 112
@@ -148,16 +153,16 @@ SettingsPage {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: if (!card.current) Appearance.setScheme(card.modelData.id)
+                        onClicked: if (!card.current) Appearance.setMode(card.modelData.dark)
                     }
                 }
             }
         }
     }
 
-    // ---- Accent colour
+    // ---- Accent color
     Section {
-        title: "Accent colour"
+        title: "Accent color"
         note: "For selected items, focus and switches."
 
         Flow {
@@ -165,11 +170,11 @@ SettingsPage {
             Layout.maximumWidth: 640
             spacing: 10
 
-            // the colour scheme's own
+            // the color scheme's own
             Swatch {
                 swatch: Appearance.schemeAccent || Theme.accent
                 selected: Appearance.accent === ""
-                tooltip: "The colour scheme's own"
+                tooltip: "The default"
                 own: true
                 onPicked: Appearance.setAccent("")
             }
@@ -312,7 +317,7 @@ SettingsPage {
         }
     }
 
-    // A round colour to pick
+    // A round color to pick
     component Swatch: Item {
         id: sw
 
@@ -340,7 +345,7 @@ SettingsPage {
             radius: 12
             color: sw.swatch
 
-            // the colour scheme's own: a ring of it
+            // the color scheme's own: a ring of it
             Rectangle {
                 visible: sw.own
                 anchors.centerIn: parent

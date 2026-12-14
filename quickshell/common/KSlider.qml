@@ -1,7 +1,7 @@
 import QtQuick
 
 // A horizontal slider from 0 to 1 (Breeze style: a groove filled with the
-// accent colour and a round handle)
+// accent color and a round handle)
 Item {
     id: root
 
