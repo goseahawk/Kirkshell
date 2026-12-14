@@ -9,6 +9,8 @@ Rectangle {
     property string placeholder: ""
     property bool password: false
     property string icon: ""
+    // What's in it can't be used
+    property bool invalid: false
 
     signal accepted
     // Every key press, before the text box handles it (set
@@ -20,7 +22,7 @@ Rectangle {
     radius: Theme.radius
     color: Theme.view
     border.width: 1
-    border.color: input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.18)
+    border.color: invalid ? Theme.negative : input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.18)
 
     function forceFocus() {
         input.forceActiveFocus();

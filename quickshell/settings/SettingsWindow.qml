@@ -23,6 +23,7 @@ FloatingWindow {
         { id: "bluetooth", name: "Bluetooth", icon: "preferences-system-bluetooth" },
         { id: "power", name: "Power", icon: "preferences-system-power-management" },
         { id: "notifications", name: "Notifications", icon: "preferences-desktop-notification-bell" },
+        { id: "appearance", name: "Appearance", icon: "preferences-desktop-theme-global" },
         { id: "touchpad", name: "Touchpad", icon: "input-touchpad" },
         { id: "mouse", name: "Mouse", icon: "input-mouse" },
         { id: "keyboard", name: "Keyboard", icon: "input-keyboard" },
@@ -203,6 +204,9 @@ FloatingWindow {
                     popupLayer: dropLayer
                 }
                 NotificationsPage {
+                    popupLayer: dropLayer
+                }
+                AppearancePage {
                     popupLayer: dropLayer
                 }
                 PointerPage {

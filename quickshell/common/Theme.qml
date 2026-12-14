@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Colours and fonts. Taken from the KDE colour scheme (kdeglobals), the same
-// one System Settings > Colors sets, so the shell always matches KDE apps.
+// Colours and fonts. Taken from the KDE colour scheme (kdeglobals), the one
+// Kirkshell Settings > Appearance sets, so the shell always matches KDE apps.
 // Falls back to the Kirkus palette.
 Singleton {
     id: root
@@ -17,6 +17,10 @@ Singleton {
     readonly property color graphite: "#2e2f34"
 
     property var scheme: ({})
+
+    // Goes up when the icon theme or the colours change (Kirkshell Settings >
+    // Appearance), once the shell has them, so that icons are drawn again
+    property int iconRevision: 0
 
     readonly property color window: schemeColor("Colors:Window", "BackgroundNormal", "#1f2025")
     readonly property color windowAlt: schemeColor("Colors:Window", "BackgroundAlternate", "#24252a")
@@ -45,8 +49,8 @@ Singleton {
 
     readonly property string generalAccent: value("General", "AccentColor", "")
 
-    // Fonts: the general font from System Settings > Fonts; DM Sans for
-    // the Kirkus brand screens (lock and log out).
+    // Fonts: the general font from Kirkshell Settings > Appearance; DM Sans
+    // for the Kirkus brand screens (lock and log out).
     readonly property var fontParts: value("General", "font", "Noto Sans,10").split(",")
     readonly property string fontFamily: fontParts[0] || "Noto Sans"
     readonly property real fontSize: Math.max(7, parseFloat(fontParts[1]) || 10)
