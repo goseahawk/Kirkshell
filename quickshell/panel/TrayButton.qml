@@ -9,6 +9,8 @@ Item {
     property string icon: ""
     property string fallbackIcon: ""
     property string source: ""
+    // Words shown instead of an icon (the keyboard layout)
+    property string label: ""
     property string tooltip: ""
     property string subtext: ""
     // The pop-up this icon opens, if any
@@ -22,7 +24,7 @@ Item {
     signal clicked(var mouse)
     signal wheel(int delta)
 
-    implicitWidth: panel.iconSize + 12
+    implicitWidth: Math.max(panel.iconSize, label.visible ? label.implicitWidth : 0) + 12
     implicitHeight: panel.thickness
 
     function togglePopup() {
@@ -40,10 +42,20 @@ Item {
 
     KIcon {
         id: image
+        visible: root.label === ""
         anchors.centerIn: parent
         name: root.source !== "" ? root.source : root.icon
         fallback: root.fallbackIcon
         implicitSize: root.panel.iconSize
+        opacity: root.dimmed ? 0.55 : 1
+    }
+
+    KText {
+        id: label
+        visible: root.label !== ""
+        anchors.centerIn: parent
+        text: root.label
+        font.weight: Font.DemiBold
         opacity: root.dimmed ? 0.55 : 1
     }
 

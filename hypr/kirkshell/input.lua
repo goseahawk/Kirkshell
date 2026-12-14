@@ -3,18 +3,30 @@
 
 local kde = require("kirkshell.kde")
 local K = kirkshell
-local kb = kde.keyboard()
+
+-- The keyboard: layouts, key repeat and NumLock, from where Plasma keeps
+-- them (kxkbrc and kcminputrc). Kirkshell Settings saves them there too,
+-- then runs this to use them at once.
+function kirkshell.apply_keyboard()
+    local kb = kde.keyboard()
+    hl.config({
+        input = {
+            kb_layout = kb.layout or "us",
+            kb_variant = kb.variant or "",
+            kb_model = kb.model or "",
+            kb_options = kb.options or "",
+            repeat_delay = kb.repeat_delay or 600,
+            repeat_rate = kb.repeat_rate or 25,
+            numlock_by_default = kb.numlock or false,
+        },
+    })
+    return hl.dsp.no_op()
+end
+
+kirkshell.apply_keyboard()
 
 hl.config({
     input = {
-        kb_layout = kb.layout or "us",
-        kb_variant = kb.variant or "",
-        kb_model = kb.model or "",
-        kb_options = kb.options or "",
-        repeat_delay = kb.repeat_delay or 600,
-        repeat_rate = kb.repeat_rate or 25,
-        numlock_by_default = kb.numlock or false,
-
         -- Like Plasma: click a window to focus it, scrolling works on the
         -- window under the pointer without focusing it.
         follow_mouse = 2,

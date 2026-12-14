@@ -55,6 +55,23 @@ Row {
         onClicked: m => { if (m.button === Qt.MiddleButton) Media.playPause(); }
     }
 
+    // The keyboard layout, with more than one: click for the next one
+    TrayButton {
+        panel: root.panel
+        visible: Keyboard.activeLayouts.length > 1
+        label: Keyboard.activeLabel
+        tooltip: "Keyboard Layout"
+        subtext: Keyboard.activeName
+        onClicked: m => {
+            if (m.button === Qt.LeftButton) Keyboard.next();
+            else if (m.button === Qt.RightButton) Ui.openSettings("keyboard");
+        }
+        onWheel: d => {
+            if (d > 0) Keyboard.previous();
+            else Keyboard.next();
+        }
+    }
+
     TrayButton {
         panel: root.panel
         icon: "klipper-symbolic"

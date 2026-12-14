@@ -116,8 +116,15 @@ function M.keyboard()
     end
     local reset = M.bool(M.get(x, "Layout", "ResetOldOptions"), false)
     if reset then kb.options = M.get(x, "Layout", "Options") end
-    kb.repeat_delay = tonumber(M.get(i, "Keyboard", "RepeatDelay", ""))
-    kb.repeat_rate = tonumber(M.get(i, "Keyboard", "RepeatRate", ""))
+    -- whole numbers for Hyprland (Plasma may save "25.0")
+    local function whole(v)
+        v = tonumber(v or "")
+        if v then return math.floor(v + 0.5) end
+    end
+    kb.repeat_delay = whole(M.get(i, "Keyboard", "RepeatDelay"))
+    kb.repeat_rate = whole(M.get(i, "Keyboard", "RepeatRate"))
+    -- "repeat", "accent" (Plasma's accent menu: just repeat here) or "nothing"
+    if M.get(i, "Keyboard", "KeyRepeat") == "nothing" then kb.repeat_rate = 0 end
     -- Plasma: 0 = turn NumLock on, 1 = off, 2 = leave unchanged
     local numlock = M.get(i, "Keyboard", "NumLock")
     if numlock == "0" then kb.numlock = true elseif numlock == "1" then kb.numlock = false end
