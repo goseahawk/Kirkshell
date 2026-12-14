@@ -8,6 +8,7 @@
 #       windows or apps)
 #   kirkshell terminal [COMMAND...]  kirkshell files [FOLDER]
 #   kirkshell titlebars build|rebuild|status
+#   kirkshell check      (Hyprland checks Kirkshell's settings and yours)
 #   kirkshell update | uninstall | version
 
 KIRKSHELL_DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
@@ -253,6 +254,17 @@ case $1 in
         shift; exec "$KIRKSHELL_DIR/install.sh" --update "$@" ;;
     uninstall)
         shift; exec "$KIRKSHELL_DIR/install.sh" --uninstall "$@" ;;
+    check)
+        # works from a text console too, when Kirkshell won't start
+        command -v Hyprland >/dev/null || { echo "kirkshell: Hyprland is not installed" >&2; exit 1; }
+        if out=$(Hyprland --verify-config --config "$KIRKSHELL_DIR/hypr/hyprland.lua" 2>&1); then
+            echo "The settings are fine, $CONFIG/hyprland.lua included."
+        else
+            echo "Hyprland found a problem in the settings:"
+            printf '%s\n' "$out" | sed -n '/Config parsing result/,$p' | sed '1d;/^$/d;s/^/  /'
+            echo "If it is in $CONFIG/hyprland.lua, fix it there (for example: nano $CONFIG/hyprland.lua)."
+            exit 1
+        fi ;;
     version)
         git -C "$KIRKSHELL_DIR" log -1 --format='Kirkshell %h (%cs)' 2>/dev/null || echo Kirkshell ;;
     ""|-h|--help|help)

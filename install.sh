@@ -12,12 +12,13 @@
 REPO_URL=${KIRKSHELL_REPO:-https://github.com/goseahawk/Kirkshell.git}
 KIRKUS_URL=${KIRKSHELL_KIRKUS_REPO:-https://github.com/goseahawk/kirkus.git}
 
-# Packages Kirkshell uses. The KDE ones are already there with Plasma.
+# Packages Kirkshell uses. The KDE ones are already there with Plasma; nano is
+# for fixing things on a text console.
 PACKAGES=(
     'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-kde
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
     plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
-    dolphin konsole breeze breeze-icons noto-fonts upower kdialog
+    dolphin konsole breeze breeze-icons noto-fonts upower kdialog nano
     gcc make pkgconf    # to build the title bars (and minimizing) for your Hyprland
 )
 
@@ -77,6 +78,15 @@ update_hint() {
 }
 
 in_kirkshell() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -n "${KIRKSHELL_DIR:-}" ]; }
+
+# Is a Kirkshell session of this account running, here or on another screen?
+kirkshell_running() {
+    local pid
+    for pid in $(pgrep -u "$(id -u)" -x Hyprland 2>/dev/null); do
+        tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -q '^KIRKSHELL_DIR=' && return 0
+    done
+    return 1
+}
 
 # ---------------------------------------------------------------- install
 
@@ -429,7 +439,8 @@ others_using() {
 
 uninstall() {
     local units=$CONFIG_HOME/systemd/user portal=$CONFIG_HOME/xdg-desktop-portal/hyprland-portals.conf link
-    in_kirkshell && die "You are using Kirkshell right now. Log in to Plasma instead, then remove it from there."
+    in_kirkshell && die "You are using Kirkshell right now. Log out, press Ctrl+Alt+F3 on the login screen and log in there, then run: kirkshell uninstall"
+    kirkshell_running && die "Kirkshell is still running on another screen. Log out of it first, then run this again."
     if [ ! -d "$DEST" ] && [ ! -e /usr/share/wayland-sessions/kirkshell.desktop ]; then
         info "Kirkshell is not installed."
         return 0

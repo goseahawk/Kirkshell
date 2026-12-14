@@ -35,13 +35,27 @@ If your terminal says `kirkshell: command not found`, use
 
 ## Remove
 
-Log in to Plasma, then run:
+Log out of Kirkshell, log in on a [text console](#text-console), then run:
 
 ```bash
 kirkshell uninstall
 ```
 
 Your settings, the Kirkus theme and the packages stay.
+
+## Text console
+
+For removing Kirkshell, or fixing it when it won't start, you don't need
+another desktop:
+
+1. On the login screen, press Ctrl+Alt+F3 (on a Mac keyboard, Ctrl+Alt+Fn+F3).
+2. Type your user name, press Enter, then your password.
+3. Run the commands, for example `kirkshell check`.
+4. Type `logout`, then press Ctrl+Alt+F1 (or Ctrl+Alt+F2) for the login
+   screen again.
+
+If it says `kirkshell: command not found`, use `~/.local/bin/kirkshell`
+instead.
 
 ## What you get
 
@@ -292,9 +306,12 @@ and log out and in.
   you log in, which takes a minute or two; until then they don't work.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**.
-- Kirkshell does not start, or a shortcut stopped working: log in to Plasma
-  and run the install line again. It checks the settings, your own
-  `hyprland.lua` included, and says what is wrong.
+- Kirkshell does not start, or a shortcut stopped working: run
+  `kirkshell check` (on a [text console](#text-console) if Kirkshell won't
+  start). Hyprland checks the settings, your own `hyprland.lua` included, and
+  it says what is wrong. To edit your file there: `nano ~/.config/kirkshell/hyprland.lua`.
+  If Kirkshell's own files are broken, run the install line again; it puts
+  them back and checks the settings too.
 - Links still open in the browser you had before: choose your browser again
   in Kirkshell Settings > **Default Apps**. It now also changes the list of
   default apps that only Hyprland reads (`~/.config/hyprland-mimeapps.list`)
