@@ -1,6 +1,6 @@
 #!/bin/bash
-# Kirkshell: Hyprland and Quickshell set up to work like KDE Plasma, in the
-# Kirkus style, using the KDE apps you already have.
+# Kirkshell: a desktop built on Hyprland and Quickshell, in the Kirkus style,
+# using the KDE apps you already have.
 #
 #   Install:  curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash
 #   Update:   kirkshell update      (or run the install line again)
@@ -17,7 +17,7 @@ PACKAGES=(
     'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-kde
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-imageformats xdg-user-dirs xdg-utils git
     plasma-workspace plasma-integration polkit-kde-agent kwallet-pam kded kconfig kde-cli-tools
-    systemsettings dolphin konsole breeze breeze-icons noto-fonts upower kdialog
+    dolphin konsole breeze breeze-icons noto-fonts upower kdialog
     gcc make pkgconf    # to build the title bars (and minimizing) for your Hyprland
 )
 
@@ -382,7 +382,7 @@ apply_theme() {
             changed="colours" ;;
         *)
             # a colour scheme picked by hand: leave the whole look alone
-            [ "$ACTION" = update ] || info "Kept your colour scheme ($own). Kirkus Dark is in System Settings > Colors & Themes."
+            [ "$ACTION" = update ] || info "Kept your colour scheme ($own). Kirkus Dark is in Kirkshell Settings > Appearance."
             return 0 ;;
     esac
 
@@ -403,10 +403,14 @@ apply_theme() {
     fi
 
     if [ -n "$changed" ]; then
-        # tell running KDE apps
+        # tell running KDE apps: colours, then icons (the theme's name first,
+        # then once for each kind of icon, as System Settings does)
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null
-        dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null
-        info "Switched KDE apps to the Kirkus theme. Change it any time in System Settings."
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:4 int32:0 2>/dev/null
+        for f in 0 1 2 3 4 5; do
+            dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$f" 2>/dev/null
+        done
+        info "Switched KDE apps to the Kirkus theme. Change it any time in Kirkshell Settings > Appearance."
         [ -n "$BACKUP" ] && info "Your earlier settings are kept in $BACKUP"
     fi
     return 0

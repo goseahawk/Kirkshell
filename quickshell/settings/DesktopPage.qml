@@ -48,6 +48,14 @@ SettingsPage {
 
     property string message: ""
 
+    // Saved where KDE apps read it (kdeglobals), and they are told
+    function setSingleClick(on) {
+        Quickshell.execDetached(["sh", "-c",
+            'kwriteconfig6 --file kdeglobals --group KDE --key SingleClick --type bool --notify "$1" && ' +
+            'dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:3 int32:0',
+            "sh", on ? "true" : "false"]);
+    }
+
     function fileName(path) {
         const parts = String(path).replace(/\/+$/, "").split("/");
         return parts[parts.length - 1] || path;
@@ -124,6 +132,26 @@ SettingsPage {
             options: page.screenOptions
             value: page.screenValue
             onActivated: v => Settings.desktopIconsScreen = v
+        }
+
+        FormLabel { text: "Clicking a file:" }
+        ColumnLayout {
+            spacing: 4
+
+            KComboBox {
+                Layout.preferredWidth: 320
+                popupLayer: page.popupLayer
+                options: [
+                    { text: "Selects it (double-click to open it)", value: false },
+                    { text: "Opens it", value: true }
+                ]
+                value: Theme.value("KDE", "SingleClick", "false") === "true"
+                onActivated: v => page.setSingleClick(v)
+            }
+
+            Note {
+                text: "On the desktop, in Dolphin and in other KDE apps."
+            }
         }
 
         FormLabel { text: "Panel:" }

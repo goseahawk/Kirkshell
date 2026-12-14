@@ -21,7 +21,8 @@ export ELECTRON_OZONE_PLATFORM_HINT=auto
 export MOZ_ENABLE_WAYLAND=1
 export _JAVA_AWT_WM_NONREPARENTING=1
 
-# Mouse pointer from System Settings (Plasma keeps it in kcminputrc)
+# Mouse pointer from Kirkshell Settings > Appearance (kept in kcminputrc,
+# where Plasma keeps it too)
 read_kde() { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
 XCURSOR_THEME=$(read_kde kcminputrc Mouse cursorTheme)
 XCURSOR_SIZE=$(read_kde kcminputrc Mouse cursorSize)

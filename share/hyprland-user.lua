@@ -2,8 +2,8 @@
 --
 -- This file is loaded after Kirkshell's own settings, so anything here wins,
 -- and Kirkshell updates never change it. After editing, log out and back in
--- (or run: kirkshell reload). Keyboard layout, mouse and touchpad settings
--- come from System Settings, as in Plasma.
+-- (or run: kirkshell reload). Keyboard layouts, mouse and touchpad settings
+-- come from Kirkshell Settings.
 --
 -- Hyprland's documentation: https://wiki.hypr.land/Configuring/
 --

@@ -133,7 +133,7 @@ Singleton {
             id: adapter
 
             property list<string> pinned: ["kirkshell-settings.desktop", "org.kde.discover.desktop", "preferred://filemanager", "preferred://browser"]
-            property list<string> favorites: ["preferred://browser", "kirkshell-settings.desktop", "systemsettings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
+            property list<string> favorites: ["preferred://browser", "kirkshell-settings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
             property var launchCounts: ({})
             property int desktops: 1
             property int panelHeight: 44

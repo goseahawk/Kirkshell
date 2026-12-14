@@ -6,8 +6,8 @@ import qs.services
 // The desktop of one screen, like Plasma's: the files in the Desktop folder
 // as icons (on one screen), and a menu when you right-click it.
 //  * click an icon to select it (Ctrl adds to the selection), drag over the
-//    desktop to select several, double-click to open (single-click if set
-//    so in System Settings)
+//    desktop to select several, double-click to open (one click if set so
+//    in Kirkshell Settings > Desktop, which KDE apps share)
 //  * drag icons to move them (they stay where you put them), onto a folder
 //    to move them into it, or into an app; drop files from Dolphin to copy
 //    or move them here

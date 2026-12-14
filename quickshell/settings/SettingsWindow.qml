@@ -5,8 +5,8 @@ import qs.common
 
 // Kirkshell Settings: screens, sound, network, Bluetooth, power,
 // notifications, appearance, the desktop and panel, windows, touchpad,
-// mouse, keyboard and default apps. If System Settings is installed, it is
-// a click away at the bottom of the list, for anything else.
+// mouse, keyboard and default apps. If Plasma's System Settings is
+// installed, it is a click away at the bottom of the list, for the rest.
 FloatingWindow {
     id: win
 
