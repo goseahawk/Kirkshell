@@ -17,7 +17,30 @@ Singleton {
     // Goes up when the open apps are put in a new order (by dragging them)
     property int arrangement: 0
 
-    readonly property var windows: Hyprland.toplevels.values
+    // Every window, but the menus and tooltips of X11 apps and the invisible
+    // window holding older apps' tray icons (kirkshell-xembed-tray), which
+    // Hyprland lists with the rest
+    readonly property var windows: Hyprland.toplevels.values.filter(t => !isPopup(t) && !isTrayHelper(t))
+
+    // Windows get a Wayland handle as they open; X11 menus and tooltips never
+    // do. Until some window has had one, that can't be told apart from
+    // handles not coming at all, so none are left out until then.
+    property bool handlesWork: false
+    readonly property bool anyHandle: Hyprland.toplevels.values.some(t => !!t.wayland)
+    onAnyHandleChanged: if (anyHandle) handlesWork = true
+    Component.onCompleted: if (anyHandle) handlesWork = true
+
+    function isPopup(t) {
+        if (t.wayland || !handlesWork) return false;
+        const o = t.lastIpcObject;
+        return !!(o && o.xwayland);
+    }
+
+    function isTrayHelper(t) {
+        // (it never has a Wayland handle; other windows only briefly)
+        if (t.wayland) return false;
+        return t.title === "kirkshell-xembed-tray" || appIdOf(t) === "kirkshell-xembed-tray";
+    }
 
     function appIdOf(t) {
         if (!t) return "";

@@ -20,7 +20,7 @@ Singleton {
     function snapshot() {
         const ws = Hyprland.focusedWorkspace;
         const wsId = ws ? ws.id : -1;
-        const list = Hyprland.toplevels.values.filter(t =>
+        const list = Tasks.windows.filter(t =>
             (t.workspace && t.workspace.id === wsId) || Tasks.isMinimized(t));
         list.sort((a, b) => rank(a) - rank(b));
         return list;

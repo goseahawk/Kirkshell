@@ -16,7 +16,7 @@ Singleton {
     // What the log out screen is about to do: "logout", "reboot", "shutdown"
     property string pending: ""
     property bool closingApps: false
-    readonly property var remaining: closingApps ? Hyprland.toplevels.values : []
+    readonly property var remaining: closingApps ? Tasks.windows : []
     readonly property string kirkshell: Quickshell.shellDir + "/../bin/kirkshell"
 
     // A file that says the screen is locked, so that if the shell restarts
@@ -58,7 +58,7 @@ Singleton {
     // Close all windows, then carry out the action
     function leave(action) {
         pending = action;
-        const list = Hyprland.toplevels.values;
+        const list = Tasks.windows;
         if (list.length === 0) {
             finish();
             return;
@@ -86,9 +86,9 @@ Singleton {
 
     // Done as soon as the last window is gone
     Connections {
-        target: Hyprland.toplevels
-        function onValuesChanged() {
-            if (root.closingApps && Hyprland.toplevels.values.length === 0) root.finish();
+        target: Tasks
+        function onWindowsChanged() {
+            if (root.closingApps && Tasks.windows.length === 0) root.finish();
         }
     }
 
@@ -99,7 +99,7 @@ Singleton {
         repeat: true
         onTriggered: {
             if (!root.closingApps) { stop(); return; }
-            if (Hyprland.toplevels.values.length === 0) root.finish();
+            if (Tasks.windows.length === 0) root.finish();
         }
     }
 }

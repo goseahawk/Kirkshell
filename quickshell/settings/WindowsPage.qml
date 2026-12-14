@@ -20,7 +20,7 @@ SettingsPage {
     // go without a title bar, and those that could
     readonly property var openApps: {
         const list = [];
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Tasks.windows) {
             const app = TitleBars.norm(Tasks.appIdOf(t));
             if (app !== "" && app !== "org.quickshell" && list.indexOf(app) < 0) list.push(app);
         }

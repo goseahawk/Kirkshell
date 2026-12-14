@@ -3,7 +3,9 @@ import Quickshell
 import Quickshell.Services.SystemTray
 
 // An app's tray icon (StatusNotifierItem): click to activate, right-click
-// for its menu, scroll to send scroll events.
+// for its menu, scroll to send scroll events. Icons without a menu here
+// (older apps' icons, through kirkshell-xembed-tray) get the right click
+// and open their own.
 Item {
     id: root
 
@@ -65,8 +67,10 @@ Item {
                 else root.item.activate();
             } else if (m.button === Qt.MiddleButton) {
                 root.item.secondaryActivate();
-            } else {
+            } else if (root.item.hasMenu) {
                 root.openMenu();
+            } else {
+                root.item.secondaryActivate();
             }
         }
         onWheel: w => {

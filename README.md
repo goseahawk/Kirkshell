@@ -75,7 +75,6 @@ Without Plasma:
 - Dolphin and other KDE apps open files with a double-click, even if you
   chose one click.
 - Meta+. (the emoji selector) does nothing.
-- Some older apps' icons don't show in the tray.
 
 To get Plasma back: `sudo pacman -S plasma-meta`.
 
@@ -99,9 +98,9 @@ instead.
   (once you add more than one),
   your pinned and open apps with window previews, the system tray
   (clipboard, network, Bluetooth, volume, battery and brightness, media,
-  notifications), a clock with a calendar, and "Show Desktop". Drag the apps
-  on the panel to change their order, and drag an app from the launcher to
-  the panel to pin it.
+  notifications, and your apps' icons, older apps' too), a clock with a
+  calendar, and "Show Desktop". Drag the apps on the panel to change their
+  order, and drag an app from the launcher to the panel to pin it.
 - Windows float, with title bars to minimize, maximize and
   close them; the close button is in your accent color. Double-click a title
   bar to maximize. A minimized window goes into its icon on the panel, and
@@ -336,6 +335,10 @@ and log out and in.
 ## If something goes wrong
 
 - The panel is gone: run `kirkshell restart`.
+- An older app's icon is missing from the tray: run `kirkshell tray build`
+  and read what it says, then log out and in again.
+- An older app's tray menu stays open: pick an item, or click the app's icon
+  again. These menus don't work with the keyboard.
 - Windows have no title bars, or an app's own minimize button does nothing:
   run `kirkshell titlebars build` and read what it says. Both are made for
   your version of Hyprland. After a Hyprland update they are made again when
@@ -371,10 +374,10 @@ Hyprland itself, the title bars and the minimize part built for Hyprland
 put in place the same way as Plasma's own tool does it, Dolphin's colors and
 icons in light and dark mode without Plasma, and the panel, launcher, pop-ups,
 lock screen, log out screen, desktop icons, drag and drop, the password prompt
-(with a pretend request) and Kirkshell Settings in a test session with
-pretend screens, touchpads, mice, keyboards and Bluetooth devices, and waking
-up with a USB keyboard on the USB devices of a pretend MacBook Air. It has not
-yet been run on a real computer (the Meta key, title bars on windows, apps
-minimizing themselves, the minimize animation, the lid, waking up with a
-keyboard, a real password request, real screens and touchpads included), so
-please report what you find.
+(with a pretend request), older apps' tray icons and Kirkshell Settings in a
+test session with pretend screens, touchpads, mice, keyboards and Bluetooth
+devices, and waking up with a USB keyboard on the USB devices of a pretend
+MacBook Air. It has not yet been run on a real computer (the Meta key, title
+bars on windows, apps minimizing themselves, the minimize animation, older
+apps' tray icons, the lid, waking up with a keyboard, a real password request,
+real screens and touchpads included), so please report what you find.

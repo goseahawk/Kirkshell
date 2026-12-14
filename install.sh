@@ -20,7 +20,7 @@ PACKAGES=(
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-wayland qt6-imageformats qt6ct
     xdg-user-dirs xdg-utils git polkit kwallet-pam kded kconfig kde-cli-tools kde-gtk-config bluedevil
     dolphin konsole breeze breeze-icons breeze-gtk noto-fonts ttf-hack upower kdialog nano
-    gcc make pkgconf    # to build the title bars (and minimizing) for your Hyprland
+    gcc make pkgconf    # to build title bars, minimizing and older apps' tray icons here
 )
 # Kept when they're already there: what Kirkshell's menus and login use (Wi-Fi,
 # Bluetooth, sound, power modes, the login screen), System Monitor
@@ -240,12 +240,16 @@ configure() {
 
     theme
     titlebars
+    tray
     check_config
 
     # Already in Kirkshell (an update): use the new version straight away
     if in_kirkshell; then
         hyprctl reload >/dev/null 2>&1
         systemctl --user try-restart kirkshell-shell.service kirkshell-idle.service 2>/dev/null
+        # older apps' tray icons: Kirkshell's own way now, not Plasma's
+        systemctl --user stop plasma-xembedsniproxy.service 2>/dev/null
+        systemctl --user restart kirkshell-xembed-tray.service 2>/dev/null
     fi
 
     finished
@@ -271,6 +275,18 @@ titlebars() {
         fi
         "$tool" status minimize >/dev/null 2>&1 || warn "Apps can't minimize from their own buttons until this works."
         warn "To try again, run: kirkshell titlebars build"
+    fi
+}
+
+# Older apps' tray icons come into the panel through a small program, built
+# here (and again by itself after an update changes it)
+tray() {
+    local tool=$DEST/bin/kirkshell-xembed-tray
+    "$tool" status >/dev/null 2>&1 && return 0
+    step "Building the part that shows older apps' tray icons"
+    if ! "$tool" build 2>&1 >/dev/null | sed 's/^/    /'; then
+        warn "Some older apps' icons don't show in the tray until this works."
+        warn "To try again, run: kirkshell tray build"
     fi
 }
 
@@ -503,8 +519,8 @@ uninstall() {
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
     rm -f "$STATE/theme-installed" "$STATE/no-theme"
-    # the window title bars and what they were built from
-    rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins"
+    # the window title bars, what they were built from, and the tray part
+    rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins" "$STATE/xembed-tray"
     echo
     step "Kirkshell is removed."
     info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files and the packages."

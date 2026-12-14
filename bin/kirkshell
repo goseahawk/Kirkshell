@@ -8,6 +8,7 @@
 #       windows or apps)
 #   kirkshell terminal [COMMAND...]  kirkshell files [FOLDER]
 #   kirkshell titlebars build|rebuild|status
+#   kirkshell tray build|status   (older apps' tray icons)
 #   kirkshell check      (Hyprland checks Kirkshell's settings and yours)
 #   kirkshell update | uninstall | version
 
@@ -250,6 +251,11 @@ case $1 in
         shift; files "$@" ;;
     titlebars)
         shift; exec "$KIRKSHELL_DIR/bin/kirkshell-titlebars" "$@" ;;
+    tray)
+        case ${2:-} in
+            build|status) exec "$KIRKSHELL_DIR/bin/kirkshell-xembed-tray" "$2" ;;
+            *) echo "Usage: kirkshell tray build|status" >&2; exit 2 ;;
+        esac ;;
     update)
         shift; exec "$KIRKSHELL_DIR/install.sh" --update "$@" ;;
     uninstall)

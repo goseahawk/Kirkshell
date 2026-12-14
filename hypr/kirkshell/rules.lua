@@ -70,6 +70,18 @@ hl.window_rule({
     no_focus = true,
 })
 
+-- The window holding older apps' tray icons: see-through and out of sight,
+-- under the panel for a moment when one is clicked
+hl.window_rule({
+    name = "kirkshell-xembed-tray",
+    match = { class = "^kirkshell-xembed-tray$" },
+    no_blur = true,
+    no_shadow = true,
+    no_anim = true,
+    no_focus = true,
+    no_initial_focus = true,
+})
+
 -- The Kirkshell panel, popups, menus and notifications: blur what is
 -- behind them.
 for _, ns in ipairs({ "kirkshell-panel", "kirkshell-popup", "kirkshell-notifications", "kirkshell-osd", "kirkshell-launcher",
