@@ -149,7 +149,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Meta+L | Lock the screen |
 | Ctrl+Alt+Delete or the power button | Log out, restart or shut down (the power button can do something else: Kirkshell Settings > Power) |
 | Alt+Tab, Alt+Shift+Tab | Switch windows |
-| Alt+F4 | Close the window |
+| Meta+Q or Alt+F4 | Close the window |
 | Ctrl+Alt+Esc | Close a window that is stuck (click it) |
 | Meta+Page Up | Maximize the window |
 | Meta+Page Down | Minimize the window |

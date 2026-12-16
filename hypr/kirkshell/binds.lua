@@ -40,6 +40,7 @@ hl.bind("XF86PowerOff", global("power-button"), { locked = true, description = "
 
 -- Windows --------------------------------------------------------------
 hl.bind("ALT + F4", hl.dsp.window.close(), { description = "Close window" })
+hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("CTRL + ALT + Escape", hl.dsp.exec_cmd("hyprctl kill"), { description = "Kill a window" })
 hl.bind("SUPER + Page_Up", function() return K.toggle_maximize() end, { description = "Maximize window" })
 hl.bind("SUPER + Page_Down", function() return K.minimize() end, { description = "Minimize window" })
