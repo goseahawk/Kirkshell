@@ -11,7 +11,7 @@
 #   kirkshell-titlebars build     build them if missing or out of date
 #   kirkshell-titlebars rebuild   build them again anyway
 #   kirkshell-titlebars status    say whether they are ready
-#   kirkshell-titlebars check     at login: remove builds for another Hyprland
+#   kirkshell-titlebars check     at login: put aside builds for another Hyprland
 #   kirkshell-titlebars session   in a session: build what is needed, then reload
 #
 # build, rebuild and status take "minimize" to work on that plugin alone
@@ -26,8 +26,9 @@ SRC=${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins
 REPO=${KIRKSHELL_PLUGINS_REPO:-https://github.com/hyprwm/hyprland-plugins.git}
 MINIMIZE_SRC=$KIRKSHELL_DIR/plugins/minimize/main.cpp
 SETTINGS=${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell/settings.json
-PC=/usr/share/pkgconfig/hyprland.pc
-VERSION_H=/usr/include/hyprland/src/version.h
+# (the tests use pretend ones)
+PC=${KIRKSHELL_HYPRLAND_PC:-/usr/share/pkgconfig/hyprland.pc}
+VERSION_H=${KIRKSHELL_HYPRLAND_VERSION_H:-/usr/include/hyprland/src/version.h}
 PLUGINS=(minimize hyprbars)
 
 say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
@@ -63,17 +64,36 @@ wanted() {
     esac
 }
 
+# The plugin's file, for a build described as VERSION (what wanted() says, or
+# the .version file). Kirkshell's own is named after its source: Hyprland,
+# finding another file in its settings, unloads the plugin it has and loads
+# the new one as it reloads them, so an update needs no new login.
+# (hypr/kirkshell/session.lua finds it the same way.)
+so_file() {
+    local source
+    case $1 in
+        minimize)
+            source=$(sed -n 's/^source \([0-9a-f]*\)$/\1/p' <<<"$2")
+            [ -n "$source" ] || return 1
+            printf '%s\n' "$DIR/minimize-$source.so" ;;
+        *) printf '%s\n' "$DIR/$1.so" ;;
+    esac
+}
+
 up_to_date() {
-    local want
-    want=$(wanted "$1") || return 1
-    [ -s "$DIR/$1.so" ] && [ -f "$DIR/$1.version" ] && [ "$(cat "$DIR/$1.version")" = "$want" ]
+    local want so
+    want=$(wanted "$1") && so=$(so_file "$1" "$want") || return 1
+    [ -s "$so" ] && [ -f "$DIR/$1.version" ] && [ "$(cat "$DIR/$1.version")" = "$want" ]
 }
 
 # Built for the Hyprland installed (from older source maybe, which still works)
 for_this_hyprland() {
-    local want
+    local want built so
     want=$(installed) || return 1
-    [ -s "$DIR/$1.so" ] && [ "$(head -n 2 "$DIR/$1.version" 2>/dev/null)" = "$want" ]
+    built=$(cat "$DIR/$1.version" 2>/dev/null) || return 1
+    # (or a build from before the files were named after their source)
+    so=$(so_file "$1" "$built") && [ -s "$so" ] || so=$DIR/$1.so
+    [ -s "$so" ] && [ "$(head -n 2 <<<"$built")" = "$want" ]
 }
 
 missing_tools() {
@@ -113,12 +133,13 @@ build_hyprbars() {
 }
 
 build_minimize() {
-    local want=$1 log=$DIR/minimize-build.log flags
+    local want=$1 log=$DIR/minimize-build.log flags so old
     say "Building the part for apps' own minimize and maximize buttons..."
     if ! flags=$(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon 2>"$log"); then
         echo "Apps' own minimize and maximize buttons: Hyprland's development files are incomplete. See $log" >&2
         return 1
     fi
+    so=$(so_file minimize "$want") || return 1
     rm -f "$DIR/minimize.so.new"
     # shellcheck disable=SC2086 # the flags are words
     if ! nice -n 10 g++ -shared -fPIC --no-gnu-unique -std=c++2b -O2 \
@@ -127,7 +148,15 @@ build_minimize() {
         tail -n 15 "$log" >&2
         return 1
     fi
-    mv -f "$DIR/minimize.so.new" "$DIR/minimize.so" && printf '%s\n' "$want" > "$DIR/minimize.version"
+    # The build it replaces (named after older source, or from before the
+    # names had it) is put aside: Hyprland may still have it loaded, and
+    # unloads it once it loads the new one. Older ones than that go.
+    for old in "$DIR/minimize.so" "$(so_file minimize "$(cat "$DIR/minimize.version" 2>/dev/null)")"; do
+        if [ -n "$old" ] && [ "$old" != "$so" ] && [ -e "$old" ]; then
+            mv -f "$old" "$DIR/minimize-old.so"
+        fi
+    done
+    mv -f "$DIR/minimize.so.new" "$so" && printf '%s\n' "$want" > "$DIR/minimize.version"
 }
 
 # build FORCE PLUGIN...
@@ -199,16 +228,17 @@ case $cmd in
         rc=0
         for name in "${names[@]}"; do
             if up_to_date "$name"; then echo "$(label "$name"): ready"
-            elif [ -s "$DIR/$name.so" ]; then echo "$(label "$name"): built for another version; run: kirkshell titlebars build"; rc=1
+            elif [ -f "$DIR/$name.version" ]; then echo "$(label "$name"): built for another version; run: kirkshell titlebars build"; rc=1
             else echo "$(label "$name"): not built yet; run: kirkshell titlebars build"; rc=1; fi
         done
         exit $rc ;;
     check)
-        # Before Hyprland starts: a build for another Hyprland must not be loaded.
+        # Before Hyprland starts: a build for another Hyprland must not be
+        # loaded (without its .version file it isn't; it is built again).
         rc=0
         for name in "${PLUGINS[@]}"; do
-            if ! for_this_hyprland "$name"; then
-                rm -f "$DIR/$name.so" "$DIR/$name.version"
+            if [ -e "$DIR/$name.version" ] && ! for_this_hyprland "$name"; then
+                mv -f "$DIR/$name.version" "$DIR/$name.version.old"
                 rc=1
             fi
         done

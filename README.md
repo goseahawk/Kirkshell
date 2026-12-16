@@ -108,10 +108,11 @@ instead.
   the panel, and goes back to its own size when you drag it away. Meta+arrow
   keys snap a window to half or a quarter of the screen. Apps that draw their
   own buttons, such as Firefox and Chrome, get no second title bar, and their
-  own minimize and maximize buttons work (their maximize button always looks
-  like the one that restores the size, but it works both ways). A window that
+  own minimize and maximize buttons work (in many apps the maximize button
+  always looks like the one that restores the size, but it works both ways).
+  A window that opens as big as the screen opens maximized, and one that
   fills the screen counts as maximized, so its button makes it smaller: back
-  to its own size, or to the middle of the screen if it opened that big.
+  to its own size, or to the middle of the screen if it was never smaller.
 - Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
   notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
@@ -353,6 +354,11 @@ closed. Make it again the same way and copy your changes over.
   does nothing: run `kirkshell titlebars build` and read what it says. Both are made for
   your version of Hyprland. After a Hyprland update they are made again when
   you log in, which takes a minute or two; until then they don't work.
+- An app's own maximize button doesn't make its window smaller: run
+  `kirkshell update`, then `hyprctl plugin list`. It should list
+  kirkshell-minimize with version 2.1; if it lists an older version, log out
+  and in again. If it still doesn't work, run `hyprctl clients` and report
+  what it shows for that app's window.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**.
 - Kirkshell does not start, or a shortcut stopped working: run
@@ -391,7 +397,9 @@ Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
 with Plasma and after removing it as described above, the settings checked by
 Hyprland itself, the title bars and the part for apps' own minimize and
-maximize buttons built for Hyprland 0.57.2, maximizing, quick tiling, the lid,
+maximize buttons built for Hyprland 0.57.2, a new build of that part replacing
+the old one (with a pretend compiler), maximizing (apps' own buttons too, with
+pretend apps), quick tiling, the lid,
 screens and sleep with a pretend Hyprland, lid and battery, the idle settings
 read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
 color schemes put in place the same way as Plasma's own tool does it,
@@ -402,7 +410,8 @@ Kirkshell Settings in a test session with pretend screens, touchpads, mice,
 keyboards and Bluetooth devices, and waking up with a USB keyboard on the USB
 devices of a pretend MacBook Air. It has not yet been run on a real computer
 (the Meta key, title bars on windows, apps minimizing and maximizing
-themselves, clicking a window behind a maximized one, the minimize animation,
+themselves, an update loading the new part for apps' own buttons without
+logging out, clicking a window behind a maximized one, the minimize animation,
 older apps' tray icons, the lid and staying awake with it closed, waking up
 with a keyboard, a real password request, real screens and touchpads
 included), so please report what you find.

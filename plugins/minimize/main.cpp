@@ -25,6 +25,17 @@
 // biggest size an app lets its window have, so Kirkshell doesn't stretch a
 // window past what the app allows.
 //
+// Windows open before the rule: Hyprland only reads window rules as a window
+// opens, so hl.plugin.kirkshell.take_maximize_requests() leaves the requests
+// of windows already open to Kirkshell too (once the plugin is loaded, at
+// login or after an update). hl.plugin.kirkshell.managed() tells Kirkshell
+// whether Hyprland places and sizes a window, which X11 menus, tooltips and
+// overlays do themselves.
+//
+// Updates: the file is named after its source, so after an update Hyprland
+// unloads this one and loads the new one as it reloads its settings. Every
+// listener goes in PLUGIN_EXIT.
+//
 // It works for Wayland and X11 (XWayland) apps alike: both kinds of window
 // report their requests through their backend's stateRequest signal.
 //
@@ -90,6 +101,9 @@ static std::vector<SWatched> g_watched;
 // Windows that asked to be maximized before they opened (X11 apps can)
 static std::vector<PHLWINDOWREF> g_openMaximized;
 
+// Windows opening and going away
+static CHyprSignalListener g_onOpen, g_onOpenLate, g_onDestroy;
+
 static void watch(PHLWINDOW window) {
     if (!window)
         return;
@@ -135,6 +149,27 @@ static int luaSetMaximized(lua_State* L) {
     if (WINDOW && validMapped(WINDOW))
         WINDOW->backend().setMaximized(lua_toboolean(L, 2));
     return 0;
+}
+
+// hl.plugin.kirkshell.take_maximize_requests("0x..."): Hyprland leaves the
+// window's maximize requests to Kirkshell (this plugin passes them on), as
+// Kirkshell's window rule does for windows that open after it
+static int luaTakeMaximizeRequests(lua_State* L) {
+    const auto WINDOW = windowByAddress(lua_tostring(L, 1));
+    if (!WINDOW)
+        return 0;
+    auto suppression     = WINDOW->fullscreenPolicy().requestSuppression();
+    suppression.maximize = true;
+    WINDOW->fullscreenPolicy().setRequestSuppression(suppression);
+    return 0;
+}
+
+// hl.plugin.kirkshell.managed("0x...") -> whether Hyprland places and sizes
+// the window: not an X11 menu, tooltip or overlay
+static int luaManaged(lua_State* L) {
+    const auto WINDOW = windowByAddress(lua_tostring(L, 1));
+    lua_pushboolean(L, WINDOW && validMapped(WINDOW) && !WINDOW->backend().traits().overrideRedirect);
+    return 1;
 }
 
 // hl.plugin.kirkshell.size_limits("0x...") -> min width, min height, max
@@ -264,7 +299,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (HASH != CLIENT_HASH)
         throw std::runtime_error("[kirkshell-minimize] built for another version of Hyprland");
 
-    static auto onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
+    g_onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
         watch(w);
         // asked to be maximized before it opened: Hyprland drops that, so pass it on
         // once the window is open
@@ -272,13 +307,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         if (PENDING.mode == Fullscreen::FSMODE_MAXIMIZED && maximizeLeftToKirkshell(w))
             g_openMaximized.emplace_back(w);
     });
-    static auto onOpenLate = Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) {
+    g_onOpenLate = Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) {
         const bool ASKED = std::ranges::any_of(g_openMaximized, [&](const auto& x) { return x.lock() == w; });
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || x.lock() == w; });
         if (ASKED && validMapped(w))
             askKirkshell(w, true, true);
     });
-    static auto onDestroy = Event::bus()->m_events.window.destroy.listen([](PHLWINDOWREF w) {
+    g_onDestroy = Event::bus()->m_events.window.destroy.listen([](PHLWINDOWREF w) {
         const auto GONE = w.lock();
         std::erase_if(g_watched, [&](const auto& x) { return x.window.expired() || (GONE && x.window.lock() == GONE); });
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || (GONE && x.lock() == GONE); });
@@ -292,15 +327,22 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "set_maximized", ::luaSetMaximized);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "size_limits", ::luaSizeLimits);
+    HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "take_maximize_requests", ::luaTakeMaximizeRequests);
+    HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "managed", ::luaManaged);
     hookDrags();
 
-    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves, and maximized windows come back to their size when dragged", "Kirkshell", "2.0"};
+    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves, and maximized windows come back to their size when dragged", "Kirkshell", "2.1"};
 }
 
+// Unloaded (after an update, the new one is loaded next): nothing of this
+// plugin may be left for Hyprland to call
 APICALL EXPORT void PLUGIN_EXIT() {
     if (g_dragHook)
         HyprlandAPI::removeFunctionHook(PHANDLE, g_dragHook);
     g_dragHook = nullptr;
+    g_onOpen.reset();
+    g_onOpenLate.reset();
+    g_onDestroy.reset();
     g_watched.clear();
     g_openMaximized.clear();
 }

@@ -59,6 +59,7 @@ shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-k
 lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
 bash tests/idle-test.sh
+bash tests/titlebars-test.sh
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -101,5 +102,14 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`). Hyprland tells
   every Wayland app it is maximized (so it draws no shadow): an app's own
   maximize button then always asks to restore.
+- Hyprland reads window rules (`suppress_event` too) only as a window opens,
+  so a rule added by a reload misses the windows already open.
+- A floating window leaving Hyprland's maximize or full screen goes back to
+  its size from before, in the middle of the screen (not where it was).
+- Without the plugin, Hyprland drops an X11 app's request to stop being
+  maximized unless Hyprland itself maximized it for the app.
+- A plugin path Hyprland has loaded already is not loaded again, even if the
+  file changed: `bin/kirkshell-titlebars` names the minimize plugin after its
+  source, so a reload unloads the old one and loads the new one.
 - `Hyprland --verify-config` crashes on the way out if the config made a
   timer: only make one once Hyprland runs (it has screens).

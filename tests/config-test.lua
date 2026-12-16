@@ -108,14 +108,31 @@ local function apply(state, d)
         local mode = a.mode == "maximized" and 1 or 2
         local on = fs == mode
         if (a.action == "set" and on) or (a.action == "unset" and not on) then return end
+        local m = w.monitor or {}
+        local r = m.reserved or {}
+        local area = { x = (m.x or 0) + (r.left or 0), y = (m.y or 0) + (r.top or 0),
+                       w = (m.width or 0) - (r.left or 0) - (r.right or 0), h = (m.height or 0) - (r.top or 0) - (r.bottom or 0) }
         if not on then
-            if fs == 0 then w.saved = { at = w.at, size = w.size } end
+            -- Hyprland remembers a floating window's size (not its place), a
+            -- tiled one's tile
+            if fs == 0 then
+                if w.floating then w.floating_size = w.size else w.saved = { at = w.at, size = w.size } end
+            end
             w.fullscreen = mode
-            local m = w.monitor or {}
-            w.at, w.size = { x = m.x or 0, y = m.y or 0 }, { x = m.width or 0, y = m.height or 0 }
+            if mode == 1 then
+                w.at, w.size = { x = area.x, y = area.y }, { x = area.w, y = area.h }
+            else
+                w.at, w.size = { x = m.x or 0, y = m.y or 0 }, { x = m.width or 0, y = m.height or 0 }
+            end
         else
             w.fullscreen = 0
-            if w.saved then w.at, w.size, w.saved = w.saved.at, w.saved.size, nil end
+            if w.floating then
+                -- back at that size, in the middle of the screen
+                local s = w.floating_size or w.size
+                w.at, w.size = { x = math.floor(area.x + (area.w - s.x) / 2), y = math.floor(area.y + (area.h - s.y) / 2) }, s
+            elseif w.saved then
+                w.at, w.size, w.saved = w.saved.at, w.saved.size, nil
+            end
         end
         for _, fn in ipairs(H.events["window.fullscreen"] or {}) do fn(w) end
     end
@@ -620,16 +637,29 @@ local function loaded(file)
     end
     return false
 end
-write(plugin_dir .. "/minimize.so", "\127ELF pretend")
-write(plugin_dir .. "/minimize.version", "0.57.1\nold\nsource 1\n")
+write(plugin_dir .. "/minimize-1a.so", "\127ELF pretend")
+write(plugin_dir .. "/minimize.version", "0.57.1\nold\nsource 1a\n")
 load_config({})
-check(not loaded("minimize.so"), "a minimize plugin built for another Hyprland is not loaded")
-write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 1\n")
+check(not loaded("minimize-1a.so") and not loaded("minimize.so"), "a minimize plugin built for another Hyprland is not loaded")
+write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 1a\n")
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
 load_config({})
-check(loaded("minimize.so") and not loaded("hyprbars.so"), "the minimize plugin loads with title bars off too")
-os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+check(loaded("minimize-1a.so") and #H.plugins == 1, "the minimize plugin loads with title bars off too")
+-- (named after its source, so Hyprland swaps it for a new build as it
+-- reloads its settings)
+write(plugin_dir .. "/minimize-2b.so", "\127ELF pretend")
+write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 2b\n")
+load_config({})
+check(loaded("minimize-2b.so") and #H.plugins == 1, "after an update the new build of the minimize plugin is loaded")
+os.remove(plugin_dir .. "/minimize-1a.so")
+os.remove(plugin_dir .. "/minimize-2b.so")
+write(plugin_dir .. "/minimize.so", "\127ELF pretend")
+load_config({})
+check(loaded("minimize.so") and #H.plugins == 1, "a build from before the files were named so still loads")
 os.remove(plugin_dir .. "/minimize.so")
+load_config({})
+check(#H.plugins == 0, "no minimize plugin loaded when its file is missing")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 os.remove(plugin_dir .. "/minimize.version")
 
 local showing = { address = "0xabc", floating = true, workspace = { id = 1, name = "1" } }
@@ -1135,6 +1165,7 @@ do
         for _, x in ipairs(w.tags or {}) do
             if x:match("^kirkshell%-maximized:") then return x end
         end
+        return nil
     end
     local function events(prefix)
         local list = {}
@@ -1170,12 +1201,16 @@ do
     local mon = monitor("eDP-1", "Apple Computer Inc Color LCD")
     local told = {}
     local limits = {}
+    local taken = {}
+    local unmanaged = {} -- X11 menus, tooltips and overlays
     local plugin = {
         set_maximized = function(address, on) told[address] = on end,
         size_limits = function(address)
             local l = limits[address] or { 0, 0, 0, 0 }
             return l[1], l[2], l[3], l[4]
         end,
+        take_maximize_requests = function(address) taken[address] = true end,
+        managed = function(address) return not unmanaged[address] end,
     }
     local kate = window("0xa1", "org.kde.kate", { monitor = mon })
     local fox = window("0xf1", "firefox", { monitor = mon })
@@ -1186,6 +1221,10 @@ do
     check(rule_named("kirkshell-maximize-requests") ~= nil
           and rule_named("kirkshell-maximize-requests").suppress_event == "maximize",
           "with the plugin, Hyprland leaves apps' maximize requests to Kirkshell")
+    check(taken["0xa1"] and taken["0xf1"] and taken["0xb1"],
+          "also those of the windows already open (after an update), which the rule doesn't reach")
+    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and next(told) == nil,
+          "the windows open stay as they are")
 
     -- the maximize button on the title bar (it acts on the active window)
     kirkshell.toggle_maximize()
@@ -1261,6 +1300,20 @@ do
     check(box(old) == before and tagged(old, "kirkshell-maximized"), "X11 app asking again: stays maximized")
     kirkshell.app_maximize("0xb1", false, false)
     check(box(old) == "100,120 800x600" and told["0xb1"] == false, "X11 app asking to restore: restored, and told so")
+    -- an X11 app as big as the screen that wasn't told it is maximized shows
+    -- its maximize button: a click on it maximizes it properly, so it shows
+    -- its restore button, which makes it smaller
+    old.at, old.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    told["0xb1"] = nil
+    kirkshell.app_maximize("0xb1", true, false)
+    check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true and box(old) == "9,39 1422x808",
+          "X11 app as big as the screen asking to be maximized: maximized, and told so (" .. box(old) .. ")")
+    check(record(old) == "kirkshell-maximized:240,142,960,570,9,39,1422,808",
+          "it comes back smaller, in the middle of the screen (" .. tostring(record(old)) .. ")")
+    kirkshell.app_maximize("0xb1", false, false)
+    check(box(old) == "240,142 960x570" and #old.tags == 0 and told["0xb1"] == false,
+          "so its restore button makes it smaller (" .. box(old) .. ")")
+    old.at, old.size = { x = 100, y = 120 }, { x = 800, y = 600 }
 
     -- leaving full screen, some apps ask to be maximized again: not a click
     fox.fullscreen = 2
@@ -1282,11 +1335,32 @@ do
     kirkshell.toggle_maximize("0xf1")
 
     -- the panel's menu on a full screen window: out of full screen, then maximized
-    fox.fullscreen = 2
-    fox.saved = { at = { x = 100, y = 120 }, size = { x = 800, y = 600 } }
+    fox.fullscreen, fox.floating_size = 2, { x = 800, y = 600 }
     kirkshell.toggle_maximize("0xf1")
     check(fox.fullscreen == 0 and box(fox) == "9,9 1422x838", "Maximize on a full screen window (" .. box(fox) .. ")")
     kirkshell.toggle_maximize("0xf1")
+    check(box(fox) == "320,128 800x600", "and restore: its size from before full screen (" .. box(fox) .. ")")
+    fox.at = { x = 100, y = 120 }
+
+    -- a maximized window coming back from full screen (Hyprland puts it in
+    -- the middle of the screen) is maximized where it was
+    kirkshell.toggle_maximize("0xa1")
+    hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "set" }))
+    hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "unset" }))
+    run_timers()
+    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "back from full screen: maximized where it was (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 800x600", "and restores as before (" .. box(kate) .. ")")
+    -- the same for one moved a little some other way
+    kirkshell.toggle_maximize("0xa1")
+    kate.at = { x = 12, y = 41 }
+    fire("monitor.layout_changed")
+    run_timers()
+    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "a maximized window moved a little is put back (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    kate.floating_size = nil
 
     -- an X11 app asking to be maximized as it opens
     kirkshell.app_maximize("0xb1", true, true)
@@ -1366,15 +1440,81 @@ do
     kate.at, kate.size, kate.saved = { x = 100, y = 120 }, { x = 800, y = 600 }, nil
 
     -- maximized by Hyprland (from before, or a key of your own): made
-    -- Kirkshell's maximize, and restores to where it was
-    kate.saved = { at = { x = 100, y = 120 }, size = { x = 800, y = 600 } }
+    -- Kirkshell's maximize, and restores to its size from before (in the
+    -- middle of the screen, where Hyprland puts it)
+    kate.floating_size = { x = 800, y = 600 }
     kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
     fire("config.reloaded")
     run_timers()
     check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
           "a window Hyprland maximized becomes Kirkshell's maximize (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
-    check(box(kate) == "100,120 800x600", "and restores to where it was")
+    check(box(kate) == "320,128 800x600", "and restores to its size from before (" .. box(kate) .. ")")
+    -- one that was as big as the screen (not a click: it stays maximized)
+    kate.floating_size = { x = 1422, y = 808 }
+    kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
+    fire("config.reloaded")
+    run_timers()
+    check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "one Hyprland maximized from as big as the screen stays maximized (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "240,142 960x570", "and restores smaller (" .. box(kate) .. ")")
+    kate.at, kate.size, kate.floating_size = { x = 100, y = 120 }, { x = 800, y = 600 }, nil
+
+    -- a window that opens as big as the screen opens maximized (Chrome
+    -- remembering its size): its own button then makes it smaller
+    local chrome = window("0xc1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    table.insert(state.windows, chrome)
+    H.dispatched = {}
+    fire("window.open", chrome)
+    check(tagged(chrome, "kirkshell-maximized") and box(chrome) == "9,9 1422x838",
+          "a window opening as big as the screen is maximized (" .. box(chrome) .. ")")
+    check(events("kirkshell-maximized,0xc1,1")[1] ~= nil, "and the panel's menu says so")
+    kirkshell.app_maximize("0xc1", nil, false)
+    check(box(chrome) == "240,142 960x570" and #chrome.tags == 0, "its own button makes it smaller (" .. box(chrome) .. ")")
+    -- an X11 app too, and it is told, so it shows its restore button
+    local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                      size = { x = 1422, y = 808 } })
+    table.insert(state.windows, electron)
+    fire("window.open", electron)
+    check(tagged(electron, "kirkshell-maximized") and told["0xc2"] == true,
+          "an X11 app opening as big as the screen: maximized, and told so")
+    kirkshell.app_maximize("0xc2", false, false)
+    check(box(electron) == "240,142 960x570" and told["0xc2"] == false,
+          "and its restore button makes it smaller (" .. box(electron) .. ")")
+    -- but not X11 menus or overlays, games as big as the whole screen,
+    -- smaller windows, tiled ones or minimized ones
+    local overlay = window("0xc3", "electron-app", { monitor = mon, xwayland = true, at = { x = 0, y = 0 },
+                                                     size = { x = 1440, y = 856 } })
+    unmanaged["0xc3"] = true
+    local game = window("0xc4", "steam_app_42", { monitor = mon, xwayland = true, at = { x = 0, y = 0 },
+                                                  size = { x = 1440, y = 900 } })
+    local small = window("0xc5", "org.kde.kate", { monitor = mon })
+    local tiled = window("0xc6", "org.kde.kate", { monitor = mon, floating = false, at = { x = 9, y = 39 },
+                                                   size = { x = 1422, y = 808 } })
+    local hidden = window("0xc7", "org.kde.kate", { monitor = mon, at = { x = 9, y = 39 }, size = { x = 1422, y = 808 },
+                                                    workspace = { id = -98, name = "special:minimized", special = true } })
+    for _, w in ipairs({ overlay, game, small, tiled, hidden }) do
+        fire("window.open", w)
+        check(#w.tags == 0 and told[w.address] == nil, "left as it is as it opens: " .. w.address .. " " .. box(w))
+    end
+    check(box(game) == "0,0 1440x900", "a game as big as the whole screen stays so")
+
+    -- after an update the plugin is loaded with windows open: those as big
+    -- as the screen are maximized, X11 apps maximized before are told
+    local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                     size = { x = 1422, y = 808 },
+                                                     tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,39,1422,808" } })
+    local windows_before = state.windows
+    state.windows = { kate, fox, old, big, was_max }
+    for k in pairs(told) do told[k] = nil end
+    load_config(state)
+    check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838",
+          "as the plugin loads, a window open as big as the screen is maximized (" .. box(big) .. ")")
+    check(told["0xd2"] == true and box(was_max) == "9,39 1422x808", "and an X11 app maximized before is told so")
+    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
+    state.windows = windows_before
 
     -- edge to edge: no gap, no border, square corners
     write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "floatingMaximized": false }')
@@ -1403,7 +1543,31 @@ do
           "without the plugin: an app maximizing itself is maximized by Kirkshell (" .. box(fox) .. ")")
     hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
     run_timers()
-    check(fox.fullscreen == 0 and box(fox) == "100,120 800x600" and #fox.tags == 0, "and restored by it again")
+    -- (Hyprland has put it in the middle of the screen by then)
+    check(fox.fullscreen == 0 and box(fox) == "320,128 800x600" and #fox.tags == 0,
+          "and restored by it again, to its size from before (" .. box(fox) .. ")")
+    -- a click on the restore button of an app as big as the screen that
+    -- isn't maximized (Chrome opened that big before Kirkshell did this)
+    fox.at, fox.size, fox.floating_size = { x = 9, y = 9 }, { x = 1422, y = 838 }, nil
+    hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
+    run_timers()
+    check(fox.fullscreen == 0 and box(fox) == "240,142 960x570" and #fox.tags == 0,
+          "without the plugin: an app's button on a window as big as the screen makes it smaller (" .. box(fox) .. ")")
+    -- but an app asking to be maximized as it opens is maximized
+    local opening = window("0xc8", "chromium", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    table.insert(state.windows, opening)
+    hl.dispatch(hl.dsp.window.fullscreen({ window = opening, mode = "maximized", action = "toggle" }))
+    run_timers()
+    fire("window.open", opening)
+    check(opening.fullscreen == 0 and box(opening) == "9,9 1422x838" and tagged(opening, "kirkshell-maximized"),
+          "without the plugin: an app asking to be maximized as it opens is maximized (" .. box(opening) .. ")")
+    -- an X11 window opening as big as the screen: without the plugin it
+    -- can't be told from a menu or overlay, so it is left as it is
+    local x11 = window("0xc9", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                 size = { x = 1422, y = 808 } })
+    table.insert(state.windows, x11)
+    fire("window.open", x11)
+    check(#x11.tags == 0 and box(x11) == "9,39 1422x808", "without the plugin: an X11 window opening big is left as it is")
 
     -- tiling mode: apps' requests ignored as they open, their button works
     write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true }')
