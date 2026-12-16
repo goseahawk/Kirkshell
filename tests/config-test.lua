@@ -1238,13 +1238,13 @@ do
           "maximize: tagged, with where it was")
     check(kirkshell.is_maximized(kate), "maximize: the window counts as maximized")
     check(events("kirkshell-maximized,0xa1,1")[1] ~= nil, "maximize: the panel is told (for its menu)")
-    check(told["0xa1"] == true, "maximize: the app is told, so its own button shows it (Wayland apps too)")
+    check(told["0xa1"] == nil, "a Wayland app is not told (Hyprland says it always is)")
     local f = kirkshell.frame_of(kate)
     check(f.top == 31 and f.side == 1 and f.radius == 8, "a maximized window keeps its frame and round corners")
     H.dispatched = {}
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 800x600" and #kate.tags == 0, "maximize again: back where it was (" .. box(kate) .. ")")
-    check(events("kirkshell-maximized,0xa1,0")[1] ~= nil and told["0xa1"] == false, "restore: the panel and the app are told")
+    check(events("kirkshell-maximized,0xa1,0")[1] ~= nil, "restore: the panel is told")
     check(not kirkshell.is_maximized(kate), "restore: not maximized")
 
     -- Meta+F (and Meta+PageUp) do the same as the button
@@ -1256,59 +1256,47 @@ do
         check(box(kate) == "100,120 800x600" and #kate.tags == 0, key .. " again: back where it was (" .. box(kate) .. ")")
     end
 
-    -- Firefox's own maximize button (it has no Kirkshell title bar): the
-    -- plugin passes on what it asks for (Wayland apps too), and it is told
+    -- Firefox's own maximize button (it has no Kirkshell title bar): its
+    -- request comes from the plugin, as a click (no state, from Wayland)
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "9,9 1422x838", "an app's own maximize button maximizes it (no title bar: up to the gap) (" .. box(fox) .. ")")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and again restores it")
+    -- a Wayland app asking to be maximized (its button asks to restore, as
+    -- it is told it always is maximized): maximized, and it stays so if it
+    -- asks again
     kirkshell.app_maximize("0xf1", true, false)
-    check(box(fox) == "9,9 1422x838" and told["0xf1"] == true,
-          "an app's own maximize button maximizes it (no title bar: up to the gap), and it is told (" .. box(fox) .. ")")
+    check(box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"), "an app asking to be maximized is maximized")
     kirkshell.app_maximize("0xf1", true, false)
     check(box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"), "asking again: stays maximized")
-    kirkshell.app_maximize("0xf1", false, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0 and told["0xf1"] == false,
-          "its restore button restores it, and it is told")
-    kirkshell.app_maximize("0xf1", false, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "asking again: stays as it is")
-    -- an older build of the plugin sends no state for Wayland apps (Hyprland
-    -- tells them they are always maximized): each request is a click
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "9,9 1422x838", "no state: a click maximizes it (" .. box(fox) .. ")")
-    kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and another restores it")
+    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and a click on its button restores it")
+    check(told["0xf1"] == nil, "a Wayland app is never told")
 
     -- an app that doesn't take exactly the size it is given (Chrome) still
     -- counts as maximized, so its button restores it
-    kirkshell.app_maximize("0xf1", true, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     fox.size = { x = 1416, y = 832 }
     kirkshell.refit_maximized()
     check(tagged(fox, "kirkshell-maximized"), "a few pixels off the maximized size: still maximized")
-    kirkshell.app_maximize("0xf1", false, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "100,120 800x600" and #fox.tags == 0, "a few pixels off: its button restores it (" .. box(fox) .. ")")
     -- moved or resized by more than that: an ordinary window again
-    kirkshell.app_maximize("0xf1", true, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     fox.size = { x = 1200, y = 700 }
-    told["0xf1"] = nil
     kirkshell.refit_maximized()
-    check(#fox.tags == 0 and told["0xf1"] == false, "made much smaller by the app: not maximized any more, and told so")
+    check(#fox.tags == 0, "made much smaller by the app: not maximized any more")
 
-    -- an app as big as the screen that isn't maximized (Chrome remembering
-    -- its size) shows its maximize button: a click on it maximizes it
-    -- properly, so it shows its restore button, which makes it smaller, to
-    -- the middle of the screen
-    fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
-    told["0xf1"] = nil
-    kirkshell.app_maximize("0xf1", true, false)
-    check(tagged(fox, "kirkshell-maximized") and told["0xf1"] == true and box(fox) == "9,9 1422x838",
-          "full size, not maximized: its maximize button maximizes it properly (" .. box(fox) .. ")")
-    kirkshell.app_maximize("0xf1", false, false)
-    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "and its restore button makes it smaller (" .. box(fox) .. ")")
-    kirkshell.app_maximize("0xf1", true, false)
-    check(tagged(fox, "kirkshell-maximized") and box(fox) == "9,9 1422x838", "and maximizes it again")
-    kirkshell.app_maximize("0xf1", false, false)
-    check(box(fox) == "240,142 960x570", "and back to the smaller size")
-    -- (with no state, from an older plugin, a click makes it smaller at once)
+    -- an app that opens as big as the screen without being maximized (Chrome
+    -- remembering it was maximized): its button makes it smaller, to the
+    -- middle of the screen
     fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "no state, full size: a click makes it smaller (" .. box(fox) .. ")")
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "full size, not maximized: its button makes it smaller (" .. box(fox) .. ")")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(tagged(fox, "kirkshell-maximized") and box(fox) == "9,9 1422x838", "and maximizes it again")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570", "and back to the smaller size")
     -- the title bar button on a full-size window does the same
     kate.at, kate.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
     kirkshell.toggle_maximize("0xa1")
@@ -1319,7 +1307,7 @@ do
     check(box(fox) == "240,142 960x570" and #fox.tags == 0, "nearly full size: the button makes it smaller (" .. box(fox) .. ")")
     fox.tags = { "kirkshell-maximized", "kirkshell-maximized:9,9,1422,838,9,9,1422,838" }
     fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
-    kirkshell.app_maximize("0xf1", false, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "240,142 960x570" and #fox.tags == 0, "maximized from full size before: restored smaller (" .. box(fox) .. ")")
     fox.at, fox.size = { x = 100, y = 120 }, { x = 800, y = 600 }
     kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
@@ -1352,9 +1340,9 @@ do
     fire("window.fullscreen", fox)
     fox.fullscreen = 0
     fire("window.fullscreen", fox)
-    kirkshell.app_maximize("0xf1", true, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     check(#fox.tags == 0 and box(fox) == "100,120 800x600", "an app's request right after leaving full screen is ignored")
-    kirkshell.app_maximize("0xf1", true, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     check(tagged(fox, "kirkshell-maximized"), "the next click on its button works")
     kirkshell.toggle_maximize("0xf1")
     fox.fullscreen = 2
@@ -1362,7 +1350,7 @@ do
     fox.fullscreen = 0
     fire("window.fullscreen", fox)
     run_timers()
-    kirkshell.app_maximize("0xf1", true, false)
+    kirkshell.app_maximize("0xf1", nil, false)
     check(tagged(fox, "kirkshell-maximized"), "a moment after leaving full screen, its button works again")
     kirkshell.toggle_maximize("0xf1")
 
@@ -1494,19 +1482,17 @@ do
     kate.at, kate.size, kate.floating_size = { x = 100, y = 120 }, { x = 800, y = 600 }, nil
 
     -- a window that opens as big as the screen opens maximized (Chrome
-    -- remembering its size), and the app is told, so its own button shows
-    -- that it is and makes it smaller
+    -- remembering its size): its own button then makes it smaller
     local chrome = window("0xc1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
     table.insert(state.windows, chrome)
     H.dispatched = {}
     fire("window.open", chrome)
     check(tagged(chrome, "kirkshell-maximized") and box(chrome) == "9,9 1422x838",
           "a window opening as big as the screen is maximized (" .. box(chrome) .. ")")
-    check(events("kirkshell-maximized,0xc1,1")[1] ~= nil and told["0xc1"] == true, "and the panel's menu and the app know")
-    kirkshell.app_maximize("0xc1", false, false)
-    check(box(chrome) == "240,142 960x570" and #chrome.tags == 0 and told["0xc1"] == false,
-          "its own button makes it smaller (" .. box(chrome) .. ")")
-    -- an X11 app too
+    check(events("kirkshell-maximized,0xc1,1")[1] ~= nil, "and the panel's menu says so")
+    kirkshell.app_maximize("0xc1", nil, false)
+    check(box(chrome) == "240,142 960x570" and #chrome.tags == 0, "its own button makes it smaller (" .. box(chrome) .. ")")
+    -- an X11 app too, and it is told, so it shows its restore button
     local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
                                                       size = { x = 1422, y = 808 } })
     table.insert(state.windows, electron)
@@ -1535,7 +1521,7 @@ do
     check(box(game) == "0,0 1440x900", "a game as big as the whole screen stays so")
 
     -- after an update the plugin is loaded with windows open: those as big
-    -- as the screen are maximized, and apps maximized before are told
+    -- as the screen are maximized, X11 apps maximized before are told
     local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
     local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
                                                      size = { x = 1422, y = 808 },
@@ -1544,8 +1530,8 @@ do
     state.windows = { kate, fox, old, big, was_max }
     for k in pairs(told) do told[k] = nil end
     load_config(state)
-    check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838" and told["0xd1"] == true,
-          "as the plugin loads, a window open as big as the screen is maximized, and told (" .. box(big) .. ")")
+    check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838",
+          "as the plugin loads, a window open as big as the screen is maximized (" .. box(big) .. ")")
     check(told["0xd2"] == true and box(was_max) == "9,39 1422x808", "and an X11 app maximized before is told so")
     check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
     state.windows = windows_before
@@ -1614,13 +1600,12 @@ do
     kirkshell.app_maximize("0xb1", true, false)
     d = dispatched("window.fullscreen")
     check(d and d.args.mode == "maximized", "tiling: an app's own maximize button works")
-    -- (a Wayland app too, and it is told, so its button then restores it)
+    -- (a Wayland app's button: a click each time)
     fox.floating, fox.fullscreen = false, 0
-    told["0xf1"] = nil
-    kirkshell.app_maximize("0xf1", true, false)
-    check(fox.fullscreen == 1 and told["0xf1"] == true, "tiling: a Wayland app's own button maximizes it, and it is told")
-    kirkshell.app_maximize("0xf1", false, false)
-    check(fox.fullscreen == 0 and told["0xf1"] == false, "tiling: and its restore button puts it back, and it is told")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(fox.fullscreen == 1, "tiling: a Wayland app's own button maximizes it")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(fox.fullscreen == 0, "tiling: and puts it back the next time")
     os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
     old.floating, fox.floating = true, true
 end

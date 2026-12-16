@@ -106,13 +106,18 @@ bars, the minimize animation and the lid can only be checked on real hardware.
 - Hyprland's own maximize keeps a window under floating ones yet lets it take
   their clicks, so Kirkshell maximizes floating windows itself (tags
   `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`). Hyprland tells
-  every Wayland app it is maximized, as it maps (so it draws no shadow; the
-  "tiled" states it also sends do that too). Chrome's restore button then
-  works once and never again: it waits to hear it isn't maximized. So the
-  plugin tells Wayland apps the truth as they open, and Kirkshell
-  (`set_maximized`) whenever it changes; the app's request is read from
-  `m_state.requestsMaximize`, as Hyprland's own `stateRequest` is the same
-  for set and unset.
+  every Wayland app it is maximized, as it maps, and must: Hyprland 0.57.2
+  draws a window's whole buffer from the window's corner, ignoring its xdg
+  window geometry (see the FIXME in `src/render/ElementRenderer.cpp`), so an
+  app told it isn't maximized adds room for a shadow (Chrome: 10 px) that
+  shows as a gap inside the border, and the window is cut off on the other
+  side. So Wayland apps are never told the truth; unset_maximized is a click
+  (nil), set_maximized is true (read from `m_state.requestsMaximize`, as
+  Hyprland's own `stateRequest` is the same for both). Chrome's restore
+  button then works once and never again (it remembers it was maximized
+  before and asks for that), so after each unset the plugin sends a
+  configure without MAXIMIZED and, from a `doLater`, one with it: Chrome
+  reads both before drawing and forgets.
 - Hyprland reads window rules (`suppress_event` too) only as a window opens,
   so a rule added by a reload misses the windows already open.
 - A floating window leaving Hyprland's maximize or full screen goes back to

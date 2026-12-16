@@ -12,17 +12,26 @@
 // tells Hyprland to leave apps' own maximize requests alone. This plugin
 // passes those requests on to kirkshell.app_maximize(), also the one an X11
 // app makes as it opens. It gives Kirkshell hl.plugin.kirkshell.set_maximized(),
-// which tells an app whether it is maximized, so its own button shows the
-// right state and asks for the right thing.
+// which tells an X11 app whether it is maximized, so its own button shows the
+// right state.
 //
-// Hyprland on its own tells every Wayland app it is maximized, always (so it
-// draws no shadow; the "tiled" state it also sends does that too). Chrome
-// then shows its restore button on a window of any size, and after one click
-// on it that button does nothing any more: Chrome waits to hear that it is
-// not maximized, which never comes. So this plugin tells a Wayland app the
-// truth as it opens (not maximized, unless it is), and Kirkshell tells it
-// when that changes, as for X11 apps. Its requests then say what it wants:
-// to be maximized or not.
+// Wayland apps are told they are maximized, always, as Hyprland does on its
+// own. It has to: Hyprland 0.57 draws all of a window's picture from the
+// window's corner, and leaves out where the app says its window is inside
+// that picture (xdg-shell's window geometry). An app that isn't maximized
+// leaves room round its window for a shadow (Chrome: 10 px), which then
+// shows as a gap inside the border at the top and left, and the window is
+// cut off at the right and bottom. So a Wayland app's maximize button always
+// shows "restore", and asking to restore only means it was clicked: that is
+// passed on as nil (maximize the window, or make it smaller again). Asking
+// to be maximized is passed on as true.
+//
+// After one click on that button Chrome's would do nothing any more: Chrome
+// remembers it was maximized before it was restored, and asks for that,
+// which it is, until it hears it isn't maximized. So after a click this
+// plugin tells a Wayland app it isn't maximized and, straight after that, it
+// is: both go out together (see remindMaximized()), so the app takes both in
+// before it draws again.
 //
 // Dragging: a window Kirkshell maximized has the tag "kirkshell-maximized",
 // and its size from before in the tag "kirkshell-maximized:dx,dy,w,h,..."
@@ -64,6 +73,7 @@
 #include <hyprland/src/layout/supplementary/DragController.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
@@ -76,6 +86,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -114,25 +125,36 @@ static SP<CXDGToplevelResource> xdgToplevel(const PHLWINDOW& w) {
     return XDG ? XDG->m_toplevel.lock() : nullptr;
 }
 
-// Tell the app whether it is maximized: an X11 app through its window's
-// properties, a Wayland app through its window's state (Hyprland's own call
-// for that does nothing for Wayland apps; it tells them they always are)
+// Tell an X11 app whether it is maximized, through its window's properties
+// (Wayland apps are always told they are: see the top)
 static void tellMaximized(const PHLWINDOW& w, bool on) {
-    if (!w)
-        return;
-    if (w->backend().isX11()) {
+    if (w && w->backend().isX11())
         w->backend().setMaximized(on);
-        return;
-    }
-    if (const auto TOPLEVEL = xdgToplevel(w); TOPLEVEL)
-        TOPLEVEL->setMaximized(on);
 }
 
-// Is the window maximized now: by Kirkshell (its tag), or by Hyprland (a tiled
-// window, or one Kirkshell hasn't turned into its own maximize yet)?
-static bool isMaximizedNow(const PHLWINDOW& w) {
-    return (w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged(MAXIMIZED_TAG, true)) ||
-        Fullscreen::controller()->getFullscreenModes(w).internal == Fullscreen::FSMODE_MAXIMIZED;
+// Reminders still to go out (taken back if the plugin is unloaded first)
+static std::vector<uint64_t> g_reminders;
+
+// Tell a Wayland app it isn't maximized and then that it is, so Chrome
+// forgets that it was maximized before (see the top). Hyprland sends what it
+// has to tell an app once it is done with what it is doing, in turn: first
+// "not maximized" (with the window's new size, once Kirkshell has changed
+// it), then this plugin's turn comes, and "maximized" goes out right after.
+// (Both at once would tell the app nothing: Hyprland only sends how things
+// end up.)
+static void remindMaximized(const PHLWINDOW& w) {
+    const auto TOPLEVEL = xdgToplevel(w);
+    if (!TOPLEVEL)
+        return;
+    TOPLEVEL->setMaximized(false);
+    const WP<CXDGToplevelResource> REF = TOPLEVEL;
+    const auto                     SEQ = std::make_shared<uint64_t>(0);
+    *SEQ                               = g_pEventLoopManager->doLater([REF, SEQ] {
+        std::erase(g_reminders, *SEQ);
+        if (const auto LATER = REF.lock(); LATER)
+            LATER->setMaximized(true);
+    });
+    g_reminders.push_back(*SEQ);
 }
 
 // The windows listened to
@@ -166,16 +188,20 @@ static void watch(PHLWINDOW window) {
                                  Event::bus()->m_events.window.minimize.emit(WINDOW, request.minimized.value());
 
                              if (request.maximized.has_value() && validMapped(WINDOW) && maximizeLeftToKirkshell(WINDOW)) {
-                                 // An X11 app says what it wants. For a Wayland app Hyprland
-                                 // passes on the opposite of its own maximize, whatever the app
-                                 // asked, so that is read from the app's request itself (still
-                                 // there while Hyprland passes it on).
-                                 std::optional<bool> want;
-                                 if (WINDOW->backend().isX11())
-                                     want = request.maximized.value();
-                                 else if (const auto TOPLEVEL = xdgToplevel(WINDOW); TOPLEVEL)
-                                     want = TOPLEVEL->m_state.requestsMaximize;
-                                 askKirkshell(WINDOW, want, false);
+                                 if (WINDOW->backend().isX11()) {
+                                     // an X11 app says what it wants
+                                     askKirkshell(WINDOW, request.maximized.value(), false);
+                                     return;
+                                 }
+                                 // For a Wayland app Hyprland passes on the opposite of its own
+                                 // maximize, whatever the app asked, so that is read from the
+                                 // app's request itself (still there while Hyprland passes it
+                                 // on). Asking to restore is a click (see the top).
+                                 const auto TOPLEVEL = xdgToplevel(WINDOW);
+                                 const bool CLICK    = !TOPLEVEL || TOPLEVEL->m_state.requestsMaximize != true;
+                                 askKirkshell(WINDOW, CLICK ? std::nullopt : std::optional<bool>{true}, false);
+                                 if (CLICK)
+                                     remindMaximized(WINDOW);
                              }
                          })});
 }
@@ -190,7 +216,8 @@ static PHLWINDOW windowByAddress(const char* address) {
     return nullptr;
 }
 
-// hl.plugin.kirkshell.set_maximized("0x...", true): tells the app
+// hl.plugin.kirkshell.set_maximized("0x...", true): tells an X11 app (a
+// Wayland app is always told it is maximized)
 static int luaSetMaximized(lua_State* L) {
     const auto WINDOW = windowByAddress(lua_tostring(L, 1));
     if (WINDOW && validMapped(WINDOW))
@@ -348,10 +375,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
         watch(w);
-        // Hyprland has just told a Wayland app it is maximized (it tells them
-        // all): the truth instead
-        if (!w->backend().isX11())
-            tellMaximized(w, isMaximizedNow(w));
         // asked to be maximized before it opened: Hyprland drops that, so pass it on
         // once the window is open
         const auto& PENDING = w->fullscreenPolicy().pendingClientRequest();
@@ -370,14 +393,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || (GONE && x.lock() == GONE); });
     });
 
-    // windows that were open before the plugin was loaded (Wayland apps told
-    // the truth, as those that open from now on)
+    // windows that were open before the plugin was loaded (Wayland apps that
+    // an earlier build told they weren't maximized are told they are again)
     for (const auto& w : Desktop::windowState()->windows()) {
         if (!validMapped(w))
             continue;
         watch(w);
-        if (!w->backend().isX11())
-            tellMaximized(w, isMaximizedNow(w));
+        if (const auto TOPLEVEL = xdgToplevel(w); TOPLEVEL)
+            TOPLEVEL->setMaximized(true);
     }
 
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "set_maximized", ::luaSetMaximized);
@@ -386,7 +409,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "managed", ::luaManaged);
     hookDrags();
 
-    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves, and maximized windows come back to their size when dragged", "Kirkshell", "2.2"};
+    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves, and maximized windows come back to their size when dragged", "Kirkshell", "2.3"};
 }
 
 // Unloaded (after an update, the new one is loaded next): nothing of this
@@ -400,4 +423,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_onDestroy.reset();
     g_watched.clear();
     g_openMaximized.clear();
+    for (const auto SEQ : g_reminders)
+        g_pEventLoopManager->removeDoLater(SEQ);
+    g_reminders.clear();
 }
