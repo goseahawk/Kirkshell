@@ -16,6 +16,7 @@ import qs.switcher
 import qs.wallpaper
 import qs.settings
 import qs.effects
+import qs.overview
 import qs.auth
 
 // Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
@@ -41,6 +42,12 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         MinimizeOverlay {}
+    }
+
+    // all the windows side by side (swipe up with three or four fingers)
+    Variants {
+        model: Quickshell.screens
+        OverviewWindow {}
     }
 
     // How Qt and KDE apps look when Plasma isn't installed
@@ -157,6 +164,9 @@ ShellRoot {
         function clipboard(): void { Ui.openFromShortcut("clipboard", "right"); }
         function notifications(): void { Ui.openFromShortcut("notifications", "right"); }
         function closePopups(): void { Ui.close(); }
+        // the window overview (Kirkshell's Hyprland config sends where the
+        // windows are)
+        function overview(): void { Ui.hypr("kirkshell.overview()"); }
         // Alt+Tab, for scripts
         function switcher(): void { Switcher.next(); }
         function switcherAccept(): void { Switcher.accept(); }

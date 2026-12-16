@@ -28,6 +28,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `notifications/`, `osd/`, `popups/`, `auth/` (admin password prompt).
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
   `bin/kirkshell-titlebars` for their Hyprland version.
+- `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
+  `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
+  send the shell how far the fingers have gone (and Meta+W a toggle), with
+  where the windows are; the shell draws pictures of the windows moving
+  into rows (`layout.js`) over a copy of the wallpaper.
 - `tray/xembed-tray.c`: bridges old X11 (XEmbed) tray icons to the panel's
   StatusNotifierItem tray. Built on the user's machine by
   `bin/kirkshell-xembed-tray` (rebuilt when the source changes) and run by
@@ -60,6 +65,7 @@ lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
 bash tests/idle-test.sh
 bash tests/titlebars-test.sh
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -113,3 +119,14 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   source, so a reload unloads the old one and loads the new one.
 - `Hyprland --verify-config` crashes on the way out if the config made a
   timer: only make one once Hyprland runs (it has screens).
+- `hl.gesture` takes `action = { start, update, finish }` (each gets
+  `delta`, `time_ms`; `finish` gets `cancelled`); once a swipe has matched a
+  gesture, every later movement goes to it, whichever way. "up" and "down"
+  can share a finger count with "horizontal", but not with "vertical".
+- A window picture (ScreencopyView of a toplevel) is the window's content
+  only: no title bar, border, shadow or rounded corners. It takes a frame or
+  two to arrive.
+- Arch's Qt logs to the journal when stderr is not a terminal; set
+  `QT_FORCE_STDERR_LOGGING=1` to see `console.warn` in tests. In a container,
+  run a copy of `sway` (the installed one has file capabilities, which the
+  container refuses).

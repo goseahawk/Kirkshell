@@ -1,6 +1,6 @@
 #!/bin/bash
 # kirkshell: small helper for the Kirkshell desktop.
-#   kirkshell lock | logout | launcher | restart | reload
+#   kirkshell lock | logout | launcher | overview | restart | reload
 #   kirkshell screenshot region|window|screen
 #   kirkshell brightness up|down     kirkshell kbd-brightness up|down
 #   kirkshell settings [PAGE]  (displays, sound, network, bluetooth, power,
@@ -265,7 +265,7 @@ case $1 in
         ipc lock unlock ;;
     logout)
         ipc session logout ;;
-    launcher|search|clipboard|notifications)
+    launcher|search|clipboard|notifications|overview)
         ipc shell "$1" ;;
     screenshot)
         screenshot "$2" ;;

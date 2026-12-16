@@ -113,6 +113,14 @@ instead.
   A window that opens as big as the screen opens maximized, and one that
   fills the screen counts as maximized, so its button makes it smaller: back
   to its own size, or to the middle of the screen if it was never smaller.
+- Swipe up with three or four fingers on the touchpad to see all your
+  windows side by side. They follow your fingers, so you can stop halfway or
+  go back. Click a window to bring it to the front; swipe down, press Esc or
+  click the background to put them all back. Arrow keys and Enter pick a
+  window too, and the middle button closes one. Meta+W (or the Mission
+  Control key on an Apple keyboard) does the same as the swipe. Each screen
+  shows the windows of its own desktop. Swiping sideways still switches
+  desktops.
 - Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
   notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
@@ -159,6 +167,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Meta+Page Up | Maximize the window |
 | Meta+Page Down | Minimize the window |
 | Meta+D | Show the desktop |
+| Meta+W | See all windows side by side (or swipe up with three or four fingers) |
 | Meta+F | Tile the window, or float it again |
 | Meta+Shift+F | Full screen |
 | Meta+J | Split the tiles the other way |
@@ -389,6 +398,10 @@ closed. Make it again the same way and copy your changes over.
   run `systemctl --user status kirkshell-lid` (it should say "active") and
   `systemd-inhibit --list` (Kirkshell should be listed with
   "handle-lid-switch").
+- Swiping up with three or four fingers doesn't show your windows: try
+  Meta+W. If Meta+W works, run `kirkshell check` and read what it says; if
+  neither works, run `kirkshell restart`. Windows that show only their app's
+  icon instead of what is in them: report which apps they are.
 - To see what the panel reported: `journalctl --user -u kirkshell-shell`.
 
 ## Tested
@@ -407,11 +420,15 @@ Dolphin's colors and icons in light and dark mode without Plasma, and the
 panel, launcher, pop-ups, lock screen, log out screen, desktop icons, drag and
 drop, the password prompt (with a pretend request), older apps' tray icons and
 Kirkshell Settings in a test session with pretend screens, touchpads, mice,
-keyboards and Bluetooth devices, and waking up with a USB keyboard on the USB
-devices of a pretend MacBook Air. It has not yet been run on a real computer
+keyboards and Bluetooth devices, the window overview in that session (opening
+and closing, following a pretend swipe, a quick flick, the pointer, clicks;
+pretend windows, so no pictures of them), and waking up with a USB keyboard
+on the USB devices of a pretend MacBook Air. It has not yet been run on a real computer
 (the Meta key, title bars on windows, apps minimizing and maximizing
 themselves, an update loading the new part for apps' own buttons without
 logging out, clicking a window behind a maximized one, the minimize animation,
-older apps' tray icons, the lid and staying awake with it closed, waking up
+older apps' tray icons, the window overview with a real touchpad and the
+pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and
+staying awake with it closed, waking up
 with a keyboard, a real password request, real screens and touchpads
 included), so please report what you find.

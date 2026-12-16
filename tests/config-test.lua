@@ -144,7 +144,7 @@ local function new_hl(state)
     hl.config = function(t) table.insert(H.config, t) end
     hl.monitor = function(t) table.insert(H.monitors, t) end
     hl.window_rule = function(t) table.insert(H.window_rules, t); return t end
-    hl.layer_rule = function(t) return t end
+    hl.layer_rule = function(t) table.insert(H.layer_rules, t); return t end
     hl.workspace_rule = function(t) return t end
     hl.bind = function(keys, fn, opts) H.binds[keys] = { fn = fn, opts = opts } end
     hl.unbind = function() end
@@ -168,7 +168,7 @@ local function new_hl(state)
         return list
     end
     hl.get_devices = function() return state.devices or {} end
-    hl.gesture = function() end
+    hl.gesture = function(t) table.insert(H.gestures, t) end
     hl.curve = function() end
     hl.animation = function() end
     hl.exec_cmd = function(cmd) table.insert(H.exec, cmd) end
@@ -209,7 +209,7 @@ end
 -- Load the whole config the way Hyprland does: a fresh state each time.
 local function load_config(state)
     H = { config = {}, monitors = {}, window_rules = {}, binds = {}, events = {}, devices = {},
-          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {} }
+          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {}, gestures = {}, layer_rules = {} }
     for name in pairs(package.loaded) do
         if name:match("^kirkshell") or name:match("hyprland$") then package.loaded[name] = nil end
     end
@@ -1582,6 +1582,96 @@ do
     check(d and d.args.mode == "maximized", "tiling: an app's own maximize button works")
     os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
     old.floating = true
+end
+
+-- The window overview ------------------------------------------------------------
+do
+    local function events(prefix)
+        local list = {}
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == "event" and tostring(d.args):sub(1, #prefix) == prefix then table.insert(list, d.args) end
+        end
+        return list
+    end
+    local function gesture(fingers, direction)
+        for _, g in ipairs(H.gestures) do
+            if g.fingers == fingers and g.direction == direction then return g end
+        end
+    end
+    local left = monitor("DP-1", "Dell", true, { active_workspace = { id = 1 } })
+    local right = monitor("DP-2", "LG", true, { x = 1440, active_workspace = { id = 2 } })
+    local function window(address, mon, ws, extra)
+        local w = { address = address, class = "app", floating = true, fullscreen = 0, pinned = false, mapped = true,
+                    hidden = false, at = { x = 100, y = 120 }, size = { x = 800, y = 600 }, monitor = mon,
+                    workspace = { id = ws } }
+        for k, v in pairs(extra or {}) do w[k] = v end
+        return w
+    end
+    local full = window("0xc1", left, 1, { fullscreen = 2, at = { x = 0, y = 0 }, size = { x = 1440, y = 900 } })
+    local float = window("0xc2", left, 1)
+    local tiled = window("0xc3", left, 1, { floating = false, at = { x = 8, y = 8.4 }, size = { x = 700, y = 840 } })
+    local other = window("0xc4", left, 3)
+    local minimized = window("0xc5", left, -98)
+    local hidden = window("0xc6", left, 1, { hidden = true })
+    local closing = window("0xc8", left, 1, { mapped = false })
+    local there = window("0xc7", right, 2, { at = { x = 1600, y = 50 } })
+    -- (Hyprland's own maximize: drawn with the tiled windows)
+    local maxed = window("0xc9", left, 1, { floating = false, fullscreen = 1, at = { x = 0, y = 0 }, size = { x = 1440, y = 856 } })
+    load_config({ live = true, monitors = { left, right },
+                  windows = { full, float, tiled, other, minimized, hidden, closing, there, maxed } })
+
+    for _, n in ipairs({ 3, 4 }) do
+        for _, dir in ipairs({ "up", "down" }) do
+            local g = gesture(n, dir)
+            check(g and type(g.action) == "table" and g.action.start and g.action.update and g.action.finish,
+                  string.format("%d fingers %s: the overview follows the fingers", n, dir))
+        end
+        local h = gesture(n, "horizontal")
+        check(h and h.action == "workspace", n .. " fingers sideways still switch desktops")
+    end
+
+    local overlay
+    for _, r in ipairs(H.layer_rules) do
+        if r.match and r.match.namespace == "^kirkshell-overview$" then overlay = r end
+    end
+    check(overlay and overlay.no_anim == true, "the overview shows up and goes away without Hyprland's fade")
+
+    local list = "0xc3:DP-1:8:8:700:840;0xc9:DP-1:0:0:1440:856;0xc2:DP-1:100:120:800:600;0xc7:DP-2:1600:50:800:600;"
+        .. "0xc1:DP-1:0:0:1440:900"
+    check(kirkshell.overview_windows() == list,
+          "the windows of each screen's desktop, bottom to top (" .. kirkshell.overview_windows() .. ")")
+
+    H.dispatched = {}
+    local up = gesture(3, "up").action
+    up.start({ phase = "start", direction = "UP", delta = { x = 0, y = -6 }, time_ms = 1000 })
+    up.update({ phase = "update", direction = "UP", delta = { x = 1, y = -6 }, time_ms = 1000 })
+    up.update({ phase = "update", direction = "UP", delta = { x = 0, y = -10.4 }, time_ms = 1008 })
+    up.finish({ phase = "end", direction = "UP", cancelled = false, time_ms = 1020 })
+    local ev = events("kirkshell-overview,")
+    check(#ev == 4 and ev[1] == "kirkshell-overview,up," .. list, "a swipe up starts with where the windows are")
+    check(ev[2] == "kirkshell-overview,move,-6,1000" and ev[3] == "kirkshell-overview,move,-16,1008",
+          "then how far the fingers have gone, and when (" .. tostring(ev[3]) .. ")")
+    check(ev[4] == "kirkshell-overview,end,done,1020", "and when they are lifted")
+
+    H.dispatched = {}
+    local down = gesture(4, "down").action
+    down.start({ delta = { x = 0, y = 7 }, time_ms = 2000 })
+    down.update({ delta = { x = 0, y = 7 }, time_ms = 2000 })
+    down.finish({ cancelled = true, time_ms = 2010 })
+    ev = events("kirkshell-overview,")
+    check(#ev == 3 and ev[1] == "kirkshell-overview,down," .. list and ev[2] == "kirkshell-overview,move,7,2000"
+          and ev[3] == "kirkshell-overview,end,cancel,2010", "a swipe down, counted from its own start")
+
+    H.dispatched = {}
+    local bind = H.binds["SUPER + W"]
+    local r = bind and bind.fn()
+    ev = events("kirkshell-overview,")
+    check(#ev == 1 and ev[1] == "kirkshell-overview,toggle," .. list and r and r.dsp == "no_op",
+          "Meta+W opens or closes it, with where the windows are")
+    check(H.binds["XF86LaunchA"] ~= nil, "so does the Mission Control key")
+
+    load_config({ live = true, monitors = { left }, windows = {} })
+    check(kirkshell.overview_windows() == "", "no windows: an empty list")
 end
 
 -- JSON writing --------------------------------------------------------------------
