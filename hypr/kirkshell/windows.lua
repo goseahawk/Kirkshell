@@ -421,11 +421,12 @@ local function write_record(win, rec, box, mon)
     tag(win, "+" .. new)
 end
 
--- X11 apps are told whether they are maximized, so their own maximize button
--- shows it (Hyprland tells Wayland apps they always are)
+-- Apps are told whether they are maximized, so their own maximize button
+-- shows it and asks for the right thing (with the plugin; without it,
+-- Hyprland tells Wayland apps they always are)
 local function tell_app(win, on)
     local set = plugin_fn("set_maximized")
-    if set and win.xwayland then pcall(set, win.address, on) end
+    if set then pcall(set, win.address, on) end
 end
 
 -- (so the panel's menu says "Maximize" or "Restore Size")
@@ -532,10 +533,10 @@ local function restore(win)
     if box then place(win, box) end
 end
 
--- Some apps ask to be maximized again right after they leave full screen (as
--- Hyprland tells them they are maximized). That is no click on their
--- maximize button, so for a moment it is ignored, as Hyprland does for tiled
--- windows.
+-- Some apps ask to be maximized again right after they leave full screen
+-- (without the plugin, Hyprland tells Wayland apps they always are). That is
+-- no click on their maximize button, so for a moment it is ignored, as
+-- Hyprland does for tiled windows.
 local echoes = {} -- address -> while that may still come
 local function expect_echo(address)
     local token = {}
@@ -593,10 +594,10 @@ function K.toggle_maximize(address)
 end
 
 -- An app asked to be maximized, or not (passed on by the kirkshell-minimize
--- plugin). "want" is true or false from X11 apps, and nil from Wayland apps:
--- Hyprland tells those they are always maximized, so their maximize button
--- always asks to restore, which only means it was clicked. "initial": it
--- asked as it opened.
+-- plugin). "want" is true or false. An older build of the plugin sends nil
+-- for Wayland apps: Hyprland tells those they are always maximized, so their
+-- maximize button always asks to restore, which only means it was clicked.
+-- "initial": it asked as it opened.
 function K.app_maximize(address, want, initial)
     local win = K.window_by_address(address)
     if not win or (win.fullscreen or 0) == 2 then return noop() end
@@ -607,7 +608,7 @@ function K.app_maximize(address, want, initial)
     if want == nil then want = not on end
     if want == on then
         if want and win.floating and not K.is_maximized(win) then
-            -- an X11 app asking to be maximized while it fills the screen
+            -- an app asking to be maximized while it fills the screen
             -- already: maximized properly, so it shows its restore button
             maximize(win)
         else
@@ -712,9 +713,9 @@ local function covers_screen(win, mon)
 end
 
 -- A window that opens as big as the screen opens maximized: inside the gap
--- round maximized windows, its own button shows it is maximized (X11 apps'
--- too), and that button or a drag makes it smaller. One that covers the
--- panel too is left as it is.
+-- round maximized windows, its own button shows it is maximized, and that
+-- button or a drag makes it smaller. One that covers the panel too is left
+-- as it is.
 local function maximize_if_full(win)
     if not win.floating or (win.fullscreen or 0) ~= 0 or is_tagged(win) or not win.monitor then return end
     if (win.workspace and win.workspace.special) or not managed(win) then return end
@@ -733,8 +734,8 @@ if running() then -- (the settings were reloaded: windows are open)
         fs_was[win.address] = win.fullscreen or 0
         opened[win.address] = true
         if take then pcall(take, win.address) end
-        -- (windows from before the plugin was loaded: X11 apps are told
-        -- again, and those as big as the screen are maximized as if new)
+        -- (windows from before the plugin was loaded: maximized ones are
+        -- told again, and those as big as the screen are maximized as if new)
         if is_tagged(win) then tell_app(win, true) else maximize_if_full(win) end
     end
 end

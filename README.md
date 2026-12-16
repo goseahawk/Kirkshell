@@ -108,11 +108,12 @@ instead.
   the panel, and goes back to its own size when you drag it away. Meta+arrow
   keys snap a window to half or a quarter of the screen. Apps that draw their
   own buttons, such as Firefox and Chrome, get no second title bar, and their
-  own minimize and maximize buttons work (in many apps the maximize button
-  always looks like the one that restores the size, but it works both ways).
-  A window that opens as big as the screen opens maximized, and one that
-  fills the screen counts as maximized, so its button makes it smaller: back
-  to its own size, or to the middle of the screen if it was never smaller.
+  own minimize and maximize buttons work. Their maximize button shows whether
+  the window is maximized: click it to maximize, and again to restore.
+  A window that opens as big as the screen opens maximized. One that fills
+  the screen without being maximized counts as maximized on the title bar and
+  with Meta+F, which make it smaller: back to its own size, or to the middle
+  of the screen if it was never smaller.
 - Swipe up with three or four fingers on the touchpad to see all your
   windows side by side. They follow your fingers, so you can stop halfway or
   go back. Click a window to bring it to the front; swipe down, press Esc or
@@ -363,11 +364,12 @@ closed. Make it again the same way and copy your changes over.
   does nothing: run `kirkshell titlebars build` and read what it says. Both are made for
   your version of Hyprland. After a Hyprland update they are made again when
   you log in, which takes a minute or two; until then they don't work.
-- An app's own maximize button doesn't make its window smaller: run
-  `kirkshell update`, then `hyprctl plugin list`. It should list
-  kirkshell-minimize with version 2.1; if it lists an older version, log out
-  and in again. If it still doesn't work, run `hyprctl clients` and report
-  what it shows for that app's window.
+- An app's own maximize button shows the wrong one (restore on a window
+  that isn't maximized), does nothing, or doesn't make its window smaller:
+  run `kirkshell update`, then `hyprctl plugin list`. It should list
+  kirkshell-minimize with version 2.2; if it lists an older version, log out
+  and in again. Then close the app and open it again. If it still doesn't
+  work, run `hyprctl clients` and report what it shows for that app's window.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**.
 - Kirkshell does not start, or a shortcut stopped working: run
@@ -412,7 +414,8 @@ with Plasma and after removing it as described above, the settings checked by
 Hyprland itself, the title bars and the part for apps' own minimize and
 maximize buttons built for Hyprland 0.57.2, a new build of that part replacing
 the old one (with a pretend compiler), maximizing (apps' own buttons too, with
-pretend apps), quick tiling, the lid,
+pretend apps), the maximize and restore buttons of Chromium 159 and an
+Electron 44 app with a pretend Hyprland, quick tiling, the lid,
 screens and sleep with a pretend Hyprland, lid and battery, the idle settings
 read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
 color schemes put in place the same way as Plasma's own tool does it,
