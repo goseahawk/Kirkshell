@@ -1214,6 +1214,45 @@ do
     kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and again restores it")
 
+    -- an app that doesn't take exactly the size it is given (Chrome) still
+    -- counts as maximized, so its button restores it
+    kirkshell.app_maximize("0xf1", nil, false)
+    fox.size = { x = 1416, y = 832 }
+    kirkshell.refit_maximized()
+    check(tagged(fox, "kirkshell-maximized"), "a few pixels off the maximized size: still maximized")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "a few pixels off: its button restores it (" .. box(fox) .. ")")
+    -- moved or resized by more than that: an ordinary window again
+    kirkshell.app_maximize("0xf1", nil, false)
+    fox.size = { x = 1200, y = 700 }
+    kirkshell.refit_maximized()
+    check(#fox.tags == 0, "made much smaller by the app: not maximized any more")
+
+    -- an app that opens as big as the screen without being maximized (Chrome
+    -- remembering it was maximized): its button makes it smaller, to the
+    -- middle of the screen
+    fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "full size, not maximized: its button makes it smaller (" .. box(fox) .. ")")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(tagged(fox, "kirkshell-maximized") and box(fox) == "9,9 1422x838", "and maximizes it again")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570", "and back to the smaller size")
+    -- the title bar button on a full-size window does the same
+    kate.at, kate.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    kirkshell.toggle_maximize("0xa1")
+    check(#kate.tags == 0 and box(kate) ~= "9,39 1422x808", "title bar button on a full-size window: made smaller (" .. box(kate) .. ")")
+    -- maximized from full size: it comes back smaller, not full size again
+    fox.at, fox.size = { x = 20, y = 20 }, { x = 1410, y = 820 }
+    kirkshell.toggle_maximize("0xf1")
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "nearly full size: the button makes it smaller (" .. box(fox) .. ")")
+    fox.tags = { "kirkshell-maximized", "kirkshell-maximized:9,9,1422,838,9,9,1422,838" }
+    fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "maximized from full size before: restored smaller (" .. box(fox) .. ")")
+    fox.at, fox.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+    kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+
     -- an X11 app says what it wants, and is told
     kirkshell.app_maximize("0xb1", true, false)
     check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true, "X11 app: maximized, and told so")

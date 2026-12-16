@@ -292,9 +292,13 @@ function K.work_area(mon)
     return { x = mon.x + left, y = mon.y + top, w = w - left - right, h = h - top - bottom }
 end
 
+local function near_box(a, b, slack)
+    return a and b and math.abs(a.x - b.x) <= slack and math.abs(a.y - b.y) <= slack
+        and math.abs(a.w - b.w) <= slack and math.abs(a.h - b.h) <= slack
+end
+
 local function same_box(a, b)
-    return a and b and math.abs(a.x - b.x) <= 2 and math.abs(a.y - b.y) <= 2
-        and math.abs(a.w - b.w) <= 2 and math.abs(a.h - b.h) <= 2
+    return near_box(a, b, 2)
 end
 
 -- The window's contents box now
@@ -466,6 +470,34 @@ local function unmaximized_box(win, mon)
     return fit({ x = area.x + rec.dx, y = area.y + rec.dy, w = rec.w, h = rec.h }, area, frame_for(win, border))
 end
 
+-- Is a box (nearly) as big as the window would be maximized? Apps don't
+-- always take exactly the size they are given, and some open that big.
+local FULL_SLACK = 32
+local function is_full(box, win, mon)
+    -- (the whole screen, whatever size the app allows: a window that can't
+    -- get that big is never full)
+    local max = tile_box(K.work_area(mon), nil, nil, frame_for(win, K.floating_maximized and border or 0))
+    return box ~= nil and box.w >= max.w - FULL_SLACK and box.h >= max.h - FULL_SLACK
+end
+
+-- Does the window fill its screen as if maximized, marked or not?
+local function fills(win)
+    local mon = win.monitor or hl.get_active_monitor()
+    return mon ~= nil and win.floating and (win.fullscreen or 0) == 0 and is_full(box_of(win), win, mon)
+end
+
+-- Where a window that has no smaller size to go back to goes: two thirds of
+-- the screen, in the middle
+local function middle_box(win, mon)
+    local area = K.work_area(mon)
+    local w, h = area.w * 2 / 3, area.h * 2 / 3
+    local lim = size_limits(win)
+    if lim then w, h = math.max(w, lim.min_w), math.max(h, lim.min_h) end
+    local box = { x = area.x + (area.w - w) / 2, y = area.y + (area.h - h) / 2, w = w, h = h }
+    box = fit(box, area, frame_for(win, border))
+    return { x = math.floor(box.x), y = math.floor(box.y), w = math.floor(box.w), h = math.floor(box.h) }
+end
+
 local function maximize(win)
     local mon = win.monitor or hl.get_active_monitor()
     if not mon then return end
@@ -485,6 +517,8 @@ end
 local function restore(win)
     local mon = win.monitor or hl.get_active_monitor()
     local box = mon and unmaximized_box(win, mon)
+    -- (no smaller size known, or that one is as big: the middle of the screen)
+    if mon and (is_full(box, win, mon) or (not box and fills(win))) then box = middle_box(win, mon) end
     unmark(win)
     if box then place(win, box) end
 end
@@ -540,7 +574,7 @@ function K.toggle_maximize(address)
         if (win.fullscreen or 0) ~= 0 then return noop() end
         if fs == 1 and not is_tagged(win) then return noop() end
     end
-    if is_tagged(win) then restore(win) else maximize(win) end
+    if is_tagged(win) or fills(win) then restore(win) else maximize(win) end
     return noop()
 end
 
@@ -553,7 +587,9 @@ function K.app_maximize(address, want, initial)
     local win = K.window_by_address(address)
     if not win or (win.fullscreen or 0) == 2 then return noop() end
     if want ~= false and take_echo(win.address) then return noop() end
-    local on = K.is_maximized(win)
+    -- (a window that fills the screen counts as maximized, marked or not:
+    -- its button then makes it smaller)
+    local on = K.is_maximized(win) or fills(win)
     if want == nil then want = not on end
     if want == on then
         tell_app(win, on) -- (it has it wrong: tell it again)
@@ -581,14 +617,16 @@ local function refit(win)
     local mon = win.monitor
     if not rec or not mon then return end
     local now = box_of(win)
-    if not same_box(now, { x = mon.x + rec.mx, y = mon.y + rec.my, w = rec.mw, h = rec.mh }) then
+    local given = { x = mon.x + rec.mx, y = mon.y + rec.my, w = rec.mw, h = rec.mh }
+    -- (an app may not take exactly the size it was given)
+    if not near_box(now, given, FULL_SLACK) then
         -- moved or resized since (by the app, or dragged without the plugin):
         -- an ordinary window again, where it is
         unmark(win)
         return
     end
     local box = maximized_box(win, mon)
-    if same_box(now, box) then return end
+    if same_box(given, box) then return end
     write_record(win, rec, box, mon)
     place(win, box)
 end

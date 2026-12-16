@@ -109,7 +109,9 @@ instead.
   keys snap a window to half or a quarter of the screen. Apps that draw their
   own buttons, such as Firefox and Chrome, get no second title bar, and their
   own minimize and maximize buttons work (their maximize button always looks
-  like the one that restores the size, but it works both ways).
+  like the one that restores the size, but it works both ways). A window that
+  fills the screen counts as maximized, so its button makes it smaller: back
+  to its own size, or to the middle of the screen if it opened that big.
 - Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
   notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
