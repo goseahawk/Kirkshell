@@ -233,7 +233,8 @@ Singleton {
             if (n.startsWith("openwindow") || n.startsWith("closewindow") || n.startsWith("movewindow")
                 || n.startsWith("changefloatingmode") || n.startsWith("fullscreen") || n.startsWith("activewindow")
                 || n.startsWith("windowtitle") || n === "workspace" || n === "workspacev2"
-                || n.startsWith("createworkspace") || n.startsWith("destroyworkspace") || n.startsWith("focusedmon")) {
+                || n.startsWith("createworkspace") || n.startsWith("destroyworkspace") || n.startsWith("focusedmon")
+                || (n === "custom" && event.data.startsWith("kirkshell-maximized,"))) {
                 refresh.restart();
             }
         }

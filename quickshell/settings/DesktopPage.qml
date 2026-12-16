@@ -70,7 +70,7 @@ SettingsPage {
             KText {
                 Layout.fillWidth: true
                 Layout.topMargin: 6
-                text: Settings.wallpaper === "" ? "The same as on Plasma's desktop" : page.fileName(Settings.wallpaper)
+                text: Settings.wallpaper === "" ? "The default" : page.fileName(Settings.wallpaper)
             }
 
             RowLayout {
@@ -89,7 +89,7 @@ SettingsPage {
                 }
 
                 KButton {
-                    text: "Use Plasma's"
+                    text: "Use the default"
                     visible: Settings.wallpaper !== ""
                     onClicked: Settings.wallpaper = ""
                 }

@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.common
 import qs.desktop
+import qs.services
 
 // The desktop background. Uses, in order: the picture set in Kirkshell's
 // settings, the wallpaper you chose in Plasma, or the Kirkus wallpaper.
@@ -36,6 +37,8 @@ PanelWindow {
     }
 
     Component.onCompleted: resolve()
+    // (the window overview shows it too)
+    onFileChanged: if (screen) Overview.setWallpaper(screen.name, file)
 
     Connections {
         target: Settings

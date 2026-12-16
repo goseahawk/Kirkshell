@@ -59,6 +59,11 @@ hl.config({
 
     binds = {
         scroll_event_delay = 150,
+        -- A window only starts to move once the pointer has gone a few pixels
+        -- with the button held, so a click on a title bar (or a trackpad
+        -- that shakes a little) neither moves it nor brings a maximized window
+        -- back to its own size.
+        drag_threshold = 4,
     },
 
     misc = {
@@ -354,6 +359,7 @@ hl.on("hyprland.start", function()
     watch_devices()
 end)
 
--- Swipe three or four fingers sideways to change virtual desktop.
+-- Swipe three or four fingers sideways to change virtual desktop (up and
+-- down open and close the window overview: kirkshell/overview.lua).
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })

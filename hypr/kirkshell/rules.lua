@@ -108,6 +108,14 @@ hl.layer_rule({
     no_anim = true,
 })
 
+-- So does the window overview: it starts and ends with the windows drawn
+-- where they are.
+hl.layer_rule({
+    name = "kirkshell-overview",
+    match = { namespace = "^kirkshell-overview$" },
+    no_anim = true,
+})
+
 hl.layer_rule({
     name = "kirkshell-logout",
     match = { namespace = "^kirkshell-logout$" },

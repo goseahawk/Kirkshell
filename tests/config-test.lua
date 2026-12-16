@@ -1,5 +1,6 @@
 -- Runs Kirkshell's Hyprland config against a pretend Hyprland and checks
--- what it does: touchpads, title bars, screens and the lid, quick tiling.
+-- what it does: touchpads, title bars, screens and the lid, quick tiling,
+-- maximizing.
 --   lua tests/config-test.lua        (Lua 5.5, from the repository folder)
 
 local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/[^/]*$") or "."
@@ -34,9 +35,15 @@ io.open = function(path, mode)
     return real_open(path, mode)
 end
 local real_popen = io.popen
+-- what `systemctl --user is-active kirkshell-lid.service` says, and how often it was asked
+local lid_service = { state = "inactive", asked = 0 }
 io.popen = function(cmd, mode)
     if cmd:match("/proc/acpi/button/lid") then
         return real_popen("cat '" .. (fake_files["lid"] or "/dev/null") .. "' 2>/dev/null", mode)
+    end
+    if cmd:match("^systemctl %-%-user is%-active kirkshell%-lid%.service") then
+        lid_service.asked = lid_service.asked + 1
+        return real_popen("echo " .. lid_service.state, mode)
     end
     return real_popen(cmd, mode)
 end
@@ -74,13 +81,70 @@ local function namespace(prefix)
     })
 end
 
+-- With state.live, dispatches change the pretend windows the way Hyprland
+-- would: tags, size and place, full screen and maximized.
+local function apply(state, d)
+    local a = type(d) == "table" and d.args or nil
+    if type(a) ~= "table" then return end
+    local w = a.window or state.active_window
+    if not w then return end
+    local fs = w.fullscreen or 0
+    if d.dsp == "window.tag" then
+        w.tags = w.tags or {}
+        local t, mode = a.tag, "toggle"
+        if t:sub(1, 1) == "+" then t, mode = t:sub(2), "set" elseif t:sub(1, 1) == "-" then t, mode = t:sub(2), "unset" end
+        local at
+        for i, x in ipairs(w.tags) do if x == t then at = i end end
+        if at and mode ~= "set" then
+            table.remove(w.tags, at)
+        elseif not at and mode ~= "unset" then
+            table.insert(w.tags, t)
+        end
+    elseif d.dsp == "window.resize" and a.x and fs == 0 then
+        w.size = { x = a.x, y = a.y }
+    elseif d.dsp == "window.move" and a.x and fs == 0 then
+        w.at = { x = a.x, y = a.y }
+    elseif d.dsp == "window.fullscreen" then
+        local mode = a.mode == "maximized" and 1 or 2
+        local on = fs == mode
+        if (a.action == "set" and on) or (a.action == "unset" and not on) then return end
+        local m = w.monitor or {}
+        local r = m.reserved or {}
+        local area = { x = (m.x or 0) + (r.left or 0), y = (m.y or 0) + (r.top or 0),
+                       w = (m.width or 0) - (r.left or 0) - (r.right or 0), h = (m.height or 0) - (r.top or 0) - (r.bottom or 0) }
+        if not on then
+            -- Hyprland remembers a floating window's size (not its place), a
+            -- tiled one's tile
+            if fs == 0 then
+                if w.floating then w.floating_size = w.size else w.saved = { at = w.at, size = w.size } end
+            end
+            w.fullscreen = mode
+            if mode == 1 then
+                w.at, w.size = { x = area.x, y = area.y }, { x = area.w, y = area.h }
+            else
+                w.at, w.size = { x = m.x or 0, y = m.y or 0 }, { x = m.width or 0, y = m.height or 0 }
+            end
+        else
+            w.fullscreen = 0
+            if w.floating then
+                -- back at that size, in the middle of the screen
+                local s = w.floating_size or w.size
+                w.at, w.size = { x = math.floor(area.x + (area.w - s.x) / 2), y = math.floor(area.y + (area.h - s.y) / 2) }, s
+            elseif w.saved then
+                w.at, w.size, w.saved = w.saved.at, w.saved.size, nil
+            end
+        end
+        for _, fn in ipairs(H.events["window.fullscreen"] or {}) do fn(w) end
+    end
+end
+
 local function new_hl(state)
     local hl = {}
     hl.version = function() return "0.57.2" end
     hl.config = function(t) table.insert(H.config, t) end
     hl.monitor = function(t) table.insert(H.monitors, t) end
     hl.window_rule = function(t) table.insert(H.window_rules, t); return t end
-    hl.layer_rule = function(t) return t end
+    hl.layer_rule = function(t) table.insert(H.layer_rules, t); return t end
     hl.workspace_rule = function(t) return t end
     hl.bind = function(keys, fn, opts) H.binds[keys] = { fn = fn, opts = opts } end
     hl.unbind = function() end
@@ -104,11 +168,14 @@ local function new_hl(state)
         return list
     end
     hl.get_devices = function() return state.devices or {} end
-    hl.gesture = function() end
+    hl.gesture = function(t) table.insert(H.gestures, t) end
     hl.curve = function() end
     hl.animation = function() end
     hl.exec_cmd = function(cmd) table.insert(H.exec, cmd) end
-    hl.dispatch = function(d) table.insert(H.dispatched, d) end
+    hl.dispatch = function(d)
+        table.insert(H.dispatched, d)
+        if state.live then apply(state, d) end
+    end
     hl.get_monitors = function() return state.monitors or {} end
     hl.get_active_monitor = function() return (state.monitors or {})[1] end
     hl.get_active_window = function() return state.active_window end
@@ -116,9 +183,10 @@ local function new_hl(state)
         for _, w in ipairs(state.windows or {}) do
             if sel == "address:" .. w.address then return w end
         end
+        if state.live then return nil end
         return state.active_window
     end
-    hl.get_windows = function() return {} end
+    hl.get_windows = function() return state.live and state.windows or {} end
     hl.get_workspaces = function() return {} end
     hl.get_active_workspace = function() return { id = 1, special = false } end
     hl.dsp = namespace("")
@@ -127,6 +195,8 @@ local function new_hl(state)
     hl.plugin = {
         load = function(path) table.insert(H.plugins, path) end,
     }
+    -- the kirkshell-minimize plugin's functions
+    hl.plugin.kirkshell = state.kirkshell
     if state.hyprbars then
         hl.plugin.hyprbars = {
             add_button = function(t) table.insert(H.buttons, t) end,
@@ -139,7 +209,7 @@ end
 -- Load the whole config the way Hyprland does: a fresh state each time.
 local function load_config(state)
     H = { config = {}, monitors = {}, window_rules = {}, binds = {}, events = {}, devices = {},
-          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {} }
+          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {}, gestures = {}, layer_rules = {} }
     for name in pairs(package.loaded) do
         if name:match("^kirkshell") or name:match("hyprland$") then package.loaded[name] = nil end
     end
@@ -210,6 +280,10 @@ for _, key in ipairs({ "SUPER + Super_L", "SUPER + Super_R" }) do
 end
 check(H.binds["SUPER + P"] and H.binds["SUPER + P"].fn.args == "kirkshell:display-settings"
       and not H.binds["SUPER + P"].opts.release, "Meta+P opens the Displays page of Kirkshell Settings")
+-- `Hyprland --verify-config` crashes on the way out if the config makes a
+-- timer: none while Hyprland has no screens (it is only checking the config)
+for _, event in ipairs({ "config.reloaded", "layer.opened", "monitor.layout_changed" }) do fire(event, {}) end
+check(#H.timers == 0, "no timers while Hyprland only checks the config")
 -- the file manager and terminal chosen in Kirkshell Settings
 for key, cmd in pairs({ ["SUPER + E"] = "files", ["CTRL + ALT + T"] = "terminal" }) do
     local b = H.binds[key]
@@ -563,16 +637,29 @@ local function loaded(file)
     end
     return false
 end
-write(plugin_dir .. "/minimize.so", "\127ELF pretend")
-write(plugin_dir .. "/minimize.version", "0.57.1\nold\nsource 1\n")
+write(plugin_dir .. "/minimize-1a.so", "\127ELF pretend")
+write(plugin_dir .. "/minimize.version", "0.57.1\nold\nsource 1a\n")
 load_config({})
-check(not loaded("minimize.so"), "a minimize plugin built for another Hyprland is not loaded")
-write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 1\n")
+check(not loaded("minimize-1a.so") and not loaded("minimize.so"), "a minimize plugin built for another Hyprland is not loaded")
+write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 1a\n")
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
 load_config({})
-check(loaded("minimize.so") and not loaded("hyprbars.so"), "the minimize plugin loads with title bars off too")
-os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+check(loaded("minimize-1a.so") and #H.plugins == 1, "the minimize plugin loads with title bars off too")
+-- (named after its source, so Hyprland swaps it for a new build as it
+-- reloads its settings)
+write(plugin_dir .. "/minimize-2b.so", "\127ELF pretend")
+write(plugin_dir .. "/minimize.version", "0.57.2\nkey\nsource 2b\n")
+load_config({})
+check(loaded("minimize-2b.so") and #H.plugins == 1, "after an update the new build of the minimize plugin is loaded")
+os.remove(plugin_dir .. "/minimize-1a.so")
+os.remove(plugin_dir .. "/minimize-2b.so")
+write(plugin_dir .. "/minimize.so", "\127ELF pretend")
+load_config({})
+check(loaded("minimize.so") and #H.plugins == 1, "a build from before the files were named so still loads")
 os.remove(plugin_dir .. "/minimize.so")
+load_config({})
+check(#H.plugins == 0, "no minimize plugin loaded when its file is missing")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 os.remove(plugin_dir .. "/minimize.version")
 
 local showing = { address = "0xabc", floating = true, workspace = { id = 1, name = "1" } }
@@ -714,22 +801,242 @@ r = last_rule_for("eDP-1")
 check(r and r.disabled == false and r.position == "auto", "lid opened: laptop screen back on")
 laptop.enabled = true
 
--- unplugging the other screen with the lid closed turns the laptop screen on
+-- the settings (re)loaded with the lid closed
 write(lid, "state:      closed\n")
 load_config({ monitors = { laptop, dell } })
 r = last_rule_for("eDP-1")
 check(r and r.disabled == true, "config (re)loaded with the lid closed: laptop screen off")
-laptop.enabled = false
-state = { monitors = { laptop } }
-_G.hl.get_monitors = function() return state.monitors end
-fire("monitor.removed", dell)
-r = last_rule_for("eDP-1")
-check(r and r.disabled == false, "lid closed, last other screen unplugged: laptop screen on again")
-laptop.enabled = true
 
 -- lid closed without another screen: laptop screen stays on (the computer sleeps)
 load_config({ monitors = { laptop } })
 check(#rules_for("eDP-1") == 0, "lid closed, no other screen: nothing changes")
+
+-- The lid and sleep. logind puts the computer to sleep when the lid is
+-- closed and it sees no monitor in use, but it doesn't count a monitor
+-- whose picture is off. So Kirkshell holds it off the lid while a monitor
+-- is in use (kirkshell-lid.service) and handles the lid itself.
+local function lid_commands()
+    local list = {}
+    for _, c in ipairs(H.exec) do
+        local verb = c:match("^systemctl %-%-user (%a+) kirkshell%-lid%.service$")
+        if verb then table.insert(list, verb) end
+    end
+    return list
+end
+local function lid_command()
+    local list = lid_commands()
+    return list[#list]
+end
+local function released()
+    for _, verb in ipairs(lid_commands()) do
+        if verb == "stop" then return true end
+    end
+    return false
+end
+
+-- Hyprland starts: it reads its settings before it knows any screen
+write(lid, "state:      open\n")
+lid_service.asked = 0
+state = { monitors = {} }
+load_config(state)
+check(#H.exec == 0 and lid_service.asked == 0, "nothing run or asked while Hyprland only reads its settings")
+-- then the laptop screen and a monitor come up
+state.monitors = { laptop }
+fire("monitor.added", laptop)
+check(#lid_commands() == 0 and lid_service.asked == 0, "the laptop screen alone: the lid stays logind's")
+state.monitors = { laptop, dell }
+fire("monitor.added", dell)
+check(lid_command() == "start", "a monitor in use: Kirkshell holds the lid")
+fire("hyprland.start")
+check(lid_command() == "start" and not released(), "still held once Hyprland has started")
+
+-- closing the lid: the laptop screen goes off and the computer stays awake,
+-- whether the monitor's picture is on or off (turning a picture off is no
+-- change of screens to Hyprland, and Kirkshell follows none)
+H.exec = {}
+H.binds["switch:on:Lid Switch"].fn()
+check(last_rule_for("eDP-1").disabled == true and not released(), "lid closed with a monitor: laptop screen off, lid still held")
+fire("monitor.removed", laptop) -- (the laptop screen turned off)
+check(not released(), "laptop screen off: lid still held")
+
+-- the monitor goes away (unplugged, or asleep and no longer reported);
+-- Hyprland still lists it while it says so
+fire("monitor.removed", dell)
+r = last_rule_for("eDP-1")
+check(r and r.disabled == true, "lid closed, monitor gone: laptop screen stays off")
+check(not released(), "lid closed, monitor gone: the computer stays awake")
+-- Hyprland then puts a screen of its own in its place: left alone
+local stand_in = monitor("FALLBACK", "", true, { width = 1920, height = 1080 })
+state.monitors = { laptop, stand_in }
+fire("monitor.added", stand_in)
+check(#rules_for("FALLBACK") == 0 and last_rule_for("eDP-1").disabled == true and not released(),
+    "Hyprland's stand-in screen is left alone, laptop screen still off")
+
+-- the monitor comes back
+state.monitors = { laptop, stand_in, dell }
+fire("monitor.added", dell)
+check(last_rule_for("eDP-1").disabled == true and lid_command() == "start" and not released(),
+    "monitor back: laptop screen off, lid held")
+fire("monitor.removed", stand_in)
+state.monitors = { laptop, dell }
+
+-- the settings reloaded with a monitor in use: nothing to ask
+lid_service.asked = 0
+load_config(state)
+check(lid_service.asked == 0 and lid_command() == "start", "settings reloaded with a monitor in use: lid held, nothing asked")
+
+-- the monitor goes away again and the lid opens (Hyprland's stand-in screen
+-- still there): the laptop screen comes on and the lid is logind's again
+H.binds["switch:on:Lid Switch"].fn()
+fire("monitor.removed", dell)
+state.monitors = { laptop, stand_in }
+fire("monitor.added", stand_in)
+check(not released(), "monitor gone with the lid closed: still awake")
+H.exec = {}
+H.binds["switch:off:Lid Switch"].fn()
+r = last_rule_for("eDP-1")
+check(r and r.disabled == false, "lid opened without a monitor: laptop screen on")
+check(lid_command() == "stop", "lid opened without a monitor: the lid is logind's again")
+fire("monitor.removed", stand_in)
+state.monitors = { laptop }
+
+-- closing it now: logind puts the computer to sleep, as usual
+H.exec = {}
+H.binds["switch:on:Lid Switch"].fn()
+check(#lid_commands() == 0, "lid closed without a monitor: left to logind")
+check(last_rule_for("eDP-1").disabled == false, "lid closed without a monitor: laptop screen on until it sleeps")
+
+-- a monitor plugged in and out with the lid open
+H.binds["switch:off:Lid Switch"].fn()
+state.monitors = { laptop, dell }
+H.exec = {}
+fire("monitor.added", dell)
+check(lid_command() == "start", "lid open, monitor plugged in: lid held")
+fire("monitor.removed", dell)
+state.monitors = { laptop }
+check(lid_command() == "stop", "lid open, monitor unplugged: the lid is logind's again")
+
+-- the settings reloaded while kept awake with the lid closed and no monitor:
+-- Kirkshell asks whether it holds the lid
+state.monitors = { laptop, dell }
+fire("monitor.added", dell)
+H.binds["switch:on:Lid Switch"].fn()
+fire("monitor.removed", dell)
+state.monitors = { laptop }
+write(lid, "state:      closed\n")
+lid_service.state = "active"
+lid_service.asked = 0
+load_config(state)
+check(lid_service.asked == 1, "settings reloaded with the lid closed and no monitor: asks once whether the lid is held")
+r = last_rule_for("eDP-1")
+check(r and r.disabled == true and not released(), "it is held: still awake, laptop screen off")
+lid_service.state = "inactive"
+load_config(state)
+check(#rules_for("eDP-1") == 0 and not released(), "it isn't: laptop screen on, left to logind")
+lid_service.state = "inactive"
+
+-- a screen that only exists inside Hyprland (to share as a screen) isn't a monitor
+local virtual = monitor("HEADLESS-2", "", true)
+write(lid, "state:      open\n")
+state.monitors = { laptop, virtual }
+load_config(state)
+H.exec = {}
+H.binds["switch:on:Lid Switch"].fn()
+check(last_rule_for("eDP-1").disabled == true, "lid closed with a virtual screen: laptop screen off, as before")
+check(#lid_commands() == 0, "a virtual screen alone doesn't keep the computer awake")
+
+-- a computer without a lid: the lid is never held
+fake_files["/proc/acpi/button/lid/LID0/state"] = false
+fake_files["lid"] = nil
+state.monitors = { dell }
+load_config(state)
+fire("monitor.added", dell)
+check(#lid_commands() == 0, "no lid: nothing held")
+fake_files["/proc/acpi/button/lid/LID0/state"] = lid
+fake_files["lid"] = lid
+state = { monitors = { laptop, dell } }
+
+-- Opening the lid counts as using the computer (Hyprland doesn't count it):
+-- the screens come on, as for a key press, and the idle settings start over
+local function dispatched(dsp, test)
+    for _, d in ipairs(H.dispatched) do
+        if d.dsp == dsp and test(d.args) then return true end
+    end
+    return false
+end
+local function picture_on(name)
+    return dispatched("dpms", function(a) return type(a) == "table" and a.action == "enable" and a.monitor == name end)
+end
+write(lid, "state:      open\n")
+local lcd = monitor("eDP-1", "Apple Computer Inc Color LCD")
+local hdmi = monitor("HDMI-A-1", "Dell Inc. DELL U2419H 7XKJ123", true, { x = 1440, width = 1920, height = 1080 })
+state = { monitors = { lcd, hdmi } }
+load_config(state)
+H.binds["switch:on:Lid Switch"].fn()
+H.dispatched = {}
+H.binds["switch:off:Lid Switch"].fn()
+check(picture_on(nil), "lid opened: the screens come on")
+check(dispatched("force_idle", function(a) return a == 0 end), "lid opened: counts as using the computer for the idle settings")
+H.dispatched = {}
+H.binds["switch:on:Lid Switch"].fn()
+check(#H.dispatched == 0, "lid closed: nothing turned on")
+
+-- A screen turned on again keeps the picture it had: the laptop screen, turned
+-- off while the screens were dark, comes back black. Once Hyprland has turned
+-- it on, its picture comes on too.
+local function run_timers()
+    local list = H.timers
+    H.timers = {}
+    for _, t in ipairs(list) do t.fn() end
+end
+write(lid, "state:      open\n")
+load_config(state)
+H.timers, H.dispatched = {}, {}
+lcd.dpms_status, hdmi.dpms_status = false, true
+fire("monitor.added", lcd)
+check(#H.timers > 0 and #H.dispatched == 0, "laptop screen back with the lid open: its picture is looked at a moment later")
+run_timers()
+check(picture_on("eDP-1"), "laptop screen back black, the monitor's picture on: the laptop's comes on")
+-- the other screens dark too: left for a key press to turn them all on
+H.dispatched = {}
+hdmi.dpms_status = false
+fire("monitor.added", lcd)
+run_timers()
+check(#H.dispatched == 0, "every screen dark: the laptop screen stays dark with them")
+-- no other screen (Hyprland's stand-in doesn't count)
+H.dispatched = {}
+state.monitors = { lcd, monitor("FALLBACK", "", true, { dpms_status = false }) }
+fire("monitor.added", lcd)
+run_timers()
+check(picture_on("eDP-1"), "laptop screen back black, no monitor: its picture comes on")
+-- already on: nothing to do
+H.dispatched = {}
+lcd.dpms_status = true
+fire("monitor.added", lcd)
+run_timers()
+check(#H.dispatched == 0, "laptop screen back with its picture on: nothing to do")
+-- the lid closed again before Hyprland got to it
+H.dispatched = {}
+lcd.dpms_status = false
+fire("monitor.added", lcd)
+H.binds["switch:on:Lid Switch"].fn()
+run_timers()
+check(not picture_on("eDP-1"), "lid closed again in the meantime: laptop screen left dark")
+-- the laptop screen added with the lid closed
+H.dispatched = {}
+fire("monitor.added", lcd)
+H.binds["switch:off:Lid Switch"].fn() -- (opened before Hyprland got to it)
+H.dispatched = {}
+run_timers()
+check(not picture_on("eDP-1"), "laptop screen added with the lid closed: left as it is")
+-- a monitor added: its picture is left as it is
+state.monitors = { lcd, hdmi }
+lcd.dpms_status, hdmi.dpms_status = true, false
+H.dispatched = {}
+fire("monitor.added", hdmi)
+run_timers()
+check(#H.dispatched == 0, "a monitor added: its picture is left as it is")
+lcd.dpms_status, hdmi.dpms_status = nil, nil
 
 -- saved settings: the Dell turned off, so closing the lid keeps the laptop on
 write(lid, "state:      open\n")
@@ -844,6 +1151,528 @@ win.floating = false
 H.dispatched = {}
 H.binds["SUPER + Left"].fn()
 check(H.dispatched[1] and H.dispatched[1].dsp == "window.move" and H.dispatched[1].args.direction == "left", "tiled window: moved left in the layout")
+
+-- 7. Maximize -------------------------------------------------------------------
+-- Kirkshell maximizes floating windows itself (by size and place, with tags),
+-- so they stay ordinary windows that others can go above.
+do
+    local function box(w) return string.format("%d,%d %dx%d", w.at.x, w.at.y, w.size.x, w.size.y) end
+    local function tagged(w, t)
+        for _, x in ipairs(w.tags or {}) do if x == t then return true end end
+        return false
+    end
+    local function record(w)
+        for _, x in ipairs(w.tags or {}) do
+            if x:match("^kirkshell%-maximized:") then return x end
+        end
+        return nil
+    end
+    local function events(prefix)
+        local list = {}
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == "event" and tostring(d.args):sub(1, #prefix) == prefix then table.insert(list, d.args) end
+        end
+        return list
+    end
+    local function dispatched(dsp)
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == dsp then return d end
+        end
+    end
+    -- run what Kirkshell left for later (timers), as Hyprland would
+    local function run_timers()
+        for _ = 1, 10 do
+            local list = H.timers
+            H.timers = {}
+            if #list == 0 then return end
+            for _, t in ipairs(list) do
+                if t.enabled then t.fn() end
+            end
+        end
+    end
+    local function window(address, class, extra)
+        local w = { address = address, class = class, title = class, floating = true, fullscreen = 0, xwayland = false,
+                    at = { x = 100, y = 120 }, size = { x = 800, y = 600 }, tags = {},
+                    workspace = { id = 1, name = "1", special = false } }
+        for k, v in pairs(extra or {}) do w[k] = v end
+        return w
+    end
+
+    local mon = monitor("eDP-1", "Apple Computer Inc Color LCD")
+    local told = {}
+    local limits = {}
+    local taken = {}
+    local unmanaged = {} -- X11 menus, tooltips and overlays
+    local plugin = {
+        set_maximized = function(address, on) told[address] = on end,
+        size_limits = function(address)
+            local l = limits[address] or { 0, 0, 0, 0 }
+            return l[1], l[2], l[3], l[4]
+        end,
+        take_maximize_requests = function(address) taken[address] = true end,
+        managed = function(address) return not unmanaged[address] end,
+    }
+    local kate = window("0xa1", "org.kde.kate", { monitor = mon })
+    local fox = window("0xf1", "firefox", { monitor = mon })
+    local old = window("0xb1", "xterm", { monitor = mon, xwayland = true })
+    local state = { live = true, hyprbars = true, kirkshell = plugin, monitors = { mon },
+                    windows = { kate, fox, old }, active_window = kate }
+    load_config(state)
+    check(rule_named("kirkshell-maximize-requests") ~= nil
+          and rule_named("kirkshell-maximize-requests").suppress_event == "maximize",
+          "with the plugin, Hyprland leaves apps' maximize requests to Kirkshell")
+    check(taken["0xa1"] and taken["0xf1"] and taken["0xb1"],
+          "also those of the windows already open (after an update), which the rule doesn't reach")
+    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and next(told) == nil,
+          "the windows open stay as they are")
+
+    -- the maximize button on the title bar (it acts on the active window)
+    kirkshell.toggle_maximize()
+    -- work area 1440 x 856, less the gap of 8 round it: 1424 x 840 at 8, 8;
+    -- frame: 31 on top (title bar), 1 at the sides
+    check(kate.fullscreen == 0 and not dispatched("window.fullscreen"),
+          "maximize: not Hyprland's maximize, so other windows can still come in front")
+    check(box(kate) == "9,39 1422x808", "maximize: all of the screen but the panel, the gap and the title bar (" .. box(kate) .. ")")
+    check(tagged(kate, "kirkshell-maximized") and record(kate) == "kirkshell-maximized:100,120,800,600,9,39,1422,808",
+          "maximize: tagged, with where it was")
+    check(kirkshell.is_maximized(kate), "maximize: the window counts as maximized")
+    check(events("kirkshell-maximized,0xa1,1")[1] ~= nil, "maximize: the panel is told (for its menu)")
+    check(told["0xa1"] == nil, "a Wayland app is not told (Hyprland says it always is)")
+    local f = kirkshell.frame_of(kate)
+    check(f.top == 31 and f.side == 1 and f.radius == 8, "a maximized window keeps its frame and round corners")
+    H.dispatched = {}
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 800x600" and #kate.tags == 0, "maximize again: back where it was (" .. box(kate) .. ")")
+    check(events("kirkshell-maximized,0xa1,0")[1] ~= nil, "restore: the panel is told")
+    check(not kirkshell.is_maximized(kate), "restore: not maximized")
+
+    -- Firefox's own maximize button (it has no Kirkshell title bar): its
+    -- request comes from the plugin, as a click (no state, from Wayland)
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "9,9 1422x838", "an app's own maximize button maximizes it (no title bar: up to the gap) (" .. box(fox) .. ")")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and again restores it")
+
+    -- an app that doesn't take exactly the size it is given (Chrome) still
+    -- counts as maximized, so its button restores it
+    kirkshell.app_maximize("0xf1", nil, false)
+    fox.size = { x = 1416, y = 832 }
+    kirkshell.refit_maximized()
+    check(tagged(fox, "kirkshell-maximized"), "a few pixels off the maximized size: still maximized")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "a few pixels off: its button restores it (" .. box(fox) .. ")")
+    -- moved or resized by more than that: an ordinary window again
+    kirkshell.app_maximize("0xf1", nil, false)
+    fox.size = { x = 1200, y = 700 }
+    kirkshell.refit_maximized()
+    check(#fox.tags == 0, "made much smaller by the app: not maximized any more")
+
+    -- an app that opens as big as the screen without being maximized (Chrome
+    -- remembering it was maximized): its button makes it smaller, to the
+    -- middle of the screen
+    fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "full size, not maximized: its button makes it smaller (" .. box(fox) .. ")")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(tagged(fox, "kirkshell-maximized") and box(fox) == "9,9 1422x838", "and maximizes it again")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570", "and back to the smaller size")
+    -- the title bar button on a full-size window does the same
+    kate.at, kate.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    kirkshell.toggle_maximize("0xa1")
+    check(#kate.tags == 0 and box(kate) ~= "9,39 1422x808", "title bar button on a full-size window: made smaller (" .. box(kate) .. ")")
+    -- maximized from full size: it comes back smaller, not full size again
+    fox.at, fox.size = { x = 20, y = 20 }, { x = 1410, y = 820 }
+    kirkshell.toggle_maximize("0xf1")
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "nearly full size: the button makes it smaller (" .. box(fox) .. ")")
+    fox.tags = { "kirkshell-maximized", "kirkshell-maximized:9,9,1422,838,9,9,1422,838" }
+    fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "maximized from full size before: restored smaller (" .. box(fox) .. ")")
+    fox.at, fox.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+    kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+
+    -- an X11 app says what it wants, and is told
+    kirkshell.app_maximize("0xb1", true, false)
+    check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true, "X11 app: maximized, and told so")
+    local before = box(old)
+    kirkshell.app_maximize("0xb1", true, false)
+    check(box(old) == before and tagged(old, "kirkshell-maximized"), "X11 app asking again: stays maximized")
+    kirkshell.app_maximize("0xb1", false, false)
+    check(box(old) == "100,120 800x600" and told["0xb1"] == false, "X11 app asking to restore: restored, and told so")
+    -- an X11 app as big as the screen that wasn't told it is maximized shows
+    -- its maximize button: a click on it maximizes it properly, so it shows
+    -- its restore button, which makes it smaller
+    old.at, old.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    told["0xb1"] = nil
+    kirkshell.app_maximize("0xb1", true, false)
+    check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true and box(old) == "9,39 1422x808",
+          "X11 app as big as the screen asking to be maximized: maximized, and told so (" .. box(old) .. ")")
+    check(record(old) == "kirkshell-maximized:240,142,960,570,9,39,1422,808",
+          "it comes back smaller, in the middle of the screen (" .. tostring(record(old)) .. ")")
+    kirkshell.app_maximize("0xb1", false, false)
+    check(box(old) == "240,142 960x570" and #old.tags == 0 and told["0xb1"] == false,
+          "so its restore button makes it smaller (" .. box(old) .. ")")
+    old.at, old.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+
+    -- leaving full screen, some apps ask to be maximized again: not a click
+    fox.fullscreen = 2
+    fire("window.fullscreen", fox)
+    fox.fullscreen = 0
+    fire("window.fullscreen", fox)
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(#fox.tags == 0 and box(fox) == "100,120 800x600", "an app's request right after leaving full screen is ignored")
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(tagged(fox, "kirkshell-maximized"), "the next click on its button works")
+    kirkshell.toggle_maximize("0xf1")
+    fox.fullscreen = 2
+    fire("window.fullscreen", fox)
+    fox.fullscreen = 0
+    fire("window.fullscreen", fox)
+    run_timers()
+    kirkshell.app_maximize("0xf1", nil, false)
+    check(tagged(fox, "kirkshell-maximized"), "a moment after leaving full screen, its button works again")
+    kirkshell.toggle_maximize("0xf1")
+
+    -- the panel's menu on a full screen window: out of full screen, then maximized
+    fox.fullscreen, fox.floating_size = 2, { x = 800, y = 600 }
+    kirkshell.toggle_maximize("0xf1")
+    check(fox.fullscreen == 0 and box(fox) == "9,9 1422x838", "Maximize on a full screen window (" .. box(fox) .. ")")
+    kirkshell.toggle_maximize("0xf1")
+    check(box(fox) == "320,128 800x600", "and restore: its size from before full screen (" .. box(fox) .. ")")
+    fox.at = { x = 100, y = 120 }
+
+    -- a maximized window coming back from full screen (Hyprland puts it in
+    -- the middle of the screen) is maximized where it was
+    kirkshell.toggle_maximize("0xa1")
+    hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "set" }))
+    hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "unset" }))
+    run_timers()
+    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "back from full screen: maximized where it was (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 800x600", "and restores as before (" .. box(kate) .. ")")
+    -- the same for one moved a little some other way
+    kirkshell.toggle_maximize("0xa1")
+    kate.at = { x = 12, y = 41 }
+    fire("monitor.layout_changed")
+    run_timers()
+    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "a maximized window moved a little is put back (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    kate.floating_size = nil
+
+    -- an X11 app asking to be maximized as it opens
+    kirkshell.app_maximize("0xb1", true, true)
+    check(tagged(old, "kirkshell-maximized"), "an app opening maximized is maximized")
+    kirkshell.toggle_maximize("0xb1")
+
+    -- a window the app won't let be bigger than 500 x 400: as big as it may,
+    -- in the middle
+    limits["0xa1"] = { 200, 150, 500, 400 }
+    kate.size = { x = 400, y = 300 }
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "470,243 500x400", "a window with a biggest size: that size, in the middle (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 400x300", "and back")
+    limits["0xa1"] = { 400, 300, 400, 300 }
+    H.dispatched = {}
+    kirkshell.toggle_maximize("0xa1")
+    check(#kate.tags == 0 and box(kate) == "100,120 400x300" and not dispatched("window.resize"),
+          "a window that can't get bigger stays as it is")
+    limits["0xa1"] = nil
+    kate.size = { x = 800, y = 600 }
+
+    -- the panel changes size: maximized windows follow it
+    kirkshell.toggle_maximize("0xa1")
+    mon.reserved = { top = 0, right = 0, bottom = 60, left = 0 }
+    fire("layer.opened", {})
+    run_timers()
+    check(box(kate) == "9,39 1422x792", "the panel grows: a maximized window gets smaller with it (" .. box(kate) .. ")")
+    check(record(kate) == "kirkshell-maximized:100,120,800,600,9,39,1422,792", "and remembers its new box")
+    -- moved to another screen (Hyprland keeps its place on the screen)
+    local dell = monitor("DP-1", "Dell Inc. DELL U2720Q", true, { x = 1440, width = 2560, height = 1440 })
+    state.monitors = { mon, dell }
+    kate.monitor, kate.at = dell, { x = 1440 + 9, y = 39 }
+    fire("window.move_to_workspace", kate, { id = 2 })
+    run_timers()
+    check(box(kate) == "1449,39 2542x1348", "on a bigger screen it fills that screen (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "1540,120 800x600", "and restores to its place on that screen (" .. box(kate) .. ")")
+    kate.monitor, kate.at = mon, { x = 100, y = 120 }
+    state.monitors = { mon }
+    mon.reserved = { top = 0, right = 0, bottom = 44, left = 0 }
+
+    -- moved by hand while maximized (without the plugin to catch the drag):
+    -- an ordinary window again
+    kirkshell.toggle_maximize("0xa1")
+    kate.at = { x = 300, y = 200 }
+    fire("monitor.layout_changed")
+    run_timers()
+    check(#kate.tags == 0 and box(kate) == "300,200 1422x808", "a maximized window dragged away is not maximized any more")
+    kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
+
+    -- quick tiling a maximized window: tiled, and back to where it was before
+    kirkshell.toggle_maximize("0xa1")
+    H.binds["SUPER + Left"].fn()
+    check(box(kate) == "9,39 706x808" and #kate.tags == 0, "Meta+Left on a maximized window: the left half (" .. box(kate) .. ")")
+    H.binds["SUPER + Right"].fn()
+    check(box(kate) == "100,120 800x600", "Meta+Right then: back to where it was before it was maximized (" .. box(kate) .. ")")
+    -- maximizing a quick-tiled window, and back to the tile
+    H.binds["SUPER + Left"].fn()
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "9,39 1422x808", "a tiled window maximizes")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "9,39 706x808", "and goes back to its tile")
+    H.binds["SUPER + Right"].fn()
+    check(box(kate) == "100,120 800x600", "from where Meta+Right still goes back")
+
+    -- tiled with Meta+F while maximized: not maximized any more
+    kirkshell.toggle_maximize("0xa1")
+    kate.floating = false
+    fire("window.update_state", kate, { float = false })
+    check(#kate.tags == 0, "a maximized window that gets tiled loses the tags")
+    H.dispatched = {}
+    kirkshell.toggle_maximize("0xa1")
+    local d = dispatched("window.fullscreen")
+    check(d and d.args.mode == "maximized" and d.args.action == "toggle", "a tiled window uses Hyprland's maximize")
+    kate.floating, kate.fullscreen = true, 0
+    kate.at, kate.size, kate.saved = { x = 100, y = 120 }, { x = 800, y = 600 }, nil
+
+    -- maximized by Hyprland (from before, or a key of your own): made
+    -- Kirkshell's maximize, and restores to its size from before (in the
+    -- middle of the screen, where Hyprland puts it)
+    kate.floating_size = { x = 800, y = 600 }
+    kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
+    fire("config.reloaded")
+    run_timers()
+    check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "a window Hyprland maximized becomes Kirkshell's maximize (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "320,128 800x600", "and restores to its size from before (" .. box(kate) .. ")")
+    -- one that was as big as the screen (not a click: it stays maximized)
+    kate.floating_size = { x = 1422, y = 808 }
+    kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
+    fire("config.reloaded")
+    run_timers()
+    check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+          "one Hyprland maximized from as big as the screen stays maximized (" .. box(kate) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "240,142 960x570", "and restores smaller (" .. box(kate) .. ")")
+    kate.at, kate.size, kate.floating_size = { x = 100, y = 120 }, { x = 800, y = 600 }, nil
+
+    -- a window that opens as big as the screen opens maximized (Chrome
+    -- remembering its size): its own button then makes it smaller
+    local chrome = window("0xc1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    table.insert(state.windows, chrome)
+    H.dispatched = {}
+    fire("window.open", chrome)
+    check(tagged(chrome, "kirkshell-maximized") and box(chrome) == "9,9 1422x838",
+          "a window opening as big as the screen is maximized (" .. box(chrome) .. ")")
+    check(events("kirkshell-maximized,0xc1,1")[1] ~= nil, "and the panel's menu says so")
+    kirkshell.app_maximize("0xc1", nil, false)
+    check(box(chrome) == "240,142 960x570" and #chrome.tags == 0, "its own button makes it smaller (" .. box(chrome) .. ")")
+    -- an X11 app too, and it is told, so it shows its restore button
+    local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                      size = { x = 1422, y = 808 } })
+    table.insert(state.windows, electron)
+    fire("window.open", electron)
+    check(tagged(electron, "kirkshell-maximized") and told["0xc2"] == true,
+          "an X11 app opening as big as the screen: maximized, and told so")
+    kirkshell.app_maximize("0xc2", false, false)
+    check(box(electron) == "240,142 960x570" and told["0xc2"] == false,
+          "and its restore button makes it smaller (" .. box(electron) .. ")")
+    -- but not X11 menus or overlays, games as big as the whole screen,
+    -- smaller windows, tiled ones or minimized ones
+    local overlay = window("0xc3", "electron-app", { monitor = mon, xwayland = true, at = { x = 0, y = 0 },
+                                                     size = { x = 1440, y = 856 } })
+    unmanaged["0xc3"] = true
+    local game = window("0xc4", "steam_app_42", { monitor = mon, xwayland = true, at = { x = 0, y = 0 },
+                                                  size = { x = 1440, y = 900 } })
+    local small = window("0xc5", "org.kde.kate", { monitor = mon })
+    local tiled = window("0xc6", "org.kde.kate", { monitor = mon, floating = false, at = { x = 9, y = 39 },
+                                                   size = { x = 1422, y = 808 } })
+    local hidden = window("0xc7", "org.kde.kate", { monitor = mon, at = { x = 9, y = 39 }, size = { x = 1422, y = 808 },
+                                                    workspace = { id = -98, name = "special:minimized", special = true } })
+    for _, w in ipairs({ overlay, game, small, tiled, hidden }) do
+        fire("window.open", w)
+        check(#w.tags == 0 and told[w.address] == nil, "left as it is as it opens: " .. w.address .. " " .. box(w))
+    end
+    check(box(game) == "0,0 1440x900", "a game as big as the whole screen stays so")
+
+    -- after an update the plugin is loaded with windows open: those as big
+    -- as the screen are maximized, X11 apps maximized before are told
+    local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                     size = { x = 1422, y = 808 },
+                                                     tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,39,1422,808" } })
+    local windows_before = state.windows
+    state.windows = { kate, fox, old, big, was_max }
+    for k in pairs(told) do told[k] = nil end
+    load_config(state)
+    check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838",
+          "as the plugin loads, a window open as big as the screen is maximized (" .. box(big) .. ")")
+    check(told["0xd2"] == true and box(was_max) == "9,39 1422x808", "and an X11 app maximized before is told so")
+    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
+    state.windows = windows_before
+
+    -- edge to edge: no gap, no border, square corners
+    write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "floatingMaximized": false }')
+    load_config(state)
+    check(rule_named("kirkshell-maximized-floating") ~= nil
+          and rule_named("kirkshell-maximized-floating").match.tag == "kirkshell-maximized"
+          and rule_named("kirkshell-maximized-floating").border_size == 0, "edge to edge: no border when maximized")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "0,30 1440x826", "edge to edge: all of the screen but the panel and title bar (" .. box(kate) .. ")")
+    f = kirkshell.frame_of(kate)
+    check(f.top == 30 and f.side == 0 and f.radius == 0, "edge to edge: frame known for the minimize animation")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 800x600", "edge to edge: and back")
+    os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
+    -- without the plugin: an app's request goes to Hyprland, and Kirkshell
+    -- takes it over
+    state.kirkshell = nil
+    load_config(state)
+    check(rule_named("kirkshell-maximize-requests") == nil, "without the plugin Hyprland takes apps' requests")
+    H.dispatched = {}
+    state.active_window = fox
+    hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
+    run_timers()
+    check(fox.fullscreen == 0 and box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"),
+          "without the plugin: an app maximizing itself is maximized by Kirkshell (" .. box(fox) .. ")")
+    hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
+    run_timers()
+    -- (Hyprland has put it in the middle of the screen by then)
+    check(fox.fullscreen == 0 and box(fox) == "320,128 800x600" and #fox.tags == 0,
+          "and restored by it again, to its size from before (" .. box(fox) .. ")")
+    -- a click on the restore button of an app as big as the screen that
+    -- isn't maximized (Chrome opened that big before Kirkshell did this)
+    fox.at, fox.size, fox.floating_size = { x = 9, y = 9 }, { x = 1422, y = 838 }, nil
+    hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
+    run_timers()
+    check(fox.fullscreen == 0 and box(fox) == "240,142 960x570" and #fox.tags == 0,
+          "without the plugin: an app's button on a window as big as the screen makes it smaller (" .. box(fox) .. ")")
+    -- but an app asking to be maximized as it opens is maximized
+    local opening = window("0xc8", "chromium", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    table.insert(state.windows, opening)
+    hl.dispatch(hl.dsp.window.fullscreen({ window = opening, mode = "maximized", action = "toggle" }))
+    run_timers()
+    fire("window.open", opening)
+    check(opening.fullscreen == 0 and box(opening) == "9,9 1422x838" and tagged(opening, "kirkshell-maximized"),
+          "without the plugin: an app asking to be maximized as it opens is maximized (" .. box(opening) .. ")")
+    -- an X11 window opening as big as the screen: without the plugin it
+    -- can't be told from a menu or overlay, so it is left as it is
+    local x11 = window("0xc9", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
+                                                 size = { x = 1422, y = 808 } })
+    table.insert(state.windows, x11)
+    fire("window.open", x11)
+    check(#x11.tags == 0 and box(x11) == "9,39 1422x808", "without the plugin: an X11 window opening big is left as it is")
+
+    -- tiling mode: apps' requests ignored as they open, their button works
+    write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true }')
+    state.kirkshell = plugin
+    old.floating = false
+    load_config(state)
+    H.dispatched = {}
+    kirkshell.app_maximize("0xb1", true, true)
+    check(not dispatched("window.fullscreen"), "tiling: an app can't open maximized over the others")
+    kirkshell.app_maximize("0xb1", true, false)
+    d = dispatched("window.fullscreen")
+    check(d and d.args.mode == "maximized", "tiling: an app's own maximize button works")
+    os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+    old.floating = true
+end
+
+-- The window overview ------------------------------------------------------------
+do
+    local function events(prefix)
+        local list = {}
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == "event" and tostring(d.args):sub(1, #prefix) == prefix then table.insert(list, d.args) end
+        end
+        return list
+    end
+    local function gesture(fingers, direction)
+        for _, g in ipairs(H.gestures) do
+            if g.fingers == fingers and g.direction == direction then return g end
+        end
+    end
+    local left = monitor("DP-1", "Dell", true, { active_workspace = { id = 1 } })
+    local right = monitor("DP-2", "LG", true, { x = 1440, active_workspace = { id = 2 } })
+    local function window(address, mon, ws, extra)
+        local w = { address = address, class = "app", floating = true, fullscreen = 0, pinned = false, mapped = true,
+                    hidden = false, at = { x = 100, y = 120 }, size = { x = 800, y = 600 }, monitor = mon,
+                    workspace = { id = ws } }
+        for k, v in pairs(extra or {}) do w[k] = v end
+        return w
+    end
+    local full = window("0xc1", left, 1, { fullscreen = 2, at = { x = 0, y = 0 }, size = { x = 1440, y = 900 } })
+    local float = window("0xc2", left, 1)
+    local tiled = window("0xc3", left, 1, { floating = false, at = { x = 8, y = 8.4 }, size = { x = 700, y = 840 } })
+    local other = window("0xc4", left, 3)
+    local minimized = window("0xc5", left, -98)
+    local hidden = window("0xc6", left, 1, { hidden = true })
+    local closing = window("0xc8", left, 1, { mapped = false })
+    local there = window("0xc7", right, 2, { at = { x = 1600, y = 50 } })
+    -- (Hyprland's own maximize: drawn with the tiled windows)
+    local maxed = window("0xc9", left, 1, { floating = false, fullscreen = 1, at = { x = 0, y = 0 }, size = { x = 1440, y = 856 } })
+    load_config({ live = true, monitors = { left, right },
+                  windows = { full, float, tiled, other, minimized, hidden, closing, there, maxed } })
+
+    for _, n in ipairs({ 3, 4 }) do
+        for _, dir in ipairs({ "up", "down" }) do
+            local g = gesture(n, dir)
+            check(g and type(g.action) == "table" and g.action.start and g.action.update and g.action.finish,
+                  string.format("%d fingers %s: the overview follows the fingers", n, dir))
+        end
+        local h = gesture(n, "horizontal")
+        check(h and h.action == "workspace", n .. " fingers sideways still switch desktops")
+    end
+
+    local overlay
+    for _, r in ipairs(H.layer_rules) do
+        if r.match and r.match.namespace == "^kirkshell-overview$" then overlay = r end
+    end
+    check(overlay and overlay.no_anim == true, "the overview shows up and goes away without Hyprland's fade")
+
+    local list = "0xc3:DP-1:8:8:700:840;0xc9:DP-1:0:0:1440:856;0xc2:DP-1:100:120:800:600;0xc7:DP-2:1600:50:800:600;"
+        .. "0xc1:DP-1:0:0:1440:900"
+    check(kirkshell.overview_windows() == list,
+          "the windows of each screen's desktop, bottom to top (" .. kirkshell.overview_windows() .. ")")
+
+    H.dispatched = {}
+    local up = gesture(3, "up").action
+    up.start({ phase = "start", direction = "UP", delta = { x = 0, y = -6 }, time_ms = 1000 })
+    up.update({ phase = "update", direction = "UP", delta = { x = 1, y = -6 }, time_ms = 1000 })
+    up.update({ phase = "update", direction = "UP", delta = { x = 0, y = -10.4 }, time_ms = 1008 })
+    up.finish({ phase = "end", direction = "UP", cancelled = false, time_ms = 1020 })
+    local ev = events("kirkshell-overview,")
+    check(#ev == 4 and ev[1] == "kirkshell-overview,up," .. list, "a swipe up starts with where the windows are")
+    check(ev[2] == "kirkshell-overview,move,-6,1000" and ev[3] == "kirkshell-overview,move,-16,1008",
+          "then how far the fingers have gone, and when (" .. tostring(ev[3]) .. ")")
+    check(ev[4] == "kirkshell-overview,end,done,1020", "and when they are lifted")
+
+    H.dispatched = {}
+    local down = gesture(4, "down").action
+    down.start({ delta = { x = 0, y = 7 }, time_ms = 2000 })
+    down.update({ delta = { x = 0, y = 7 }, time_ms = 2000 })
+    down.finish({ cancelled = true, time_ms = 2010 })
+    ev = events("kirkshell-overview,")
+    check(#ev == 3 and ev[1] == "kirkshell-overview,down," .. list and ev[2] == "kirkshell-overview,move,7,2000"
+          and ev[3] == "kirkshell-overview,end,cancel,2010", "a swipe down, counted from its own start")
+
+    H.dispatched = {}
+    local bind = H.binds["SUPER + W"]
+    local r = bind and bind.fn()
+    ev = events("kirkshell-overview,")
+    check(#ev == 1 and ev[1] == "kirkshell-overview,toggle," .. list and r and r.dsp == "no_op",
+          "Meta+W opens or closes it, with where the windows are")
+    check(H.binds["XF86LaunchA"] ~= nil, "so does the Mission Control key")
+
+    load_config({ live = true, monitors = { left }, windows = {} })
+    check(kirkshell.overview_windows() == "", "no windows: an empty list")
+end
 
 -- JSON writing --------------------------------------------------------------------
 do

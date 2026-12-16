@@ -1,8 +1,9 @@
 -- Screens: the settings saved on the Displays page of Kirkshell Settings
 -- (~/.config/kirkshell/displays.json), and the laptop lid. Closing the lid
 -- while another screen is on turns the laptop screen off and leaves the
--- other screens on, so the laptop can be used like a desktop computer.
--- Opening the lid turns the laptop screen back on.
+-- other screens on, so the laptop can be used like a desktop computer; it
+-- stays awake then (see "The lid and sleep" below). Opening the lid turns
+-- the laptop screen back on, and the others too if they had gone dark.
 --
 -- displays.json:
 --   "outputs": { "<screen>": { "name": "HDMI-A-1", "description": "...",
@@ -32,6 +33,18 @@ end
 function K.is_internal_screen(name)
     name = tostring(name or "")
     return name:match("^eDP") ~= nil or name:match("^LVDS") ~= nil or name:match("^DSI") ~= nil
+end
+
+-- Hyprland's stand-in for when no real screen is on: not a screen
+local function is_stand_in(name)
+    return name == "FALLBACK"
+end
+
+-- A monitor plugged into the computer: not the laptop's own screen, or a
+-- screen that only exists inside Hyprland
+local function is_monitor(name)
+    name = tostring(name or "")
+    return not K.is_internal_screen(name) and not is_stand_in(name) and name:match("^HEADLESS") == nil
 end
 
 -- Keys screens are saved under: the description, with the port added when two
@@ -120,14 +133,67 @@ local function transform_of(saved)
     return 0
 end
 
+-- ---- The lid and sleep
+-- logind (part of systemd) puts the computer to sleep when the lid is closed
+-- and it sees no monitor in use. But it only counts a monitor while its
+-- picture is on: with the lid closed, the computer went to sleep as soon as
+-- the screens turned off after it was left alone (or at the next key press
+-- after that). So while a monitor is in use, Kirkshell holds logind off the
+-- lid (kirkshell-lid.service holds a "handle-lid-switch" inhibitor lock) and
+-- handles the lid itself:
+--   * A monitor in use: the computer stays awake when the lid is closed,
+--     whether the monitor's picture is on or off.
+--   * The monitor goes away while the lid is closed (unplugged, or asleep
+--     and no longer reported): the computer stays awake, with the laptop
+--     screen left off, so it is there when the monitor comes back. On battery
+--     it goes to sleep a minute after the last key press ("kirkshell idle
+--     lid-alone", in the idle settings).
+--   * The lid opens without a monitor: the lid is logind's again, so closing
+--     it puts the computer to sleep, as usual.
+
+local LID_SERVICE = "kirkshell-lid.service"
+-- kirkshell-lid.service was started (true) or stopped (false). When the
+-- settings are reloaded while Hyprland runs it may be running: nil, look
+-- it up when it matters.
+local lid_held = false
+if #(hl.get_monitors({ all = true }) or {}) > 0 then lid_held = nil end
+
+local function lid_service_running()
+    local p = io.popen("systemctl --user is-active " .. LID_SERVICE .. " 2>/dev/null")
+    if not p then return false end
+    local state = p:read("a") or ""
+    p:close()
+    return state:match("^activ") ~= nil
+end
+
+-- Is the computer kept awake with the lid closed for a monitor that went away?
+local function kept_awake(closed, monitors_on)
+    if closed ~= true or monitors_on > 0 then return false end
+    if lid_held == nil then lid_held = lid_service_running() end -- (the settings were reloaded)
+    return lid_held
+end
+
+local function hold_lid(on)
+    -- (starting it again when it should run already does nothing, but brings
+    -- it back if it was stopped some other way)
+    if lid_held == on and not on then return end
+    lid_held = on
+    hl.exec_cmd("systemctl --user " .. (on and "start " or "stop ") .. LID_SERVICE)
+end
+
 -- Screens this file has set a rule for since the config was (re)loaded
 local touched = {}
 
 -- Work out which screens are on, where they go and how they are set, and
--- apply it. lid: true (closed), false (open), or nil to look it up.
+-- apply it. lid: true (closed), false (open), or nil to look it up. gone:
+-- the name of a screen that is going away (Hyprland still lists it while it
+-- says so).
 -- The display settings call this after saving: hyprctl dispatch 'kirkshell.apply_displays()'
-function K.apply_displays(lid)
-    local mons = hl.get_monitors({ all = true }) or {}
+function K.apply_displays(lid, gone)
+    local mons = {}
+    for _, m in ipairs(hl.get_monitors({ all = true }) or {}) do
+        if m.name ~= gone and not is_stand_in(m.name) then table.insert(mons, m) end
+    end
     if #mons == 0 then return noop() end
     local closed = lid
     if closed == nil then closed = K.lid_closed() end
@@ -137,22 +203,25 @@ function K.apply_displays(lid)
     local by_key = {}
     for _, m in ipairs(mons) do by_key[keys[m.name]] = m end
 
-    local want, others = {}, 0
+    local want, others, monitors_on = {}, 0, 0
     for _, m in ipairs(mons) do
         local saved = data.outputs[keys[m.name]] or {}
         want[m.name] = saved.enabled ~= false
         if want[m.name] and not K.is_internal_screen(m.name) then others = others + 1 end
+        if want[m.name] and is_monitor(m.name) then monitors_on = monitors_on + 1 end
     end
-    -- Lid closed and another screen on: the laptop screen goes off.
-    if closed and others > 0 then
+    -- Lid closed and another screen on, or kept awake for a monitor that went
+    -- away: the laptop screen goes off.
+    local kept = kept_awake(closed, monitors_on)
+    if closed and (others > 0 or kept) then
         for _, m in ipairs(mons) do
             if K.is_internal_screen(m.name) then want[m.name] = false end
         end
     end
-    -- Never leave every screen off.
+    -- Never leave every screen off (but a closed lid's screen stays off).
     local any = false
     for _, on in pairs(want) do any = any or on end
-    if not any then
+    if not any and not kept then
         for _, m in ipairs(mons) do want[m.name] = true end
     end
 
@@ -195,6 +264,11 @@ function K.apply_displays(lid)
             hl.monitor(rule)
         end
     end
+
+    -- The lid is held off logind while a monitor is on, and while kept awake
+    -- with the lid closed; once the lid is open again, it is logind's.
+    -- (Only on a laptop: nothing to hold without a lid.)
+    if closed ~= nil then hold_lid(monitors_on > 0 or kept) end
     return noop()
 end
 
@@ -228,13 +302,50 @@ hl.bind("switch:on:Lid Switch", function()
 end, { locked = true })
 hl.bind("switch:off:Lid Switch", function()
     lid_event = false
-    return K.apply_displays(false)
+    K.apply_displays(false)
+    -- Opening the lid counts as using the computer, as a key press does
+    -- (Hyprland doesn't count the lid): the screens come on, and turn off
+    -- again after the usual time.
+    hl.dispatch(hl.dsp.force_idle(0))
+    hl.dispatch(hl.dsp.dpms({ action = "enable" }))
+    return noop()
 end, { locked = true })
+
+-- A screen turned on again keeps the picture it had when it was turned off:
+-- if the laptop screen went off while the screens were dark (the lid closed
+-- after they turned off), it would come back black when the lid opens, and
+-- a key press wouldn't help once the other screens were on again. So it gets
+-- its picture back, unless the other screens are dark too (then a key press
+-- turns them all on).
+local function laptop_picture_back(name)
+    if K.lid_closed() == true then return end
+    local screen, others, others_on = nil, 0, false
+    for _, m in ipairs(hl.get_monitors({ all = true }) or {}) do
+        if m.enabled ~= false then
+            if m.name == name then
+                screen = m
+            elseif not is_stand_in(m.name) then
+                others = others + 1
+                others_on = others_on or m.dpms_status ~= false
+            end
+        end
+    end
+    if not screen or screen.dpms_status ~= false or (others > 0 and not others_on) then return end
+    hl.dispatch(hl.dsp.dpms({ action = "enable", monitor = name }))
+end
 
 -- Screens plugged in or out, and the start of the session
 hl.on("hyprland.start", function() K.apply_displays() end)
-hl.on("monitor.added", function() K.apply_displays() end)
-hl.on("monitor.removed", function() K.apply_displays() end)
+hl.on("monitor.added", function(mon)
+    K.apply_displays()
+    -- (once Hyprland has finished turning the screen on; a screen came on, so
+    -- Hyprland is running, not just checking these settings: a timer is safe)
+    if mon and K.is_internal_screen(mon.name) and K.lid_closed() ~= true then
+        local name = mon.name
+        hl.timer(function() laptop_picture_back(name) end, { timeout = 300, type = "oneshot" })
+    end
+end)
+hl.on("monitor.removed", function(mon) K.apply_displays(nil, mon and mon.name) end)
 
 -- hyprland.lua also calls K.apply_displays() once your own settings are
 -- loaded: after a config reload the screens are known already.

@@ -33,6 +33,7 @@ local function window_by_address(address)
     if not address:match("^0x") then address = "0x" .. address end
     return hl.get_window("address:" .. address)
 end
+K.window_by_address = window_by_address
 
 local function is_on(win, name)
     return win and win.workspace and win.workspace.name == name
@@ -182,13 +183,7 @@ function K.toggle(address)
     return K.activate(address)
 end
 
-function K.toggle_maximize(address)
-    local win = window_by_address(address)
-    if win then
-        hl.dispatch(hl.dsp.window.fullscreen({ window = win, mode = "maximized", action = "toggle" }))
-    end
-    return noop()
-end
+-- (maximizing is in windows.lua: K.toggle_maximize)
 
 function K.close(address)
     local win = window_by_address(address)
@@ -219,18 +214,30 @@ end)
 
 -- Load that plugin, if it was built for the Hyprland that is running (one
 -- built for another version would not load). `kirkshell titlebars` builds
--- it, with the title bars.
+-- it, with the title bars, into a file named after its source: after an
+-- update Hyprland finds a new file here, and swaps the plugin it has loaded
+-- for the new one as it reloads these settings.
 do
     local state = os.getenv("XDG_STATE_HOME")
     if not state or state == "" then state = (os.getenv("HOME") or "") .. "/.local/state" end
     local dir = state .. "/kirkshell/plugins"
+    local built_for, source
     local f = io.open(dir .. "/minimize.version", "r")
-    local built_for = f and f:read("l")
-    if f then f:close() end
-    local so = io.open(dir .. "/minimize.so", "r")
-    if so then so:close() end
-    if so and built_for == hl.version() then
-        hl.plugin.load(dir .. "/minimize.so")
+    if f then
+        built_for = f:read("l")
+        for line in f:lines() do source = line:match("^source (%x+)$") or source end
+        f:close()
+    end
+    local function exists(path)
+        local file = io.open(path, "r")
+        if file then file:close() end
+        return file ~= nil
+    end
+    -- (a build from before the files were named so: minimize.so)
+    local path = source and dir .. "/minimize-" .. source .. ".so"
+    if not (path and exists(path)) then path = dir .. "/minimize.so" end
+    if built_for == hl.version() and exists(path) then
+        hl.plugin.load(path)
     end
 end
 

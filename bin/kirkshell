@@ -1,6 +1,6 @@
 #!/bin/bash
 # kirkshell: small helper for the Kirkshell desktop.
-#   kirkshell lock | logout | launcher | restart | reload
+#   kirkshell lock | logout | launcher | overview | restart | reload
 #   kirkshell screenshot region|window|screen
 #   kirkshell brightness up|down     kirkshell kbd-brightness up|down
 #   kirkshell settings [PAGE]  (displays, sound, network, bluetooth, power,
@@ -15,6 +15,9 @@
 KIRKSHELL_DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 SHELL_DIR="$KIRKSHELL_DIR/quickshell"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/kirkshell"
+# (the tests use made-up ones)
+SYS=${KIRKSHELL_SYS:-/sys}
+PROC=${KIRKSHELL_PROC:-/proc}
 
 ipc() { qs ipc -p "$SHELL_DIR" call "$@" >/dev/null 2>&1; }
 
@@ -86,12 +89,40 @@ seconds() {   # seconds KEY DEFAULT
 # and that is unplugged.
 on_battery() {
     local supply none=1
-    for supply in /sys/class/power_supply/*; do
+    for supply in "$SYS"/class/power_supply/*; do
         [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
         none=0
         [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && return 1
     done
     return $none
+}
+
+# Does the computer have a lid?
+has_lid() {
+    local state
+    for state in "$PROC"/acpi/button/lid/*/state; do
+        [ -e "$state" ] && return 0
+    done
+    return 1
+}
+
+# Is the lid closed with no monitor on, and the computer on its battery?
+# Kirkshell keeps it awake then if a monitor went away while the lid was
+# closed (hypr/kirkshell/displays.lua); this puts it to sleep, unless logind
+# is set to do nothing when the lid closes.
+lid_alone() {
+    local monitors
+    grep -qs closed "$PROC"/acpi/button/lid/*/state || return 1
+    on_battery || return 1
+    case $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager HandleLidSwitch 2>/dev/null) in
+        *'"ignore"'* | *'"lock"'*) return 1 ;;
+    esac
+    # the screens Hyprland has on: none but the laptop's own (and none that
+    # only exist inside Hyprland)
+    monitors=$(hyprctl monitors 2>/dev/null) || return 1
+    ! printf '%s\n' "$monitors" | sed -n 's/^Monitor \([^ ]*\) (ID .*/\1/p' |
+        grep -Eqv '^(eDP|LVDS|DSI)|^FALLBACK$|^HEADLESS'
 }
 
 # hypridle's settings, from Kirkshell Settings > Power
@@ -128,10 +159,18 @@ EOF
     [ "$off" -gt 0 ] &&
         printf '\n# Turn the screen off\nlistener {\n    timeout = %s\n    on-timeout = %s\n    on-resume = %s\n}\n' "$off" \
             "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'" "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'"
+    # (looking again every minute while it is left alone, in case it is
+    # plugged in or unplugged in the meantime)
     [ "$battery" -gt 0 ] &&
-        printf '\n# Sleep on battery\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle on-battery\n    on-timeout = systemctl suspend\n}\n' "$battery"
+        printf '\n# Sleep on battery\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle on-battery\n    condition_retry = 60\n    on-timeout = systemctl suspend\n}\n' "$battery"
     [ "$plugged" -gt 0 ] &&
-        printf '\n# Sleep when plugged in\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle plugged-in\n    on-timeout = systemctl suspend\n}\n' "$plugged"
+        printf '\n# Sleep when plugged in\nlistener {\n    timeout = %s\n    condition_cmd = kirkshell idle plugged-in\n    condition_retry = 60\n    on-timeout = systemctl suspend\n}\n' "$plugged"
+    # With the lid closed, Kirkshell keeps the computer awake for a monitor
+    # that went away (it may only be asleep); unplugged from the charger too,
+    # it goes to sleep after a minute without a key press
+    if has_lid; then
+        printf '\n# Sleep with the lid closed, no monitor and no charger\nlistener {\n    timeout = 60\n    condition_cmd = kirkshell idle lid-alone\n    condition_retry = 30\n    on-timeout = systemctl suspend\n}\n'
+    fi
     return 0
 }
 
@@ -161,6 +200,8 @@ idle() {
             on_battery; exit ;;
         plugged-in)
             ! on_battery; exit ;;
+        lid-alone)
+            lid_alone; exit ;;
     esac
 }
 
@@ -224,7 +265,7 @@ case $1 in
         ipc lock unlock ;;
     logout)
         ipc session logout ;;
-    launcher|search|clipboard|notifications)
+    launcher|search|clipboard|notifications|overview)
         ipc shell "$1" ;;
     screenshot)
         screenshot "$2" ;;

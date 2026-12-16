@@ -28,6 +28,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `notifications/`, `osd/`, `popups/`, `auth/` (admin password prompt).
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
   `bin/kirkshell-titlebars` for their Hyprland version.
+- `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
+  `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
+  send the shell how far the fingers have gone (and Meta+W a toggle), with
+  where the windows are; the shell draws pictures of the windows moving
+  into rows (`layout.js`) over a copy of the wallpaper.
 - `tray/xembed-tray.c`: bridges old X11 (XEmbed) tray icons to the panel's
   StatusNotifierItem tray. Built on the user's machine by
   `bin/kirkshell-xembed-tray` (rebuilt when the source changes) and run by
@@ -58,6 +63,9 @@ bash -n install.sh bin/*
 shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-keyboard-wake
 lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
+bash tests/idle-test.sh
+bash tests/titlebars-test.sh
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -79,3 +87,46 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   without a menu calls `secondaryActivate()`.
 - XWayland drops the first XTest event after it starts, and may drop requests
   sent right before a client disconnects (do a round trip first).
+- logind only counts an external monitor while its picture is on: Hyprland
+  detaches a screen it turns off, and logind re-checks a closed lid after
+  everything it handles (a key press on a USB keyboard too). So with the lid
+  closed the computer slept once the screens turned off. Kirkshell holds the
+  lid itself while a monitor is in use (`kirkshell-lid.service`, started and
+  stopped by `hypr/kirkshell/displays.lua`).
+- Hyprland fires `monitor.removed` while the screen is still in
+  `hl.get_monitors({ all = true })`, and stands in a `FALLBACK` screen when no
+  real one is left.
+- `hl.dsp.dpms` skips disabled screens, and a screen enabled again keeps the
+  picture state it had: one disabled while its picture was off comes back
+  black, and a key press only turns pictures on while Hyprland thinks all of
+  them are off. Don't turn a picture off just before disabling its screen.
+- `hl.monitor` rules take effect at the next frame Hyprland draws, so while
+  every picture is off a screen turned on or off by a rule waits. The lid
+  switch isn't activity for the idle settings; `hl.dsp.force_idle(0)` is.
+- Hyprland's own maximize keeps a window under floating ones yet lets it take
+  their clicks, so Kirkshell maximizes floating windows itself (tags
+  `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`). Hyprland tells
+  every Wayland app it is maximized (so it draws no shadow): an app's own
+  maximize button then always asks to restore.
+- Hyprland reads window rules (`suppress_event` too) only as a window opens,
+  so a rule added by a reload misses the windows already open.
+- A floating window leaving Hyprland's maximize or full screen goes back to
+  its size from before, in the middle of the screen (not where it was).
+- Without the plugin, Hyprland drops an X11 app's request to stop being
+  maximized unless Hyprland itself maximized it for the app.
+- A plugin path Hyprland has loaded already is not loaded again, even if the
+  file changed: `bin/kirkshell-titlebars` names the minimize plugin after its
+  source, so a reload unloads the old one and loads the new one.
+- `Hyprland --verify-config` crashes on the way out if the config made a
+  timer: only make one once Hyprland runs (it has screens).
+- `hl.gesture` takes `action = { start, update, finish }` (each gets
+  `delta`, `time_ms`; `finish` gets `cancelled`); once a swipe has matched a
+  gesture, every later movement goes to it, whichever way. "up" and "down"
+  can share a finger count with "horizontal", but not with "vertical".
+- A window picture (ScreencopyView of a toplevel) is the window's content
+  only: no title bar, border, shadow or rounded corners. It takes a frame or
+  two to arrive.
+- Arch's Qt logs to the journal when stderr is not a terminal; set
+  `QT_FORCE_STDERR_LOGGING=1` to see `console.warn` in tests. In a container,
+  run a copy of `sway` (the installed one has file capabilities, which the
+  container refuses).

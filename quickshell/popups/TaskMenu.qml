@@ -49,8 +49,9 @@ PanelPopup {
             const minimized = Tasks.isMinimized(win);
             list.push({ text: minimized ? "Restore" : "Minimize", icon: minimized ? "window-restore" : "window-minimize",
                         run: () => minimized ? Tasks.activate(win) : Tasks.minimize(win) });
+            // (Kirkshell maximizes floating windows itself, and tags them)
             const o = win.lastIpcObject || {};
-            const maximized = o.fullscreen === 1 || o.fullscreenClient === 1;
+            const maximized = o.fullscreen === 1 || (o.tags || []).indexOf("kirkshell-maximized") >= 0;
             list.push({ text: maximized ? "Restore Size" : "Maximize", icon: maximized ? "window-restore" : "window-maximize",
                         run: () => Tasks.toggleMaximize(win) });
         } else if (windows.length > 1) {
