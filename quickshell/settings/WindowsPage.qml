@@ -117,7 +117,7 @@ SettingsPage {
             }
             Note {
                 Layout.maximumWidth: 420
-                text: "Windows that are already open stay as they are. Meta+F floats or tiles one window either way."
+                text: "Windows that are already open stay as they are. Meta+T floats or tiles one window either way."
             }
         }
 

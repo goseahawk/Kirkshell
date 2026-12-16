@@ -164,11 +164,11 @@ Meta is the Windows key (the Command key on a Mac).
 | Alt+Tab, Alt+Shift+Tab | Switch windows |
 | Meta+Q or Alt+F4 | Close the window |
 | Ctrl+Alt+Esc | Close a window that is stuck (click it) |
-| Meta+Page Up | Maximize the window |
+| Meta+F or Meta+Page Up | Maximize the window, or make it its size from before (as the maximize button does) |
 | Meta+Page Down | Minimize the window |
 | Meta+D | Show the desktop |
 | Meta+W | See all windows side by side (or swipe up with three or four fingers) |
-| Meta+F | Tile the window, or float it again |
+| Meta+T | Tile the window, or float it again |
 | Meta+Shift+F | Full screen |
 | Meta+J | Split the tiles the other way |
 | Meta+arrow keys | Snap the window to a half of the screen; two in a row for a quarter. The opposite arrow goes back |

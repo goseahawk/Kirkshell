@@ -3,7 +3,7 @@
 -- quarter of the screen (Plasma's quick tiling).
 --
 -- settings.json: "tiling": true tiles windows instead of floating them
--- (Meta+F floats or tiles a single window either way), "titleBars": false
+-- (Meta+T floats or tiles a single window either way), "titleBars": false
 -- turns the title bars off, and "floatingMaximized": false makes maximized
 -- windows fill the screen edge to edge, as in Plasma (by default they float
 -- with a gap round them, like the panel).
@@ -571,8 +571,9 @@ local function convert_soon(address, click)
     hl.timer(function() convert(address, click) end, { timeout = 1, type = "oneshot" })
 end
 
--- The maximize button on title bars, a double click on them, Meta+PageUp
--- and the panel's menu: maximize the window, or put it back as it was
+-- The maximize button on title bars, a double click on them, Meta+F,
+-- Meta+PageUp and the panel's menu: maximize the window, or put it back as
+-- it was
 function K.toggle_maximize(address)
     local win = K.window_by_address(address)
     if not win then return noop() end

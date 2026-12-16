@@ -273,6 +273,7 @@ check(#H.plugins == 0, "no title bar plugin loaded when none is built")
 check(H.binds["switch:on:Lid Switch"] ~= nil and H.binds["switch:on:Lid Switch"].opts.locked, "lid close is bound, also when locked")
 check(H.binds["switch:off:Lid Switch"] ~= nil, "lid open is bound")
 check(H.binds["SUPER + Left"] ~= nil, "Meta+Left is bound")
+check(H.binds["SUPER + T"] ~= nil and H.binds["SUPER + T"].opts.description == "Float or tile window", "Meta+T tiles or floats a window")
 for _, key in ipairs({ "SUPER + Super_L", "SUPER + Super_R" }) do
     local b = H.binds[key]
     check(b and b.opts.release and b.fn.dsp == "global" and b.fn.args == "kirkshell:launcher-key",
@@ -1246,6 +1247,15 @@ do
     check(events("kirkshell-maximized,0xa1,0")[1] ~= nil, "restore: the panel is told")
     check(not kirkshell.is_maximized(kate), "restore: not maximized")
 
+    -- Meta+F (and Meta+PageUp) do the same as the button
+    for _, key in ipairs({ "SUPER + F", "SUPER + Page_Up" }) do
+        H.binds[key].fn()
+        check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized") and kate.fullscreen == 0,
+              key .. " maximizes as the button does (" .. box(kate) .. ")")
+        H.binds[key].fn()
+        check(box(kate) == "100,120 800x600" and #kate.tags == 0, key .. " again: back where it was (" .. box(kate) .. ")")
+    end
+
     -- Firefox's own maximize button (it has no Kirkshell title bar): its
     -- request comes from the plugin, as a click (no state, from Wayland)
     kirkshell.app_maximize("0xf1", nil, false)
@@ -1427,7 +1437,7 @@ do
     H.binds["SUPER + Right"].fn()
     check(box(kate) == "100,120 800x600", "from where Meta+Right still goes back")
 
-    -- tiled with Meta+F while maximized: not maximized any more
+    -- tiled with Meta+T while maximized: not maximized any more
     kirkshell.toggle_maximize("0xa1")
     kate.floating = false
     fire("window.update_state", kate, { float = false })
