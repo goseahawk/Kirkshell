@@ -105,26 +105,28 @@ instead.
   close them; the close button is in your accent color. Double-click a title
   bar to maximize. A minimized window goes into its icon on the panel, and
   comes back out of it. A maximized window floats with a gap round it, like
-  the panel. Meta+arrow keys snap a window to half or a quarter of the screen.
-  Apps that draw their own buttons, such as Firefox and Chrome, get no second
-  title bar, and their own minimize button works.
+  the panel, and goes back to its own size when you drag it away. Meta+arrow
+  keys snap a window to half or a quarter of the screen. Apps that draw their
+  own buttons, such as Firefox and Chrome, get no second title bar, and their
+  own minimize and maximize buttons work (their maximize button always looks
+  like the one that restores the size, but it works both ways).
 - Icons on the desktop for the files in your Desktop folder.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
   notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
   desktop icons, panel, windows and default apps.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
+  It stays awake, also once the screens turn off when you leave it alone.
 - A key press on a USB keyboard wakes the computer from sleep, even with the
   lid closed, on a Mac with Kirkus too.
 - Notifications, volume and brightness pop-ups, a lock screen, a log out
   screen, Alt+Tab, and the password prompt for when an app needs an
   administrator's permission, all in the Kirkus style.
 - KDE and other Qt apps use your colors, icons and fonts.
-- Your settings from Plasma carry over, and Kirkshell Settings saves them in
-  the same place, so a change shows in both: keyboard layouts, colors, fonts,
-  icons, pointer, mouse, touchpad and default apps. Kirkus's touchpad
-  settings carry over too (physical clicks ignored, tap to click).
-- Your current wallpaper, until you choose another.
+- Your keyboard layouts, colors, fonts, icons, pointer, mouse and touchpad
+  settings and default apps stay as you had them, and so does your
+  wallpaper until you choose another. Kirkus's touchpad settings carry over
+  too (physical clicks ignored, tap to click).
 
 If your colors and icons are still KDE's default Breeze, the installer
 switches KDE apps to the Kirkus theme (the old settings are kept in
@@ -199,8 +201,7 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
   its own settings: choose one under **Device**. Changes apply straight away.
-  The settings are shared with Plasma, so they follow you between the two
-  sessions. A touchpad you can press down to click does not tap to click
+  A touchpad you can press down to click does not tap to click
   until you turn that on. On Kirkus, **Physical clicks** can
   ignore a touchpad's stuck or broken click; that applies from your next
   login.
@@ -224,9 +225,8 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   same (**Show Title Bar**).
 - **Default Apps**: the apps that open web links, folders, email links, text
   files, pictures, music, videos, PDFs and archives, and your terminal.
-  **Other…** at the end of a list offers every app. Plasma uses the same
-  settings, so a choice made in either one shows in both. Meta+E and Ctrl+Alt+T follow them, and apps that run in
-  a terminal open in the one you chose.
+  **Other…** at the end of a list offers every app. Meta+E and Ctrl+Alt+T
+  follow them, and apps that run in a terminal open in the one you chose.
 
 If Plasma's System Settings is installed, it is at the bottom of the list,
 for printers, users, the date and time and the rest. Its Display, Touchpad
@@ -250,10 +250,15 @@ Then click **Apply**. If you do not click **Keep** within 15 seconds, the old
 settings come back, in case a screen shows nothing.
 
 Close the laptop's lid while a monitor is plugged in and the laptop screen
-turns off; the monitor stays on and the computer stays awake. Open the lid
-and the laptop screen comes back. Without a monitor, closing the lid puts the
-computer to sleep, as before. When it is asleep, a key press on a USB
-keyboard wakes it, lid closed or not.
+turns off; the monitor stays on and the computer stays awake, also once the
+screens turn off when you leave it alone. It only goes to sleep when
+Kirkshell Settings > **Power** says so. If the monitor is unplugged (or stops
+answering) while the lid is closed, the computer stays awake until the
+monitor is back or you open the lid; on battery it goes to sleep after a
+minute without a key press. Open the lid and the laptop screen comes back,
+and the other screens turn on, as they do for a key press. Without a
+monitor, closing the lid puts the computer to sleep, as before. When it is
+asleep, a key press on a USB keyboard wakes it, lid closed or not.
 
 ## Desktop icons
 
@@ -299,7 +304,7 @@ You can also change them there; changes apply straight away:
 | `floatingPanel` | `true` for a panel with a gap around it, `false` for one at the edge |
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |
 | `showDate`, `showSeconds` | What the clock shows |
-| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the one Plasma uses |
+| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the default |
 | `pinned`, `favorites` | Apps pinned to the panel and in the launcher's Favorites, for example `"org.kde.kate.desktop"` |
 | `hiddenTrayItems` | Tray icons to keep in the hidden icons, by name |
 | `doNotDisturb` | `true`: only urgent notifications pop up; the rest go straight to the list |
@@ -330,7 +335,10 @@ computer sleeps after 15 when it is on battery. Change that in Kirkshell
 Settings > **Power**. To write the settings yourself instead, run
 `kirkshell idle config > ~/.config/kirkshell/hypridle.conf`, edit that file,
 and log out and in. To go back to the Power page's settings, remove the file
-and log out and in.
+and log out and in. A file made before 16 December 2026 lacks two rules:
+going to sleep when the charger is unplugged after the computer was left
+alone, and a minute after the monitor and charger are unplugged with the lid
+closed. Make it again the same way and copy your changes over.
 
 ## If something goes wrong
 
@@ -339,8 +347,8 @@ and log out and in.
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
   again. These menus don't work with the keyboard.
-- Windows have no title bars, or an app's own minimize button does nothing:
-  run `kirkshell titlebars build` and read what it says. Both are made for
+- Windows have no title bars, or an app's own minimize or maximize button
+  does nothing: run `kirkshell titlebars build` and read what it says. Both are made for
   your version of Hyprland. After a Hyprland update they are made again when
   you log in, which takes a minute or two; until then they don't work.
 - A window has two sets of minimize, maximize and close buttons, or none:
@@ -362,6 +370,17 @@ and log out and in.
   computer. A monitor or dock may turn its USB ports off while the computer
   sleeps. On a Mac, `journalctl -b -u systemd-suspend` shows which keyboards
   could wake it the last time it went to sleep.
+- The computer went to sleep and won't wake up, so you have to hold the power
+  button to turn it off: next time, try opening the lid to wake it. If that
+  doesn't work either, run these after it has started again and report what
+  they show:
+  `journalctl -b -1 -u systemd-logind -u systemd-suspend` (why it went to
+  sleep, and whether it woke up) and `journalctl -b -1 -k -n 50` (the last
+  things the computer itself said).
+- The computer goes to sleep with the lid closed while a monitor is in use:
+  run `systemctl --user status kirkshell-lid` (it should say "active") and
+  `systemd-inhibit --list` (Kirkshell should be listed with
+  "handle-lid-switch").
 - To see what the panel reported: `journalctl --user -u kirkshell-shell`.
 
 ## Tested
@@ -369,15 +388,19 @@ and log out and in.
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
 with Plasma and after removing it as described above, the settings checked by
-Hyprland itself, the title bars and the minimize part built for Hyprland
-0.57.2, default apps as KDE, GTK and xdg-utils apps see them, color schemes
-put in place the same way as Plasma's own tool does it, Dolphin's colors and
-icons in light and dark mode without Plasma, and the panel, launcher, pop-ups,
-lock screen, log out screen, desktop icons, drag and drop, the password prompt
-(with a pretend request), older apps' tray icons and Kirkshell Settings in a
-test session with pretend screens, touchpads, mice, keyboards and Bluetooth
-devices, and waking up with a USB keyboard on the USB devices of a pretend
-MacBook Air. It has not yet been run on a real computer (the Meta key, title
-bars on windows, apps minimizing themselves, the minimize animation, older
-apps' tray icons, the lid, waking up with a keyboard, a real password request,
-real screens and touchpads included), so please report what you find.
+Hyprland itself, the title bars and the part for apps' own minimize and
+maximize buttons built for Hyprland 0.57.2, maximizing, quick tiling, the lid,
+screens and sleep with a pretend Hyprland, lid and battery, the idle settings
+read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
+color schemes put in place the same way as Plasma's own tool does it,
+Dolphin's colors and icons in light and dark mode without Plasma, and the
+panel, launcher, pop-ups, lock screen, log out screen, desktop icons, drag and
+drop, the password prompt (with a pretend request), older apps' tray icons and
+Kirkshell Settings in a test session with pretend screens, touchpads, mice,
+keyboards and Bluetooth devices, and waking up with a USB keyboard on the USB
+devices of a pretend MacBook Air. It has not yet been run on a real computer
+(the Meta key, title bars on windows, apps minimizing and maximizing
+themselves, clicking a window behind a maximized one, the minimize animation,
+older apps' tray icons, the lid and staying awake with it closed, waking up
+with a keyboard, a real password request, real screens and touchpads
+included), so please report what you find.

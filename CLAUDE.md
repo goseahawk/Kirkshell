@@ -58,6 +58,7 @@ bash -n install.sh bin/*
 shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-keyboard-wake
 lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
+bash tests/idle-test.sh
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -79,3 +80,26 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   without a menu calls `secondaryActivate()`.
 - XWayland drops the first XTest event after it starts, and may drop requests
   sent right before a client disconnects (do a round trip first).
+- logind only counts an external monitor while its picture is on: Hyprland
+  detaches a screen it turns off, and logind re-checks a closed lid after
+  everything it handles (a key press on a USB keyboard too). So with the lid
+  closed the computer slept once the screens turned off. Kirkshell holds the
+  lid itself while a monitor is in use (`kirkshell-lid.service`, started and
+  stopped by `hypr/kirkshell/displays.lua`).
+- Hyprland fires `monitor.removed` while the screen is still in
+  `hl.get_monitors({ all = true })`, and stands in a `FALLBACK` screen when no
+  real one is left.
+- `hl.dsp.dpms` skips disabled screens, and a screen enabled again keeps the
+  picture state it had: one disabled while its picture was off comes back
+  black, and a key press only turns pictures on while Hyprland thinks all of
+  them are off. Don't turn a picture off just before disabling its screen.
+- `hl.monitor` rules take effect at the next frame Hyprland draws, so while
+  every picture is off a screen turned on or off by a rule waits. The lid
+  switch isn't activity for the idle settings; `hl.dsp.force_idle(0)` is.
+- Hyprland's own maximize keeps a window under floating ones yet lets it take
+  their clicks, so Kirkshell maximizes floating windows itself (tags
+  `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`). Hyprland tells
+  every Wayland app it is maximized (so it draws no shadow): an app's own
+  maximize button then always asks to restore.
+- `Hyprland --verify-config` crashes on the way out if the config made a
+  timer: only make one once Hyprland runs (it has screens).

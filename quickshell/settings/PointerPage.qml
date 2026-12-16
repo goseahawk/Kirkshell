@@ -14,7 +14,8 @@ SettingsPage {
     readonly property bool pad: kind === "touchpad"
 
     title: pad ? "Touchpad" : "Mouse"
-    description: "Plasma uses the same settings, so they follow you between the two sessions."
+    description: pad ? "Tapping, clicking, scrolling and pointer speed, for each touchpad."
+                : "Buttons, scrolling and pointer speed, for each mouse."
 
     readonly property var devices: pad ? InputDevices.touchpads : InputDevices.mice
     property string chosen: ""

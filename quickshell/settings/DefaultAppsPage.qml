@@ -11,7 +11,7 @@ SettingsPage {
     id: page
 
     title: "Default Apps"
-    description: "The apps that open web links, folders and files. These are the same settings as Plasma's Default Applications page."
+    description: "The apps that open web links, folders and files, and your terminal."
 
     readonly property string other: "\u0001other"
 

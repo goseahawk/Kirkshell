@@ -51,6 +51,16 @@ PanelWindow {
         Ui.toggle(name, panel.screen, centerOf(item), data);
     }
 
+    // Kirkshell sizes maximized windows to reach up to the panel, so it is
+    // told when the panel's size changes (once Hyprland has the new size).
+    onThicknessChanged: refitMaximized.restart()
+    onGapChanged: refitMaximized.restart()
+    Timer {
+        id: refitMaximized
+        interval: 250
+        onTriggered: Ui.hypr("kirkshell.refit_maximized()")
+    }
+
     Rectangle {
         id: background
         anchors.fill: parent

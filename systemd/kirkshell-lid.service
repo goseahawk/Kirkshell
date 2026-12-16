@@ -1,0 +1,11 @@
+[Unit]
+Description=Kirkshell: the computer stays awake with the lid closed while a monitor is in use
+Documentation=https://github.com/goseahawk/Kirkshell
+# Started and stopped by Kirkshell's Hyprland settings (hypr/kirkshell/displays.lua)
+# as monitors come and go, from the moment Hyprland starts, so it doesn't wait
+# for the rest of the session. It stops when the session ends.
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch --who=Kirkshell "--why=A monitor is in use, so the computer stays awake with the lid closed" --mode=block /usr/bin/sleep infinity
+Slice=background.slice

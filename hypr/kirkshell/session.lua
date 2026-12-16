@@ -33,6 +33,7 @@ local function window_by_address(address)
     if not address:match("^0x") then address = "0x" .. address end
     return hl.get_window("address:" .. address)
 end
+K.window_by_address = window_by_address
 
 local function is_on(win, name)
     return win and win.workspace and win.workspace.name == name
@@ -182,13 +183,7 @@ function K.toggle(address)
     return K.activate(address)
 end
 
-function K.toggle_maximize(address)
-    local win = window_by_address(address)
-    if win then
-        hl.dispatch(hl.dsp.window.fullscreen({ window = win, mode = "maximized", action = "toggle" }))
-    end
-    return noop()
-end
+-- (maximizing is in windows.lua: K.toggle_maximize)
 
 function K.close(address)
     local win = window_by_address(address)
