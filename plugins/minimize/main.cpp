@@ -1,5 +1,6 @@
-// Lets apps minimize and maximize themselves, and maximized windows come back
-// to their own size when you drag them away, as on Plasma.
+// Lets apps minimize and maximize themselves, maximized windows come back to
+// their own size when you drag them away, and apps that draw their own title
+// bar get no second one, as on Plasma.
 //
 // Minimize: Hyprland 0.57 ignores the request an app sends when you click the
 // minimize button it draws itself (Firefox, Chrome, GNOME apps and others
@@ -57,12 +58,36 @@
 // It works for Wayland and X11 (XWayland) apps alike: both kinds of window
 // report their requests through their backend's stateRequest signal.
 //
+// Title bars: Hyprland tells every app that it draws the window's title bar,
+// whatever the app asked for, and doesn't keep track of what it asked. Plasma
+// and GNOME go by what the app asks for, and so does this plugin:
+// - xdg-decoration (Chrome, Qt and KDE apps, most others): "client side"
+//   means the app draws its own. It is told it may (Hyprland says no), as
+//   newer Chrome versions go by the answer and would draw none.
+// - KDE's server-decoration (GTK apps, Firefox): "client" means the app draws
+//   its own. (GTK asks again if the answer differs; it is left to Hyprland.)
+// - Neither (GTK 4 with its own title bar, Qt windows without a frame): the
+//   app draws all of its window, as on GNOME.
+// - X11 apps: no decorations in _MOTIF_WM_HINTS (read here, as Hyprland
+//   doesn't), or a window Hyprland gives no border (splash screens, menus).
+// A window that goes without Kirkshell's title bar gets the tag
+// "kirkshell-no-title-bar" (a window rule in windows.lua hides the title
+// bar). "kirkshell-own-title-bar" says the same before the exceptions made in
+// Kirkshell Settings, which hl.plugin.kirkshell.title_bars() passes on, so
+// the panel's menu knows what "Show Title Bar" changes. The tags are set as a
+// window opens, before the title bar plugin draws it, and again when an app
+// changes its mind. (Hyprland only reapplies the rules that match a property
+// that changed, and of a plugin's rules the last one wins: rules on the
+// class, the title and the tag for the same thing go wrong, so the plugin
+// works out all of it and one rule reads the tag.)
+//
 // Built by bin/kirkshell-titlebars for the Hyprland installed, like the
 // title bars.
 
 #define WLR_USE_UNSTABLE
 
 #include <hyprland/src/plugins/PluginAPI.hpp>
+#include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowBackend.hpp>
 #include <hyprland/src/desktop/view/window/WindowFullscreenPolicy.hpp>
@@ -76,20 +101,27 @@
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/protocols/ServerDecorationKDE.hpp>
+#include <hyprland/src/protocols/XDGDecoration.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/src/desktop/rule/matchEngine/RegexMatchEngine.hpp>
 
 #include <lua.hpp>
+#include <xcb/xcb.h>
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 static HANDLE PHANDLE = nullptr;
@@ -361,6 +393,457 @@ static void hookDrags() {
     }
 }
 
+// Title bars (see the top) -----------------------------------------------------
+
+static const std::string OWN_TAG  = "kirkshell-own-title-bar";
+static const std::string NONE_TAG = "kirkshell-no-title-bar";
+
+// Hyprland keeps what an app asked for, and how it answered, out of a
+// plugin's reach (private members). An explicit instantiation may name them
+// (access isn't checked there), which gives this plugin pointers to them.
+template <typename Tag, typename Tag::type MEMBER>
+struct SReach {
+    friend typename Tag::type reach(Tag) {
+        return MEMBER;
+    }
+};
+struct SXdgDecorations {
+    using type = std::unordered_map<wl_resource*, UP<CXDGDecoration>> CXDGDecorationProtocol::*;
+    friend type reach(SXdgDecorations);
+};
+struct SXdgDecorationResource {
+    using type = SP<CZxdgToplevelDecorationV1> CXDGDecoration::*;
+    friend type reach(SXdgDecorationResource);
+};
+struct SKdeDecorations {
+    using type = std::vector<UP<CServerDecorationKDE>> CServerDecorationKDEProtocol::*;
+    friend type reach(SKdeDecorations);
+};
+struct SToplevelResource {
+    using type = SP<CXdgToplevel> CXDGToplevelResource::*;
+    friend type reach(SToplevelResource);
+};
+template struct SReach<SXdgDecorations, &CXDGDecorationProtocol::m_decorations>;
+template struct SReach<SXdgDecorationResource, &CXDGDecoration::m_resource>;
+template struct SReach<SKdeDecorations, &CServerDecorationKDEProtocol::m_decos>;
+template struct SReach<SToplevelResource, &CXDGToplevelResource::m_resource>;
+
+// What hl.plugin.kirkshell.title_bars() passed on; classes in small letters
+struct STitleBarExceptions {
+    std::vector<std::string>                                   helpers;         // none, Kirkshell's choice: small helper windows
+    std::vector<std::string>                                   helperTitles;    // none, Kirkshell's choice: by title (picture in picture)
+    std::vector<std::string>                                   without;         // none: the user's choice
+    std::vector<std::string>                                   with;            // one after all: the user's choice
+    std::vector<std::unique_ptr<Desktop::Rule::CRegexMatchEngine>> withoutMatching; // none: class patterns (kirkshell.no_title_bar())
+};
+static STitleBarExceptions g_exceptions;
+
+// The windows looked after
+struct STitleBarWatch {
+    PHLWINDOWREF        window;
+    CHyprSignalListener commit;           // Wayland: the app may change its mind
+    std::optional<bool> drawsOwn;         // as last read
+    bool                selected = false; // X11: its property changes are heard
+};
+static std::vector<std::unique_ptr<STitleBarWatch>> g_titleBars;
+
+// Work to come (taken back if the plugin is unloaded first)
+static std::vector<uint64_t>   g_titleBarLater;
+static std::optional<uint64_t> g_allTitleBarsLater, g_xLater;
+
+static CHyprSignalListener g_onCreate, g_onOpenEarly, g_onTitle, g_onClass;
+
+static STitleBarWatch* titleBarWatch(const PHLWINDOW& w, bool add) {
+    for (const auto& t : g_titleBars) {
+        if (t->window.lock() == w)
+            return t.get();
+    }
+    if (!add || !w)
+        return nullptr;
+    std::erase_if(g_titleBars, [](const auto& t) { return t->window.expired(); });
+    g_titleBars.push_back(std::make_unique<STitleBarWatch>());
+    g_titleBars.back()->window = w;
+    return g_titleBars.back().get();
+}
+
+// Wayland apps --------------------------------------------------------------
+
+// The app asked to draw its own title bar (xdg-decoration): tell it it may.
+// The protocol wants the window configured after that; a window that hasn't
+// opened yet gets its first configure anyway.
+static void letDrawOwn(CXDGDecoration* deco, const SP<CXDGToplevelResource>& toplevel, bool open) {
+    if (deco->mostRecentlySent == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE)
+        return;
+    const auto& RESOURCE = deco->*reach(SXdgDecorationResource{});
+    if (!RESOURCE || !RESOURCE->resource())
+        return;
+    RESOURCE->sendConfigure(ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+    deco->mostRecentlySent = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+    if (open) {
+        if (const auto OWNER = toplevel->m_owner.lock(); OWNER)
+            OWNER->scheduleConfigure();
+    }
+}
+
+// Does the Wayland app draw its own title bar? (It is told it may, if it asked.)
+static bool drawsOwnWayland(const PHLWINDOW& w, bool open) {
+    const auto TOPLEVEL = xdgToplevel(w);
+    if (!TOPLEVEL)
+        return false;
+
+    if (PROTO::xdgDecoration) {
+        auto&       decorations = PROTO::xdgDecoration.get()->*reach(SXdgDecorations{});
+        const auto& RESOURCE    = TOPLEVEL.get()->*reach(SToplevelResource{});
+        // (looked up by this window's own resource: an entry may outlive its window's)
+        const auto IT = RESOURCE ? decorations.find(RESOURCE->resource()) : decorations.end();
+        if (IT != decorations.end() && IT->second) {
+            const bool OWN = IT->second->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+            if (OWN)
+                letDrawOwn(IT->second.get(), TOPLEVEL, open);
+            return OWN;
+        }
+    }
+
+    if (PROTO::serverDecorationKDE) {
+        const auto SURFACE = w->backend().surface();
+        for (const auto& deco : PROTO::serverDecorationKDE.get()->*reach(SKdeDecorations{})) {
+            if (deco && SURFACE && deco->m_surf == SURFACE)
+                return deco->m_mostRecentlyRequested == ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT;
+        }
+    }
+
+    // neither: the app draws all of its window
+    return true;
+}
+
+// X11 apps -------------------------------------------------------------------
+// They ask for no frame in _MOTIF_WM_HINTS, which Hyprland doesn't read. The
+// plugin reads it over a connection of its own to XWayland, made once an X11
+// window opens (XWayland is running by then), and hears when it changes.
+
+struct SXConnection {
+    xcb_connection_t* conn   = nullptr;
+    wl_event_source*  source = nullptr;
+    xcb_atom_t        motif  = XCB_ATOM_NONE;
+};
+static SXConnection g_x;
+
+static void xDisconnect() {
+    if (g_x.source)
+        wl_event_source_remove(g_x.source);
+    if (g_x.conn)
+        xcb_disconnect(g_x.conn);
+    g_x = {};
+    for (const auto& t : g_titleBars) {
+        t->selected = false;
+    }
+}
+
+static void xHandleEvents();
+
+static int onXReadable(int, uint32_t mask, void*) {
+    if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR))
+        xDisconnect();
+    else
+        xHandleEvents();
+    return 0;
+}
+
+// Events that came in while the plugin waited for a reply wait in xcb's
+// queue, where the connection's file doesn't show them: handle them soon.
+static void xHandleEventsSoon() {
+    if (g_xLater)
+        return;
+    g_xLater = g_pEventLoopManager->doLater([] {
+        g_xLater.reset();
+        xHandleEvents();
+    });
+}
+
+static bool xConnect() {
+    if (g_x.conn && !xcb_connection_has_error(g_x.conn))
+        return true;
+    xDisconnect();
+
+    const char* display = getenv("DISPLAY");
+    if (!display || !*display)
+        return false;
+    g_x.conn = xcb_connect(display, nullptr);
+    if (xcb_connection_has_error(g_x.conn)) {
+        xDisconnect();
+        return false;
+    }
+
+    static const std::string NAME   = "_MOTIF_WM_HINTS";
+    const auto               COOKIE = xcb_intern_atom(g_x.conn, 0, NAME.size(), NAME.c_str());
+    if (const auto REPLY = xcb_intern_atom_reply(g_x.conn, COOKIE, nullptr); REPLY) {
+        g_x.motif = REPLY->atom;
+        free(REPLY);
+    }
+    if (g_x.motif == XCB_ATOM_NONE) {
+        xDisconnect();
+        return false;
+    }
+
+    g_x.source = wl_event_loop_add_fd(g_pCompositor->m_wlEventLoop, xcb_get_file_descriptor(g_x.conn), WL_EVENT_READABLE, ::onXReadable, nullptr);
+    xHandleEventsSoon();
+    return true;
+}
+
+// Does the X11 window ask for no frame? As KWin reads it: _MOTIF_WM_HINTS
+// with decorations set to none. From the first look on, its changes are heard.
+static bool xNoFrame(xcb_window_t xid, STitleBarWatch* watch) {
+    if (!xid || !xConnect())
+        return false;
+
+    if (watch && !watch->selected) {
+        const uint32_t MASK = XCB_EVENT_MASK_PROPERTY_CHANGE;
+        xcb_change_window_attributes(g_x.conn, xid, XCB_CW_EVENT_MASK, &MASK);
+        watch->selected = true;
+    }
+
+    const auto COOKIE = xcb_get_property(g_x.conn, 0, xid, g_x.motif, XCB_GET_PROPERTY_TYPE_ANY, 0, 5);
+    const auto REPLY  = xcb_get_property_reply(g_x.conn, COOKIE, nullptr);
+    xHandleEventsSoon();
+    if (!REPLY)
+        return false;
+
+    bool noFrame = false;
+    if (REPLY->format == 32 && xcb_get_property_value_length(REPLY) >= 12) {
+        const auto* HINTS = static_cast<const uint32_t*>(xcb_get_property_value(REPLY));
+        // flags has MWM_HINTS_DECORATIONS, and decorations are none
+        noFrame = (HINTS[0] & (1 << 1)) && HINTS[2] == 0;
+    }
+    free(REPLY);
+    return noFrame;
+}
+
+// Does the X11 app draw its own frame, or want none (splash screens, menus)?
+static bool drawsOwnX11(const PHLWINDOW& w, STitleBarWatch* watch) {
+    if (w->backend().traits().suggestsNoBorder)
+        return true;
+    return xNoFrame(static_cast<xcb_window_t>(w->backend().clientID().id), watch);
+}
+
+// Both kinds -----------------------------------------------------------------
+
+static std::string lowered(std::string s) {
+    std::ranges::transform(s, s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+}
+
+static bool listed(const std::vector<std::string>& list, const std::string& s) {
+    return std::ranges::find(list, s) != list.end();
+}
+
+// Sets or clears a tag; whether that changed it
+static bool setTag(const PHLWINDOW& w, const std::string& tag, bool on) {
+    if (w->m_ruleApplicator->m_tagKeeper.isTagged(tag, true) == on)
+        return false;
+    (void)Config::Actions::tag((on ? "+" : "-") + tag, w);
+    return true;
+}
+
+// Tags the window for what it draws itself and the exceptions
+static void applyTitleBar(const PHLWINDOW& w, bool drawsOwn) {
+    const auto& CLASS = w->metadata().appID();
+    const auto  LOWER = lowered(CLASS);
+    // (picture in picture: none even for an app given its title bar back)
+    const bool PIP      = listed(g_exceptions.helperTitles, w->metadata().title());
+    const bool AUTOMATIC = drawsOwn || PIP || listed(g_exceptions.helpers, LOWER);
+    bool       none      = AUTOMATIC;
+    if (PIP)
+        none = true;
+    else if (listed(g_exceptions.with, LOWER))
+        none = false;
+    else if (listed(g_exceptions.without, LOWER) || std::ranges::any_of(g_exceptions.withoutMatching, [&](const auto& re) { return re->match(CLASS); }))
+        none = true;
+
+    const bool OWN_CHANGED  = setTag(w, OWN_TAG, AUTOMATIC);
+    const bool NONE_CHANGED = setTag(w, NONE_TAG, none);
+    // (the panel reads the tags again)
+    if (OWN_CHANGED || NONE_CHANGED)
+        (void)Config::Actions::event("kirkshell-title-bar," + addressOf(w));
+}
+
+// Looks at what the app asks for, and tags the window
+static void updateTitleBar(const PHLWINDOW& w) {
+    if (!w || !validMapped(w))
+        return;
+    auto*      watch = titleBarWatch(w, true);
+    const bool OWN   = w->backend().isX11() ? drawsOwnX11(w, watch) : drawsOwnWayland(w, true);
+    watch->drawsOwn  = OWN;
+    applyTitleBar(w, OWN);
+}
+
+// The same with what was read last (a new title or class)
+static void reapplyTitleBar(const PHLWINDOW& w) {
+    if (!w || !validMapped(w))
+        return;
+    const auto* WATCH = titleBarWatch(w, false);
+    if (!WATCH || !WATCH->drawsOwn.has_value())
+        updateTitleBar(w);
+    else
+        applyTitleBar(w, *WATCH->drawsOwn);
+}
+
+static void updateTitleBarLater(const PHLWINDOW& w) {
+    const PHLWINDOWREF REF = w;
+    const auto         SEQ = std::make_shared<uint64_t>(0);
+    *SEQ                   = g_pEventLoopManager->doLater([REF, SEQ] {
+        std::erase(g_titleBarLater, *SEQ);
+        if (const auto W = REF.lock(); W)
+            updateTitleBar(W);
+    });
+    g_titleBarLater.push_back(*SEQ);
+}
+
+// Hears a Wayland app change its mind: what it asks for takes effect with
+// its next commit (the request itself goes to Hyprland). The first commit
+// comes before the window has opened, and before Hyprland's first configure,
+// so an app that asks to draw its own title bar hears it may before it draws.
+static void watchTitleBar(const PHLWINDOW& w) {
+    if (!w)
+        return;
+    auto* watch = titleBarWatch(w, true);
+    if (w->backend().isX11() || watch->commit)
+        return;
+    const auto SURFACE = w->backend().surface();
+    if (!SURFACE)
+        return;
+    const PHLWINDOWREF REF = w;
+    watch->commit          = SURFACE->m_events.commit.listen([REF] {
+        const auto W = REF.lock();
+        if (!W)
+            return;
+        const bool OPEN  = validMapped(W);
+        const bool OWN   = drawsOwnWayland(W, OPEN);
+        auto*      WATCH = titleBarWatch(W, false);
+        if (!OPEN || !WATCH || WATCH->drawsOwn == OWN)
+            return;
+        WATCH->drawsOwn = OWN;
+        updateTitleBarLater(W);
+    });
+}
+
+// Every window, once the settings that call this are all read
+static void updateAllTitleBarsLater() {
+    if (g_allTitleBarsLater)
+        return;
+    g_allTitleBarsLater = g_pEventLoopManager->doLater([] {
+        g_allTitleBarsLater.reset();
+        for (const auto& w : Desktop::windowState()->windows()) {
+            if (!w || !validMapped(w))
+                continue;
+            watchTitleBar(w);
+            updateTitleBar(w);
+        }
+    });
+}
+
+static void xHandleEvents() {
+    // (looking at a window again can queue more events: a few rounds)
+    for (int round = 0; round < 16 && g_x.conn; ++round) {
+        std::vector<xcb_window_t> changed;
+        while (const auto EV = xcb_poll_for_event(g_x.conn)) {
+            if ((EV->response_type & ~0x80) == XCB_PROPERTY_NOTIFY) {
+                const auto* NOTIFY = reinterpret_cast<const xcb_property_notify_event_t*>(EV);
+                if (NOTIFY->atom == g_x.motif && !std::ranges::contains(changed, NOTIFY->window))
+                    changed.push_back(NOTIFY->window);
+            }
+            free(EV);
+        }
+        if (xcb_connection_has_error(g_x.conn)) {
+            xDisconnect();
+            return;
+        }
+        if (changed.empty())
+            return;
+        for (const auto& w : Desktop::windowState()->windows()) {
+            if (w && validMapped(w) && w->backend().isX11() && std::ranges::contains(changed, static_cast<xcb_window_t>(w->backend().clientID().id)))
+                updateTitleBar(w);
+        }
+    }
+}
+
+// hl.plugin.kirkshell.title_bars({ helpers = {...}, helper_titles = {...},
+// without = {...}, with = {...}, without_matching = {...} }): window classes
+// (in any case) and titles that Kirkshell gives no title bar, classes the
+// user took it away from and gave it back to, and class patterns (as in
+// window rules) from kirkshell.no_title_bar(). Each call replaces the last.
+static int luaTitleBars(lua_State* L) {
+    if (!lua_istable(L, 1))
+        return 0;
+    const auto STRINGS = [L](const char* field, bool lower) {
+        std::vector<std::string> out;
+        lua_getfield(L, 1, field);
+        if (lua_istable(L, -1)) {
+            const auto N = lua_rawlen(L, -1);
+            for (lua_Unsigned i = 1; i <= N; ++i) {
+                lua_rawgeti(L, -1, static_cast<lua_Integer>(i));
+                if (lua_type(L, -1) == LUA_TSTRING) {
+                    std::string s = lua_tostring(L, -1);
+                    if (!s.empty())
+                        out.push_back(lower ? lowered(s) : s);
+                }
+                lua_pop(L, 1);
+            }
+        }
+        lua_pop(L, 1);
+        return out;
+    };
+    g_exceptions.helpers      = STRINGS("helpers", true);
+    g_exceptions.helperTitles = STRINGS("helper_titles", false);
+    g_exceptions.without      = STRINGS("without", true);
+    g_exceptions.with         = STRINGS("with", true);
+    g_exceptions.withoutMatching.clear();
+    for (const auto& pattern : STRINGS("without_matching", false)) {
+        g_exceptions.withoutMatching.push_back(std::make_unique<Desktop::Rule::CRegexMatchEngine>(pattern));
+    }
+    updateAllTitleBarsLater();
+    return 0;
+}
+
+static void startTitleBars() {
+    g_onCreate    = Event::bus()->m_events.window.create.listen([](PHLWINDOW w) { watchTitleBar(w); });
+    g_onOpenEarly = Event::bus()->m_events.window.openEarly.listen([](PHLWINDOW w) {
+        // (before the title bar plugin and Kirkshell's settings look at it)
+        watchTitleBar(w);
+        updateTitleBar(w);
+    });
+    g_onTitle = Event::bus()->m_events.window.title.listen([](PHLWINDOW w) { reapplyTitleBar(w); });
+    g_onClass = Event::bus()->m_events.window.class_.listen([](PHLWINDOW w) { reapplyTitleBar(w); });
+    // windows that were open before the plugin was loaded
+    for (const auto& w : Desktop::windowState()->windows()) {
+        if (w && validMapped(w))
+            watchTitleBar(w);
+    }
+    updateAllTitleBarsLater();
+}
+
+static void forgetTitleBar(const PHLWINDOW& gone) {
+    std::erase_if(g_titleBars, [&](const auto& t) { return t->window.expired() || (gone && t->window.lock() == gone); });
+}
+
+static void stopTitleBars() {
+    g_onCreate.reset();
+    g_onOpenEarly.reset();
+    g_onTitle.reset();
+    g_onClass.reset();
+    g_titleBars.clear();
+    for (const auto SEQ : g_titleBarLater) {
+        g_pEventLoopManager->removeDoLater(SEQ);
+    }
+    g_titleBarLater.clear();
+    for (auto* later : {&g_allTitleBarsLater, &g_xLater}) {
+        if (*later)
+            g_pEventLoopManager->removeDoLater(**later);
+        later->reset();
+    }
+    xDisconnect();
+    g_exceptions = {};
+}
+
 APICALL EXPORT std::string PLUGIN_API_VERSION() {
     return HYPRLAND_API_VERSION;
 }
@@ -391,6 +874,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         const auto GONE = w.lock();
         std::erase_if(g_watched, [&](const auto& x) { return x.window.expired() || (GONE && x.window.lock() == GONE); });
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || (GONE && x.lock() == GONE); });
+        forgetTitleBar(GONE);
     });
 
     // windows that were open before the plugin was loaded (Wayland apps that
@@ -407,9 +891,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "size_limits", ::luaSizeLimits);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "take_maximize_requests", ::luaTakeMaximizeRequests);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "managed", ::luaManaged);
+    HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "title_bars", ::luaTitleBars);
     hookDrags();
+    startTitleBars();
 
-    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves, and maximized windows come back to their size when dragged", "Kirkshell", "2.3"};
+    return {"kirkshell-minimize", "Lets apps minimize and maximize themselves and draw their own title bars, and maximized windows come back to their size when dragged",
+            "Kirkshell", "2.4"};
 }
 
 // Unloaded (after an update, the new one is loaded next): nothing of this
@@ -426,4 +913,5 @@ APICALL EXPORT void PLUGIN_EXIT() {
     for (const auto SEQ : g_reminders)
         g_pEventLoopManager->removeDoLater(SEQ);
     g_reminders.clear();
+    stopTitleBars();
 }

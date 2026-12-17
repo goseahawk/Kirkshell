@@ -58,12 +58,13 @@ PanelPopup {
             list.push({ text: "Minimize All", icon: "window-minimize", run: () => { for (const t of windows) Tasks.minimize(t); } });
         }
 
-        // Kirkshell's title bar for this app (off for apps that draw their
-        // own buttons)
-        const app = windows.length > 0 ? Tasks.appIdOf(windows[0]) : "";
+        // Kirkshell's title bar for this app (none for apps that draw their
+        // own, unless changed here)
+        const first = windows.length > 0 ? windows[0] : null;
+        const app = first ? Tasks.appIdOf(first) : "";
         if (Settings.titleBars && app !== "" && app !== "org.quickshell") {
-            const own = TitleBars.isOwn(app);
-            list.push({ text: "Show Title Bar", icon: "preferences-system-windows", checked: !own, run: () => TitleBars.setOwn(app, !own) });
+            const has = TitleBars.hasTitleBar(first, app);
+            list.push({ text: "Show Title Bar", icon: "preferences-system-windows", checked: has, run: () => TitleBars.setTitleBar(app, first, !has) });
         }
 
         if (entry) {

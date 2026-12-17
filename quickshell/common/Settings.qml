@@ -52,9 +52,8 @@ Singleton {
     // a key press on a USB keyboard wakes the computer from sleep (read by
     // share/kirkshell-keyboard-wake as the computer goes to sleep)
     property alias keyboardWake: adapter.keyboardWake
-    // apps without Kirkshell's title bar because they draw their own
-    // buttons: ones added, and ones from share/own-title-bars.txt given it
-    // back (see services/TitleBars.qml)
+    // apps given no title bar, or one, against what they ask for (window
+    // classes; see services/TitleBars.qml)
     property alias noTitleBar: adapter.noTitleBar
     property alias withTitleBar: adapter.withTitleBar
     // the files in the Desktop folder as icons on the desktop: their size,

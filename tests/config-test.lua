@@ -601,28 +601,52 @@ local inactive = rule_named("kirkshell-title-inactive")
 check(inactive and inactive.match.focus == false and inactive["hyprbars:title_color"], "background windows get a dim title")
 check(kirkshell.frame.top == 31 and kirkshell.frame.side == 1, "frame size known for quick tiling")
 
--- apps that draw their own buttons: one rule, any capitals, dots matched as dots
-local function own_apps()
-    local rule = rule_named("kirkshell-own-title-bars")
-    local inner = rule and rule["hyprbars:no_bar"] and rule.match.class:match("^%(%?i%)%^%((.*)%)%$$")
-    local set = {}
-    for alt in (inner or ""):gmatch("[^|]+") do set[(alt:gsub("\\(.)", "%1"))] = alt end
-    return set
+-- Which windows get no title bar: the kirkshell-minimize plugin works it out
+-- (from what each app asks for) and tags them; one rule reads the tag.
+local told_title_bars
+local tb_plugin = { title_bars = function(t) told_title_bars = t end }
+local function has(list, x)
+    for _, v in ipairs(list or {}) do if v == x then return true end end
+    return false
 end
-local own = own_apps()
-check(own["firefox"] and own["google-chrome"] and own["chromium"] and own["brave-browser"],
-      "Firefox and Chrome get no second title bar")
-check(own["org.mozilla.firefox"] == "org\\.mozilla\\.firefox", "dots in app names are matched as dots")
-check(own["dolphin"] == nil and own[""] == nil, "other apps keep their title bar")
-local webapp = rule_named("kirkshell-no-title-2")
-check(webapp and ("chrome-fmgjjmmmlfnkbppncabfkddbjimcfncm-Default"):match("^chrome%-.+%-Default$")
-      and webapp.match.class:find("chrome|msedge", 1, true), "web apps installed from Chrome get none either")
+load_config({ hyprbars = true, kirkshell = tb_plugin })
+local tag_rule = rule_named("kirkshell-no-title-bar")
+check(tag_rule and tag_rule.match.tag == "kirkshell-no-title-bar" and tag_rule["hyprbars:no_bar"] == true,
+      "windows the plugin tags get no title bar")
+check(rule_named("kirkshell-no-title-classes") == nil and rule_named("kirkshell-no-title-pip") == nil
+      and rule_named("kirkshell-own-title-bars") == nil, "and no rules by class or title beside it")
+check(told_title_bars and has(told_title_bars.helpers, "hyprland-share-picker")
+      and has(told_title_bars.helper_titles, "Picture-in-Picture") and #told_title_bars.without == 0
+      and #told_title_bars.with == 0 and #told_title_bars.without_matching == 0, "the plugin is told the helper windows")
+check(kirkshell.has_title_bar({ class = "org.kde.kate", tags = {} })
+      and not kirkshell.has_title_bar({ class = "org.kde.kate", tags = { "kirkshell-no-title-bar" } }),
+      "the title bar test reads the tag")
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json",
       '{ "withTitleBar": ["Firefox"], "noTitleBar": ["Code", "my.app (x)", 3] }')
+load_config({ hyprbars = true, kirkshell = tb_plugin })
+check(has(told_title_bars.with, "Firefox") and has(told_title_bars.without, "Code")
+      and has(told_title_bars.without, "my.app (x)") and #told_title_bars.without == 2,
+      "and the exceptions made in Kirkshell Settings")
+kirkshell.no_title_bar("^(com\\.example\\..*)$")
+check(has(told_title_bars.without_matching, "^(com\\.example\\..*)$") and rule_named("kirkshell-user-no-title-1") == nil,
+      "kirkshell.no_title_bar() goes to the plugin too")
+-- without the plugin (not built yet): a title bar for every app but the
+-- helper windows, picture in picture and the apps given none in Kirkshell Settings
 load_config({ hyprbars = true })
-own = own_apps()
-check(own["firefox"] == nil and own["google-chrome"], "one given its title bar back in Kirkshell Settings")
-check(own["code"] and own["my.app (x)"] == "my\\.app \\(x\\)", "apps added in Kirkshell Settings, in small letters")
+local by_class = rule_named("kirkshell-no-title-classes")
+local inner = by_class and by_class["hyprbars:no_bar"] and by_class.match.class:match("^%(%?i%)%^%((.*)%)%$$")
+local none = {}
+for alt in (inner or ""):gmatch("[^|]+") do none[(alt:gsub("\\(.)", "%1"))] = alt end
+check(none["hyprland-share-picker"] and none["code"] and none["my.app (x)"] == "my\\.app \\(x\\)" and not none["firefox"],
+      "without the plugin: helper windows and apps given none, in small letters, dots matched as dots")
+local pip = rule_named("kirkshell-no-title-pip")
+check(pip and ("Picture-in-Picture"):match("^Picture%-in%-Picture$") and pip.match.title == "^(Picture-in-Picture|Picture in picture)$"
+      and rule_named("kirkshell-no-title-bar") == nil, "and picture in picture")
+check(not kirkshell.has_title_bar({ class = "Code" }) and kirkshell.has_title_bar({ class = "firefox" })
+      and not kirkshell.has_title_bar({ class = "x", title = "Picture-in-Picture" }), "the title bar test agrees without the plugin")
+kirkshell.no_title_bar("^(com\\.example\\..*)$")
+check(rule_named("kirkshell-user-no-title-1") and rule_named("kirkshell-user-no-title-1").match.class == "^(com\\.example\\..*)$",
+      "kirkshell.no_title_bar() makes a rule of its own without the plugin")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "titleBars": false }')
@@ -739,12 +763,13 @@ do
 
     -- coming back
     local hidden = { address = "0xd02", floating = true, class = "firefox", title = "Firefox", fullscreen = 0,
-                     at = { x = 200, y = 100 }, size = { x = 1000, y = 700 },
+                     at = { x = 200, y = 100 }, size = { x = 1000, y = 700 }, tags = { "kirkshell-no-title-bar" },
                      workspace = { id = -98, name = "special:minimized" }, monitor = mon }
-    load_config({ hyprbars = true, monitors = { mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
+    local tb = { title_bars = function() end }
+    load_config({ hyprbars = true, kirkshell = tb, monitors = { mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
     kirkshell.activate("0xd02")
     ev = only("event")
-    -- Firefox has no title bar from Kirkshell: just the border
+    -- Firefox draws its own title bar (the plugin tags it): just the border
     check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,199,99,1002,702,eDP-1,8",
           "bringing a window back tells the panel first: " .. tostring(ev[1] and ev[1].args))
     check(#only("window.move") == 0 and #only("focus") == 0, "and waits for it")
@@ -754,7 +779,7 @@ do
           "then the window comes back, without its own fade, and gets the focus")
     -- onto another screen: the same place on it
     local dell = monitor("HDMI-A-1", "Dell", true, { x = 1440, width = 1920, height = 1080 })
-    load_config({ hyprbars = true, monitors = { dell, mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
+    load_config({ hyprbars = true, kirkshell = tb, monitors = { dell, mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
     kirkshell.activate("0xd02")
     ev = only("event")
     check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,1639,99,1002,702,HDMI-A-1,8",
@@ -766,10 +791,6 @@ do
     kirkshell.minimize()
     ev = only("event")
     check(#ev == 1 and ev[1].args == "kirkshell-minimize,1,0xd03,0,0,1440,900,eDP-1,0", "a full screen window: just itself")
-    -- the title bar test agrees with the rules
-    check(not kirkshell.has_title_bar({ class = "chrome-abcdef-Default" }) and not kirkshell.has_title_bar({ class = "org.gnome.Nautilus" })
-          and not kirkshell.has_title_bar({ class = "Firefox" }) and kirkshell.has_title_bar({ class = "org.kde.kate" })
-          and not kirkshell.has_title_bar({ class = "x", title = "Picture-in-Picture" }), "which windows have a title bar")
 end
 
 -- 5. Screens and the lid ---------------------------------------------------------
@@ -1139,10 +1160,10 @@ H.binds["SUPER + Right"].fn()
 pos, size = last_geometry()
 check(pos and pos.x == 721 and pos.y == 31 and size.x == 718 and size.y == 824, "no gap: Meta+Right fills the right half")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
--- a window without a title bar (Firefox) goes right up to the top of the tile
+-- a window without a title bar (Firefox draws its own) goes right up to the top of the tile
 local fox = { address = "0xf0", floating = true, class = "firefox", fullscreen = 0, at = { x = 100, y = 120 },
-              size = { x = 800, y = 600 }, monitor = win.monitor }
-load_config({ hyprbars = true, monitors = { win.monitor }, active_window = fox })
+              size = { x = 800, y = 600 }, monitor = win.monitor, tags = { "kirkshell-no-title-bar" } }
+load_config({ hyprbars = true, kirkshell = { title_bars = function() end }, monitors = { win.monitor }, active_window = fox })
 H.binds["SUPER + Left"].fn()
 pos, size = last_geometry()
 check(pos and pos.x == 9 and pos.y == 9 and size.x == 706 and size.y == 838, "Meta+Left on a window without a title bar")
@@ -1161,6 +1182,13 @@ do
     local function tagged(w, t)
         for _, x in ipairs(w.tags or {}) do if x == t then return true end end
         return false
+    end
+    -- no tags but the one saying it has no title bar (Firefox draws its own)
+    local function untagged(w)
+        for _, x in ipairs(w.tags or {}) do
+            if x ~= "kirkshell-no-title-bar" then return false end
+        end
+        return true
     end
     local function record(w)
         for _, x in ipairs(w.tags or {}) do
@@ -1212,9 +1240,11 @@ do
         end,
         take_maximize_requests = function(address) taken[address] = true end,
         managed = function(address) return not unmanaged[address] end,
+        title_bars = function() end,
     }
     local kate = window("0xa1", "org.kde.kate", { monitor = mon })
-    local fox = window("0xf1", "firefox", { monitor = mon })
+    -- (the plugin finds Firefox draws its own title bar)
+    local fox = window("0xf1", "firefox", { monitor = mon, tags = { "kirkshell-no-title-bar" } })
     local old = window("0xb1", "xterm", { monitor = mon, xwayland = true })
     local state = { live = true, hyprbars = true, kirkshell = plugin, monitors = { mon },
                     windows = { kate, fox, old }, active_window = kate }
@@ -1224,7 +1254,7 @@ do
           "with the plugin, Hyprland leaves apps' maximize requests to Kirkshell")
     check(taken["0xa1"] and taken["0xf1"] and taken["0xb1"],
           "also those of the windows already open (after an update), which the rule doesn't reach")
-    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and next(told) == nil,
+    check(#kate.tags == 0 and untagged(fox) and #old.tags == 0 and next(told) == nil,
           "the windows open stay as they are")
 
     -- the maximize button on the title bar (it acts on the active window)
@@ -1261,7 +1291,7 @@ do
     kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "9,9 1422x838", "an app's own maximize button maximizes it (no title bar: up to the gap) (" .. box(fox) .. ")")
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and again restores it")
+    check(box(fox) == "100,120 800x600" and untagged(fox), "and again restores it")
     -- a Wayland app asking to be maximized (its button asks to restore, as
     -- it is told it always is maximized): maximized, and it stays so if it
     -- asks again
@@ -1270,7 +1300,7 @@ do
     kirkshell.app_maximize("0xf1", true, false)
     check(box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"), "asking again: stays maximized")
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "and a click on its button restores it")
+    check(box(fox) == "100,120 800x600" and untagged(fox), "and a click on its button restores it")
     check(told["0xf1"] == nil, "a Wayland app is never told")
 
     -- an app that doesn't take exactly the size it is given (Chrome) still
@@ -1280,19 +1310,19 @@ do
     kirkshell.refit_maximized()
     check(tagged(fox, "kirkshell-maximized"), "a few pixels off the maximized size: still maximized")
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "100,120 800x600" and #fox.tags == 0, "a few pixels off: its button restores it (" .. box(fox) .. ")")
+    check(box(fox) == "100,120 800x600" and untagged(fox), "a few pixels off: its button restores it (" .. box(fox) .. ")")
     -- moved or resized by more than that: an ordinary window again
     kirkshell.app_maximize("0xf1", nil, false)
     fox.size = { x = 1200, y = 700 }
     kirkshell.refit_maximized()
-    check(#fox.tags == 0, "made much smaller by the app: not maximized any more")
+    check(untagged(fox), "made much smaller by the app: not maximized any more")
 
     -- an app that opens as big as the screen without being maximized (Chrome
     -- remembering it was maximized): its button makes it smaller, to the
     -- middle of the screen
     fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "full size, not maximized: its button makes it smaller (" .. box(fox) .. ")")
+    check(box(fox) == "240,142 960x570" and untagged(fox), "full size, not maximized: its button makes it smaller (" .. box(fox) .. ")")
     kirkshell.app_maximize("0xf1", nil, false)
     check(tagged(fox, "kirkshell-maximized") and box(fox) == "9,9 1422x838", "and maximizes it again")
     kirkshell.app_maximize("0xf1", nil, false)
@@ -1304,11 +1334,11 @@ do
     -- maximized from full size: it comes back smaller, not full size again
     fox.at, fox.size = { x = 20, y = 20 }, { x = 1410, y = 820 }
     kirkshell.toggle_maximize("0xf1")
-    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "nearly full size: the button makes it smaller (" .. box(fox) .. ")")
-    fox.tags = { "kirkshell-maximized", "kirkshell-maximized:9,9,1422,838,9,9,1422,838" }
+    check(box(fox) == "240,142 960x570" and untagged(fox), "nearly full size: the button makes it smaller (" .. box(fox) .. ")")
+    fox.tags = { "kirkshell-no-title-bar", "kirkshell-maximized", "kirkshell-maximized:9,9,1422,838,9,9,1422,838" }
     fox.at, fox.size = { x = 9, y = 9 }, { x = 1422, y = 838 }
     kirkshell.app_maximize("0xf1", nil, false)
-    check(box(fox) == "240,142 960x570" and #fox.tags == 0, "maximized from full size before: restored smaller (" .. box(fox) .. ")")
+    check(box(fox) == "240,142 960x570" and untagged(fox), "maximized from full size before: restored smaller (" .. box(fox) .. ")")
     fox.at, fox.size = { x = 100, y = 120 }, { x = 800, y = 600 }
     kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
 
@@ -1341,7 +1371,7 @@ do
     fox.fullscreen = 0
     fire("window.fullscreen", fox)
     kirkshell.app_maximize("0xf1", nil, false)
-    check(#fox.tags == 0 and box(fox) == "100,120 800x600", "an app's request right after leaving full screen is ignored")
+    check(untagged(fox) and box(fox) == "100,120 800x600", "an app's request right after leaving full screen is ignored")
     kirkshell.app_maximize("0xf1", nil, false)
     check(tagged(fox, "kirkshell-maximized"), "the next click on its button works")
     kirkshell.toggle_maximize("0xf1")
@@ -1483,7 +1513,8 @@ do
 
     -- a window that opens as big as the screen opens maximized (Chrome
     -- remembering its size): its own button then makes it smaller
-    local chrome = window("0xc1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    local chrome = window("0xc1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 },
+                                                     tags = { "kirkshell-no-title-bar" } })
     table.insert(state.windows, chrome)
     H.dispatched = {}
     fire("window.open", chrome)
@@ -1491,7 +1522,7 @@ do
           "a window opening as big as the screen is maximized (" .. box(chrome) .. ")")
     check(events("kirkshell-maximized,0xc1,1")[1] ~= nil, "and the panel's menu says so")
     kirkshell.app_maximize("0xc1", nil, false)
-    check(box(chrome) == "240,142 960x570" and #chrome.tags == 0, "its own button makes it smaller (" .. box(chrome) .. ")")
+    check(box(chrome) == "240,142 960x570" and untagged(chrome), "its own button makes it smaller (" .. box(chrome) .. ")")
     -- an X11 app too, and it is told, so it shows its restore button
     local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
                                                       size = { x = 1422, y = 808 } })
@@ -1522,7 +1553,8 @@ do
 
     -- after an update the plugin is loaded with windows open: those as big
     -- as the screen are maximized, X11 apps maximized before are told
-    local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })
+    local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 },
+                                                  tags = { "kirkshell-no-title-bar" } })
     local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
                                                      size = { x = 1422, y = 808 },
                                                      tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,39,1422,808" } })
@@ -1533,7 +1565,7 @@ do
     check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838",
           "as the plugin loads, a window open as big as the screen is maximized (" .. box(big) .. ")")
     check(told["0xd2"] == true and box(was_max) == "9,39 1422x808", "and an X11 app maximized before is told so")
-    check(#kate.tags == 0 and #fox.tags == 0 and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
+    check(#kate.tags == 0 and untagged(fox) and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
     state.windows = windows_before
 
     -- edge to edge: no gap, no border, square corners
@@ -1551,8 +1583,10 @@ do
     os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 
     -- without the plugin: an app's request goes to Hyprland, and Kirkshell
-    -- takes it over
+    -- takes it over (Firefox and Chromium given no title bar in Kirkshell
+    -- Settings: without the plugin every app gets one)
     state.kirkshell = nil
+    write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "noTitleBar": ["firefox", "chromium"] }')
     load_config(state)
     check(rule_named("kirkshell-maximize-requests") == nil, "without the plugin Hyprland takes apps' requests")
     H.dispatched = {}
@@ -1564,14 +1598,14 @@ do
     hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
     run_timers()
     -- (Hyprland has put it in the middle of the screen by then)
-    check(fox.fullscreen == 0 and box(fox) == "320,128 800x600" and #fox.tags == 0,
+    check(fox.fullscreen == 0 and box(fox) == "320,128 800x600" and untagged(fox),
           "and restored by it again, to its size from before (" .. box(fox) .. ")")
     -- a click on the restore button of an app as big as the screen that
     -- isn't maximized (Chrome opened that big before Kirkshell did this)
     fox.at, fox.size, fox.floating_size = { x = 9, y = 9 }, { x = 1422, y = 838 }, nil
     hl.dispatch(hl.dsp.window.fullscreen({ window = fox, mode = "maximized", action = "toggle" }))
     run_timers()
-    check(fox.fullscreen == 0 and box(fox) == "240,142 960x570" and #fox.tags == 0,
+    check(fox.fullscreen == 0 and box(fox) == "240,142 960x570" and untagged(fox),
           "without the plugin: an app's button on a window as big as the screen makes it smaller (" .. box(fox) .. ")")
     -- but an app asking to be maximized as it opens is maximized
     local opening = window("0xc8", "chromium", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 } })

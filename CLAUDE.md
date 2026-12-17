@@ -27,7 +27,10 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   (the Kirkshell Settings app), `lock/`, `logout/`, `switcher/`, `desktop/`,
   `notifications/`, `osd/`, `popups/`, `auth/` (admin password prompt).
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
-  `bin/kirkshell-titlebars` for their Hyprland version.
+  `bin/kirkshell-titlebars` for their Hyprland version. It passes on what
+  apps ask for with their own buttons, and works out which apps draw their
+  own title bar: it tags those windows `kirkshell-no-title-bar`, and one rule
+  in `hypr/kirkshell/windows.lua` takes hyprbars' bar away.
 - `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
   `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
   send the shell how far the fingers have gone (and Meta+W a toggle), with
@@ -134,6 +137,27 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   reads both before drawing and forgets.
 - Hyprland reads window rules (`suppress_event` too) only as a window opens,
   so a rule added by a reload misses the windows already open.
+- Hyprland answers every app's decoration request (xdg-decoration and KDE's
+  server decoration) with "server side" and ignores X11 `_MOTIF_WM_HINTS`,
+  so it can't tell which apps draw their own title bar; the plugin reads what
+  they asked for. Qt and foot ask server side (xdg-decoration) before their
+  first commit. GTK 3 uses only KDE's protocol, asking "client" with a header
+  bar or its own title bar (Firefox), right after its first, empty commit.
+  GTK 4 apps with their own title bar and frameless Qt windows make no
+  decoration object at all (KWin gives those none too). Chromium 159 asks
+  client side for its own frame, server side with "Use system title bar and
+  borders", and ignores the answer, but newer Chromium follows it (and would
+  draw no frame), so the plugin answers client side to those that ask. X11
+  apps drawing their own frame set MOTIF decorations to 0 (Chromium:
+  `2,0,0,0,0`; with the system title bar `2,0,1,0,0`).
+- `window.create` comes before the app's first commit and its decoration
+  request; `window.openEarly` comes before `window.open` (where hyprbars
+  makes its bar) and before the rules are applied, so the plugin tags windows
+  there.
+- Rules on different properties (class, title, tag) setting the same plugin
+  effect (`hyprbars:no_bar`) go wrong: when one property changes, Hyprland
+  clears the effect but applies again only the rules on that property. So
+  there is one tag rule, and the plugin works out the tag.
 - A floating window leaving Hyprland's maximize or full screen goes back to
   its size from before, in the middle of the screen (not where it was).
 - Without the plugin, Hyprland drops an X11 app's request to stop being

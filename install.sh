@@ -257,7 +257,7 @@ configure() {
 
 # Window title bars (close, minimize, maximize) are a Hyprland plugin, built
 # here for the Hyprland version you have; so is the small one for apps' own
-# minimize and maximize buttons. After Hyprland updates, Kirkshell builds
+# title bars and buttons. After Hyprland updates, Kirkshell builds
 # them again by itself when you log in.
 titlebars() {
     local tool=$DEST/bin/kirkshell-titlebars what=()
@@ -267,13 +267,13 @@ titlebars() {
     if [ ${#what[@]} = 0 ] && ! "$tool" status titlebars >/dev/null 2>&1; then
         step "Building window title bars (takes a minute or two)"
     else
-        step "Building the part for apps' own minimize and maximize buttons"
+        step "Building the part for apps' own title bars and buttons"
     fi
     if ! QUIET=1 "$tool" build "${what[@]}" 2>&1 | sed 's/^/    /'; then
         if [ ${#what[@]} = 0 ] && ! "$tool" status titlebars >/dev/null 2>&1; then
             warn "Windows have no title bars until this works."
         fi
-        "$tool" status minimize >/dev/null 2>&1 || warn "Apps' own minimize and maximize buttons won't work until this does."
+        "$tool" status minimize >/dev/null 2>&1 || warn "Apps' own title bars and buttons won't work until this does."
         warn "To try again, run: kirkshell titlebars build"
     fi
 }

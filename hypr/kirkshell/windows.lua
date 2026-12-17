@@ -12,6 +12,12 @@ local kde = require("kirkshell.kde")
 local K = kirkshell
 local noop = hl.dsp.no_op
 
+-- A function the kirkshell-minimize plugin gives, if it is loaded
+local function plugin_fn(name)
+    local p = hl.plugin.kirkshell
+    return type(p) == "table" and p[name] or nil
+end
+
 K.tiling = kde.setting_bool("tiling", false)
 local want_title_bars = kde.setting_bool("titleBars", true)
 K.floating_maximized = kde.setting_bool("floatingMaximized", true)
@@ -100,23 +106,37 @@ local border = K.border_size or 1
 -- the border all round. Quick tiling uses it to line windows up.
 K.frame = { top = border, side = border }
 
--- Window classes that get no title bar from Kirkshell: the pattern for
--- Hyprland, and the same test in Lua (for K.has_title_bar)
-local function web_app(class)
-    for _, browser in ipairs({ "chrome", "msedge", "brave", "vivaldi" }) do
-        local rest = class:match("^" .. browser .. "%-(.+)$")
-        if rest and (rest:match("^.+%-Default$") or rest:match("^.+%-Profile_%d+$")) then return true end
-    end
-    return false
+-- Windows that get no title bar from Kirkshell: apps that draw their own
+-- (the kirkshell-minimize plugin goes by what each app asks for, as Plasma
+-- and GNOME do), small helper windows, picture in picture, and the
+-- exceptions made in Kirkshell Settings ("noTitleBar" and "withTitleBar" in
+-- settings.json) or with kirkshell.no_title_bar() below. The plugin works it
+-- out and tags those windows (NO_TITLE_TAG); one rule takes the title bar
+-- away. (Rules on the class and the title too would go wrong when the tag
+-- changes: see plugins/minimize/main.cpp.)
+local NO_TITLE_TAG = "kirkshell-no-title-bar"
+local helper_classes = { "hyprland-share-picker", "hyprland-dialog", "org.kde.plasma.emojier" }
+local helper_titles = { "Picture-in-Picture", "Picture in picture" }
+local user_patterns = {} -- from kirkshell.no_title_bar()
+local by_plugin = false -- the plugin decides
+local fallback_none = {} -- without the plugin: classes (in small letters) that get none
+
+local function regex_escape(s)
+    return (s:gsub("[%^%$%(%)%.%[%]%*%+%?{}|\\]", "\\%0"))
 end
-local no_bar_classes = {
-    { "^(org\\.gnome\\..*)$", function(c) return c:match("^org%.gnome%.") ~= nil end },
-    { "^((chrome|msedge|brave|vivaldi)-.+-(Default|Profile_[0-9]+))$", web_app },
-    { "^(org\\.kde\\.plasma\\.emojier)$", function(c) return c == "org.kde.plasma.emojier" end },
-    { "^(hyprland-share-picker|hyprland-dialog)$", function(c) return c == "hyprland-share-picker" or c == "hyprland-dialog" end },
-}
--- the apps in own_title_bar_apps(), filled in below
-local own_apps = {}
+
+-- Tell the plugin the exceptions (again after kirkshell.no_title_bar())
+local function tell_plugin()
+    local f = plugin_fn("title_bars")
+    if not f then return false end
+    return (pcall(f, {
+        helpers = helper_classes,
+        helper_titles = helper_titles,
+        without = kde.setting_list("noTitleBar"),
+        with = kde.setting_list("withTitleBar"),
+        without_matching = user_patterns,
+    }))
+end
 
 local function font_px(spec)
     -- KDE fonts read "Family,points,pixels,..." (points -1 when pixels are set)
@@ -125,30 +145,6 @@ local function font_px(spec)
     if pt and pt > 0 then return math.floor(pt * 96 / 72 + 0.5) end
     if px and px > 0 then return px end
     return 13
-end
-
--- Apps that draw their own minimize, maximize and close buttons, in small
--- letters: the ones in share/own-title-bars.txt, less those Kirkshell
--- Settings gave a title bar back ("withTitleBar" in settings.json), plus
--- those it took it away from ("noTitleBar").
-function K.own_title_bar_apps()
-    local list, seen, keep = {}, {}, {}
-    for _, app in ipairs(kde.setting_list("withTitleBar")) do keep[app:lower()] = true end
-    local function add(app, listed)
-        app = app:lower()
-        if app == "" or seen[app] or (listed and keep[app]) then return end
-        seen[app] = true
-        table.insert(list, app)
-    end
-    local f = io.open((K.dir or "") .. "/share/own-title-bars.txt", "r")
-    if f then
-        for line in f:lines() do
-            add(line:gsub("#.*$", ""):match("^%s*(.-)%s*$"), true)
-        end
-        f:close()
-    end
-    for _, app in ipairs(kde.setting_list("noTitleBar")) do add(app, false) end
-    return list
 end
 
 if hl.plugin.hyprbars ~= nil then
@@ -216,44 +212,57 @@ if hl.plugin.hyprbars ~= nil then
         ["hyprbars:title_color"] = "rgb(" .. text_inactive .. ")",
     })
 
-    -- Apps that draw their own title bar (GNOME's apps, web apps installed
-    -- from a browser) and small helper windows get no second one.
-    for i, rule in ipairs(no_bar_classes) do
-        hl.window_rule({ name = "kirkshell-no-title-" .. i, match = { class = rule[1] }, ["hyprbars:no_bar"] = true })
+    if plugin_fn("title_bars") then
+        hl.window_rule({ name = "kirkshell-no-title-bar", match = { tag = NO_TITLE_TAG }, ["hyprbars:no_bar"] = true })
+        by_plugin = tell_plugin()
     end
-    -- and so do the browsers and other apps listed (see own_title_bar_apps)
-    local own = {}
-    for _, app in ipairs(K.own_title_bar_apps()) do
-        own_apps[app] = true
-        table.insert(own, (app:gsub("[%^%$%(%)%.%[%]%*%+%?{}|\\]", "\\%0")))
-    end
-    if #own > 0 then
+    if not by_plugin then
+        -- Without the plugin (not built for this Hyprland yet), every app gets
+        -- one but the helper windows, picture in picture and the apps given
+        -- none in Kirkshell Settings.
+        local classes = {}
+        for _, list in ipairs({ helper_classes, kde.setting_list("noTitleBar") }) do
+            for _, class in ipairs(list) do
+                class = class:lower()
+                if class ~= "" and not fallback_none[class] then
+                    fallback_none[class] = true
+                    table.insert(classes, regex_escape(class))
+                end
+            end
+        end
         hl.window_rule({
-            name = "kirkshell-own-title-bars",
-            match = { class = "(?i)^(" .. table.concat(own, "|") .. ")$" },
+            name = "kirkshell-no-title-classes",
+            match = { class = "(?i)^(" .. table.concat(classes, "|") .. ")$" },
+            ["hyprbars:no_bar"] = true,
+        })
+        local titles = {}
+        for _, title in ipairs(helper_titles) do table.insert(titles, regex_escape(title)) end
+        hl.window_rule({
+            name = "kirkshell-no-title-pip",
+            match = { title = "^(" .. table.concat(titles, "|") .. ")$" },
             ["hyprbars:no_bar"] = true,
         })
     end
-    hl.window_rule({
-        name = "kirkshell-no-title-pip",
-        match = { title = "^(Picture-in-Picture|Picture in picture)$" },
-        ["hyprbars:no_bar"] = true,
-    })
 
     K.frame.top = border + height
     K.title_bar_height = height
 end
 
--- Does this window have Kirkshell's title bar? The same rules as above (but
--- not ones added with kirkshell.no_title_bar() below).
+-- Does this window have Kirkshell's title bar?
 function K.has_title_bar(win)
     if not K.title_bar_height or not win then return false end
-    local class, title = win.class or "", win.title or ""
-    if own_apps[class:lower()] then return false end
-    for _, rule in ipairs(no_bar_classes) do
-        if rule[2](class) then return false end
+    if by_plugin then
+        for _, t in ipairs(win.tags or {}) do
+            if t == NO_TITLE_TAG then return false end
+        end
+        return true
     end
-    return title ~= "Picture-in-Picture" and title ~= "Picture in picture"
+    -- (the rules without the plugin, but not ones from kirkshell.no_title_bar())
+    local title = win.title or ""
+    for _, t in ipairs(helper_titles) do
+        if title == t then return false end
+    end
+    return not fallback_none[(win.class or ""):lower()]
 end
 
 -- How far this window's frame reaches past its contents (title bar, border),
@@ -270,7 +279,12 @@ end
 -- No title bar for windows matching a class pattern, for your own
 -- hyprland.lua: kirkshell.no_title_bar("^(com\\.example\\..*)$")
 function K.no_title_bar(class_pattern)
-    if hl.plugin.hyprbars == nil then return end
+    if hl.plugin.hyprbars == nil or type(class_pattern) ~= "string" then return end
+    table.insert(user_patterns, class_pattern)
+    if by_plugin then
+        tell_plugin()
+        return
+    end
     K.no_title_count = (K.no_title_count or 0) + 1
     hl.window_rule({
         name = "kirkshell-user-no-title-" .. K.no_title_count,
@@ -376,12 +390,6 @@ local RECORD = MAXIMIZED .. ":"
 local RECORD_PATTERN = "^kirkshell%-maximized:" .. ("(%-?%d+)"):rep(8, ",") .. "$"
 
 local function int(v) return math.floor(v + 0.5) end
-
--- A function the kirkshell-minimize plugin gives, if it is loaded
-local function plugin_fn(name)
-    local p = hl.plugin.kirkshell
-    return type(p) == "table" and p[name] or nil
-end
 
 local function is_tagged(win)
     for _, t in ipairs(win and win.tags or {}) do

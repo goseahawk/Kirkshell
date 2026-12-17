@@ -2,32 +2,16 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.common
 
-// Apps that draw their own minimize, maximize and close buttons (Firefox,
-// Chrome and the like) get no second title bar from Kirkshell: the ones in
-// share/own-title-bars.txt, less those given their title bar back
-// (Settings.withTitleBar), plus those added (Settings.noTitleBar). Hyprland
-// reads the same lists (hypr/kirkshell/windows.lua), so a change reloads
-// its config.
+// Kirkshell's title bar goes by what each app asks for, as on Plasma and
+// GNOME: an app that draws its own (Firefox, Chrome, GNOME's apps) gets none.
+// The kirkshell-minimize plugin works that out and tags the windows (see
+// hypr/kirkshell/windows.lua). Exceptions for an app are kept in
+// Settings.withTitleBar and Settings.noTitleBar, which Hyprland reads, so a
+// change reloads its config.
 Singleton {
     id: root
-
-    // the apps in share/own-title-bars.txt, in small letters
-    property var listed: []
-
-    FileView {
-        path: Quickshell.shellDir + "/../share/own-title-bars.txt"
-        onLoaded: {
-            const apps = [];
-            for (const line of text().split("\n")) {
-                const app = line.replace(/#.*$/, "").trim().toLowerCase();
-                if (app !== "" && apps.indexOf(app) < 0) apps.push(app);
-            }
-            root.listed = apps;
-        }
-    }
 
     function norm(app) {
         return String(app || "").trim().toLowerCase();
@@ -35,45 +19,63 @@ Singleton {
     function inList(list, app) {
         return (list || []).some(x => norm(x) === app);
     }
-
-    // Does this app (window class) go without Kirkshell's title bar?
-    function isOwn(app) {
-        const a = norm(app);
-        if (a === "") return false;
-        if (inList(Settings.noTitleBar, a)) return true;
-        return listed.indexOf(a) >= 0 && !inList(Settings.withTitleBar, a);
+    function tagsOf(win) {
+        const o = win ? win.lastIpcObject : null;
+        return (o && o.tags) || [];
     }
 
-    function setOwn(app, own) {
+    // The exception made for an app: true (a title bar), false (none) or null
+    function exception(app) {
         const a = norm(app);
-        if (a === "" || isOwn(a) === own) return;
+        if (inList(Settings.withTitleBar, a)) return true;
+        if (inList(Settings.noTitleBar, a)) return false;
+        return null;
+    }
+
+    // Does the window (of the app) have Kirkshell's title bar?
+    function hasTitleBar(win, app) {
+        return tagsOf(win).indexOf("kirkshell-no-title-bar") < 0 && exception(app) !== false;
+    }
+
+    // Would it have one without an exception?
+    function automatic(win) {
+        return tagsOf(win).indexOf("kirkshell-own-title-bar") < 0;
+    }
+
+    // Give the app's windows a title bar, or take it away: an exception,
+    // unless that is what the app gets anyway (win: one of its windows)
+    function setTitleBar(app, win, want) {
+        const a = norm(app);
+        if (a === "") return;
         const no = Array.from(Settings.noTitleBar || []).filter(x => norm(x) !== a);
-        const back = Array.from(Settings.withTitleBar || []).filter(x => norm(x) !== a);
-        if (own && listed.indexOf(a) < 0) no.push(a);
-        if (!own && listed.indexOf(a) >= 0) back.push(a);
+        const yes = Array.from(Settings.withTitleBar || []).filter(x => norm(x) !== a);
+        if (want !== automatic(win)) (want ? yes : no).push(a);
         Settings.noTitleBar = no;
-        Settings.withTitleBar = back;
+        Settings.withTitleBar = yes;
         reloadTimer.restart();
     }
 
-    // The apps without a title bar worth showing in Kirkshell Settings: the
-    // ones added, and the listed ones that are installed or open.
-    // [{ app, name, icon }]
-    function shown(openApps) {
+    // The app goes by what it asks for again
+    function clearException(app) {
+        const a = norm(app);
+        Settings.noTitleBar = Array.from(Settings.noTitleBar || []).filter(x => norm(x) !== a);
+        Settings.withTitleBar = Array.from(Settings.withTitleBar || []).filter(x => norm(x) !== a);
+        reloadTimer.restart();
+    }
+
+    // The exceptions, for Kirkshell Settings: [{ app, name, icon, titleBar }]
+    function exceptions() {
         const list = [];
         const seen = {};
-        const consider = (app, always) => {
+        const add = (app, titleBar) => {
             const a = norm(app);
-            if (a === "" || seen[a] || !isOwn(a)) return;
-            const open = (openApps || []).indexOf(a) >= 0;
-            // (guessing an app from its name only for one that's really there)
-            const entry = DesktopEntries.byId(a) || (always || open ? DesktopEntries.heuristicLookup(a) : null);
-            if (!always && !entry && !open) return;
+            if (a === "" || seen[a]) return;
             seen[a] = true;
-            list.push({ app: a, name: entry ? entry.name : app, icon: entry ? entry.icon : "" });
+            const entry = DesktopEntries.byId(a) || DesktopEntries.heuristicLookup(a);
+            list.push({ app: a, name: entry ? entry.name : String(app), icon: entry ? entry.icon : "", titleBar: titleBar });
         };
-        for (const a of (Settings.noTitleBar || [])) consider(a, true);
-        for (const a of listed) consider(a, false);
+        for (const a of (Settings.withTitleBar || [])) add(a, true);
+        for (const a of (Settings.noTitleBar || [])) add(a, false);
         list.sort((x, y) => x.name.localeCompare(y.name));
         return list;
     }

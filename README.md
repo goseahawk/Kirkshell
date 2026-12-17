@@ -106,9 +106,13 @@ instead.
   bar to maximize. A minimized window goes into its icon on the panel, and
   comes back out of it. A maximized window floats with a gap round it, like
   the panel, and goes back to its own size when you drag it away. Meta+arrow
-  keys snap a window to half or a quarter of the screen. Apps that draw their
-  own buttons, such as Firefox and Chrome, get no second title bar, and their
-  own minimize and maximize buttons work. In many apps, Chrome among them,
+  keys snap a window to half or a quarter of the screen. As on other
+  desktops, an app gets Kirkshell's title bar only if it asks for one: apps
+  that draw their own title bar and buttons, such as Firefox, Chrome and
+  GNOME's apps, get no second one, with nothing to set up, and their own
+  minimize and maximize buttons work. An app with a setting for a system
+  title bar (in Chrome: **Use system title bar and borders**) gets Kirkshell's
+  when you turn it on. In many apps, Chrome among them,
   the maximize button always looks like the one that restores the size
   (Hyprland only draws their windows right that way), but it works both
   ways, every time. A window that opens as big as the screen opens
@@ -233,10 +237,9 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Windows**: whether new windows float or tile, whether maximized windows
   keep a gap round them, the minimize animation, title bars, and the number
   of virtual desktops (one at first; with more, the panel shows them).
-  Apps that draw their own minimize, maximize and close buttons get no title
-  bar from Kirkshell: the page lists them, and you can add an app or give
-  one its title bar back. Right-clicking an app on the panel does the
-  same (**Show Title Bar**).
+  To give an app a title bar it doesn't ask for, or take one away,
+  right-click the app on the panel and click **Show Title Bar**. The page
+  lists the apps you changed; click one to go back to what it asks for.
 - **Default Apps**: the apps that open web links, folders, email links, text
   files, pictures, music, videos, PDFs and archives, and your terminal.
   **Other…** at the end of a list offers every app. Meta+E and Ctrl+Alt+T
@@ -332,7 +335,7 @@ You can also change them there; changes apply straight away:
 | `floatingMaximized` | `false` makes maximized windows fill the screen up to the panel, with no gap (`true`). Run `kirkshell reload` after changing it |
 | `animateMinimize` | `false` turns off the animation of windows going into the panel when minimized (`true`) |
 | `keyboardWake` | `false`: USB keyboards don't wake the computer from sleep (`true`) |
-| `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one after all, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
+| `noTitleBar`, `withTitleBar` | Apps to show without a title bar, or with one, against what they ask for, by window class, for example `"org.kde.dolphin"`. Run `kirkshell reload` after changing them |
 | `desktopIcons` | `false` hides the icons on the desktop (`true`) |
 | `desktopIconSize` | Size of the desktop icons in pixels (48) |
 | `desktopIconsScreen` | The screen the desktop icons are on, for example `"DP-1"`. Empty: the top-left screen |
@@ -363,19 +366,24 @@ closed. Make it again the same way and copy your changes over.
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
   again. These menus don't work with the keyboard.
-- Windows have no title bars, or an app's own minimize or maximize button
-  does nothing: run `kirkshell titlebars build` and read what it says. Both are made for
+- Windows have no title bars, Firefox and Chrome get a second one, or an
+  app's own minimize or maximize button does nothing: run
+  `kirkshell titlebars build` and read what it says. Both are made for
   your version of Hyprland. After a Hyprland update they are made again when
   you log in, which takes a minute or two; until then they don't work.
 - An app's own maximize button does nothing or doesn't make its window
   smaller, or the border doesn't fit round a window that draws its own
   buttons (a gap above it, cut off on the right): run `kirkshell update`,
   then `hyprctl plugin list`. It should list kirkshell-minimize with version
-  2.3; if it lists an older version, log out and in again. Then close the app
+  2.4; if it lists an older version, log out and in again. Then close the app
   and open it again. If it still doesn't work, run `hyprctl clients` and
   report what it shows for that app's window.
 - A window has two sets of minimize, maximize and close buttons, or none:
-  right-click the app on the panel and click **Show Title Bar**.
+  right-click the app on the panel and click **Show Title Bar**. If the app
+  has a setting for its title bar (in Chrome: **Use system title bar and
+  borders**), you can change that instead; if its window stays the same,
+  close the app and open it again. Please report apps that get the wrong
+  one.
 - Kirkshell does not start, or a shortcut stopped working: run
   `kirkshell check` (on a [text console](#text-console) if Kirkshell won't
   start). Hyprland checks the settings, your own `hyprland.lua` included, and
@@ -422,11 +430,14 @@ closed. Make it again the same way and copy your changes over.
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
 with Plasma and after removing it as described above, the settings checked by
-Hyprland itself, the title bars and the part for apps' own minimize and
-maximize buttons built for Hyprland 0.57.2, a new build of that part replacing
+Hyprland itself, the title bars and the part for apps' own title bars and
+buttons built for Hyprland 0.57.2, a new build of that part replacing
 the old one (with a pretend compiler), maximizing (apps' own buttons too, with
 pretend apps), the maximize and restore buttons of Chromium 159 (and double
 clicks on its tabs bar) and an Electron 44 app with a pretend Hyprland,
+which title bar Firefox 161, Chromium 159 (with its own title bar and with
+the system one), Konsole, Kate, System Settings and foot ask for in a test
+session (Chromium, Firefox and Konsole as X11 apps too),
 quick tiling, the lid,
 screens and sleep with a pretend Hyprland, lid and battery, logging out with
 the lid closed (with a pretend lid, monitors and login screen), the idle
@@ -441,9 +452,9 @@ keyboards and Bluetooth devices, the window overview in that session (opening
 and closing, following a pretend swipe, a quick flick, the pointer, clicks;
 pretend windows, so no pictures of them), and waking up with a USB keyboard
 on the USB devices of a pretend MacBook Air. It has not yet been run on a real computer
-(the Meta key, title bars on windows, apps minimizing and maximizing
+(the Meta key, title bars on windows and which apps get one, apps minimizing and maximizing
 themselves, the border round Chrome and other apps that draw their own
-buttons, an update loading the new part for apps' own buttons without
+buttons, an update loading the new part for apps' own title bars and buttons without
 logging out, clicking a window behind a maximized one, the minimize animation,
 older apps' tray icons, the window overview with a real touchpad and the
 pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and

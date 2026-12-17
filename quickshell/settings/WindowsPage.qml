@@ -16,30 +16,10 @@ SettingsPage {
 
     readonly property string tool: Quickshell.shellDir + "/../bin/kirkshell-titlebars"
 
-    // The apps of the open windows (in small letters), those of them that
-    // go without a title bar, and those that could
-    readonly property var openApps: {
-        const list = [];
-        for (const t of Tasks.windows) {
-            const app = TitleBars.norm(Tasks.appIdOf(t));
-            if (app !== "" && app !== "org.quickshell" && list.indexOf(app) < 0) list.push(app);
-        }
-        return list;
-    }
-    readonly property var ownApps: {
-        Settings.noTitleBar; Settings.withTitleBar; TitleBars.listed;
-        return TitleBars.shown(openApps);
-    }
-    readonly property var addable: {
-        Settings.noTitleBar; Settings.withTitleBar; TitleBars.listed;
-        const list = [];
-        for (const app of openApps) {
-            if (TitleBars.isOwn(app)) continue;
-            const e = DesktopEntries.heuristicLookup(app);
-            list.push({ text: e ? e.name : app, value: app });
-        }
-        list.sort((a, b) => a.text.localeCompare(b.text));
-        return list;
+    // Apps given a title bar, or none, against what they ask for
+    readonly property var exceptions: {
+        Settings.noTitleBar; Settings.withTitleBar;
+        return TitleBars.exceptions();
     }
     // "": not known yet; "ready", "missing", "building", "failed"
     property string titleBars: ""
@@ -167,30 +147,29 @@ SettingsPage {
                 icon: "run-build"
                 onClicked: page.buildTitleBars()
             }
-        }
-
-        FormLabel {
-            visible: Settings.titleBars
-            text: "No title bar for:"
-        }
-        ColumnLayout {
-            visible: Settings.titleBars
-            spacing: 6
 
             Note {
                 Layout.maximumWidth: 420
-                text: "Apps that draw their own minimize, maximize and close buttons, as Firefox and Chrome do, get no second title bar."
-                      + (page.ownApps.length > 0 ? " Click one to give it its title bar back." : "")
+                visible: Settings.titleBars
+                text: "Apps that draw their own title bar, as Firefox and Chrome do, get no second one. To change that for an app, right-click it on the panel and click Show Title Bar."
             }
+        }
+
+        FormLabel {
+            visible: Settings.titleBars && page.exceptions.length > 0
+            text: "Changed for:"
+        }
+        ColumnLayout {
+            visible: Settings.titleBars && page.exceptions.length > 0
+            spacing: 6
 
             Flow {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 520
                 spacing: 6
-                visible: page.ownApps.length > 0
 
                 Repeater {
-                    model: page.ownApps
+                    model: page.exceptions
 
                     IconButton {
                         required property var modelData
@@ -199,22 +178,16 @@ SettingsPage {
                         icon: modelData.icon
                         fallbackIcon: "application-x-executable"
                         iconSize: 18
-                        text: modelData.name + "   ✕"
-                        tooltip: "Give " + modelData.name + " a title bar"
-                        onClicked: TitleBars.setOwn(modelData.app, false)
+                        text: modelData.name + (modelData.titleBar ? ": title bar" : ": no title bar") + "   ✕"
+                        tooltip: "Go back to what " + modelData.name + " asks for"
+                        onClicked: TitleBars.clearException(modelData.app)
                     }
                 }
             }
 
-            KComboBox {
-                Layout.preferredWidth: 320
-                visible: page.addable.length > 0
-                popupLayer: page.popupLayer
-                options: [{ text: "Add an open app…", value: "" }].concat(page.addable)
-                value: ""
-                onActivated: v => {
-                    if (v !== "") TitleBars.setOwn(v, true);
-                }
+            Note {
+                Layout.maximumWidth: 420
+                text: "Click one to go back to what the app asks for."
             }
         }
 

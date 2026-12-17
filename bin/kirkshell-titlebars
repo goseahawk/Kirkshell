@@ -1,10 +1,11 @@
 #!/bin/bash
-# Window title bars, and apps' own minimize and maximize buttons: two small
+# Window title bars, and apps' own title bars and buttons: two small
 # Hyprland plugins, built here for the Hyprland installed on this computer.
 #   hyprbars   the title bars (from github.com/hyprwm/hyprland-plugins)
-#   minimize   passes on what apps ask for with their own title-bar buttons
-#              (minimize, maximize), and brings a maximized window back to its
-#              size when it is dragged (Kirkshell's, in plugins/minimize)
+#   minimize   finds the apps that draw their own title bar, passes on what
+#              apps ask for with their own buttons (minimize, maximize), and
+#              brings a maximized window back to its size when it is dragged
+#              (Kirkshell's, in plugins/minimize)
 # A plugin only works with the Hyprland it was built for, so this runs again
 # after Hyprland updates.
 #
@@ -36,7 +37,7 @@ say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
 label() {
     case $1 in
         hyprbars) echo "Title bars" ;;
-        minimize) echo "Apps' own minimize and maximize buttons" ;;
+        minimize) echo "Apps' own title bars and buttons" ;;
     esac
 }
 
@@ -133,18 +134,20 @@ build_hyprbars() {
 }
 
 build_minimize() {
-    local want=$1 log=$DIR/minimize-build.log flags so old
-    say "Building the part for apps' own minimize and maximize buttons..."
-    if ! flags=$(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon 2>"$log"); then
-        echo "Apps' own minimize and maximize buttons: Hyprland's development files are incomplete. See $log" >&2
+    local want=$1 log=$DIR/minimize-build.log flags libs so old
+    say "Building the part for apps' own title bars and buttons..."
+    # (xcb: it reads what X11 apps ask for)
+    if ! flags=$(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon xcb 2>"$log") ||
+            ! libs=$(pkg-config --libs xcb 2>>"$log"); then
+        echo "Apps' own title bars and buttons: Hyprland's development files are incomplete. See $log" >&2
         return 1
     fi
     so=$(so_file minimize "$want") || return 1
     rm -f "$DIR/minimize.so.new"
     # shellcheck disable=SC2086 # the flags are words
     if ! nice -n 10 g++ -shared -fPIC --no-gnu-unique -std=c++2b -O2 \
-            "$MINIMIZE_SRC" -o "$DIR/minimize.so.new" $flags > "$log" 2>&1 || [ ! -s "$DIR/minimize.so.new" ]; then
-        echo "Apps' own minimize and maximize buttons: the build failed. What went wrong is in $log:" >&2
+            "$MINIMIZE_SRC" -o "$DIR/minimize.so.new" $flags $libs > "$log" 2>&1 || [ ! -s "$DIR/minimize.so.new" ]; then
+        echo "Apps' own title bars and buttons: the build failed. What went wrong is in $log:" >&2
         tail -n 15 "$log" >&2
         return 1
     fi
@@ -175,7 +178,7 @@ build() {
         return 2
     fi
     if [[ " ${todo[*]} " == *" minimize "* ]] && [ ! -r "$MINIMIZE_SRC" ]; then
-        echo "Apps' own minimize and maximize buttons: $MINIMIZE_SRC is missing; run: kirkshell update" >&2
+        echo "Apps' own title bars and buttons: $MINIMIZE_SRC is missing; run: kirkshell update" >&2
         return 2
     fi
     [[ " ${todo[*]} " == *" hyprbars "* ]] && tools+=(make git)
@@ -267,7 +270,7 @@ case $cmd in
             if [[ " ${todo[*]} " == *" hyprbars "* ]] && ! up_to_date hyprbars; then
                 title="Window title bars could not be set up"
             else
-                title="Apps' own minimize and maximize buttons could not be set up"
+                title="Apps' own title bars and buttons could not be set up"
             fi
             notify-send -a Kirkshell -i dialog-warning "$title" \
                 "$(printf '%s\n' "$out" | head -3)
