@@ -150,6 +150,9 @@ end
 --     lid-alone", in the idle settings).
 --   * The lid opens without a monitor: the lid is logind's again, so closing
 --     it puts the computer to sleep, as usual.
+--   * Logging out with the lid closed: Hyprland turns the monitors off as it
+--     quits, so the lid stays held until the login screen has one on
+--     (bin/kirkshell-lid).
 
 local LID_SERVICE = "kirkshell-lid.service"
 -- kirkshell-lid.service was started (true) or stopped (false). When the

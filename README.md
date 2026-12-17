@@ -271,8 +271,10 @@ answering) while the lid is closed, the computer stays awake until the
 monitor is back or you open the lid; on battery it goes to sleep after a
 minute without a key press. Open the lid and the laptop screen comes back,
 and the other screens turn on, as they do for a key press. Without a
-monitor, closing the lid puts the computer to sleep, as before. When it is
-asleep, a key press on a USB keyboard wakes it, lid closed or not.
+monitor, closing the lid puts the computer to sleep, as before. Log out with
+the lid closed and the computer stays awake until the login screen is on the
+monitor. When it is asleep, a key press on a USB keyboard wakes it, lid closed
+or not.
 
 ## Desktop icons
 
@@ -402,6 +404,13 @@ closed. Make it again the same way and copy your changes over.
   run `systemctl --user status kirkshell-lid` (it should say "active") and
   `systemd-inhibit --list` (Kirkshell should be listed with
   "handle-lid-switch").
+- The screens stay black after you log out with the lid closed (opening the
+  lid brings the login screen back): the computer went to sleep before the
+  login screen came on. Kirkshell waits up to a minute for it. After logging
+  in again, run `journalctl --user -b -u kirkshell-lid` (the last line says
+  when and why Kirkshell let go of the lid) and
+  `journalctl -b -u systemd-logind` (whether the computer went to sleep), and
+  report what they show.
 - Swiping up with three or four fingers doesn't show your windows: try
   Meta+W. If Meta+W works, run `kirkshell check` and read what it says; if
   neither works, run `kirkshell restart`. Windows that show only their app's
@@ -419,7 +428,9 @@ the old one (with a pretend compiler), maximizing (apps' own buttons too, with
 pretend apps), the maximize and restore buttons of Chromium 159 (and double
 clicks on its tabs bar) and an Electron 44 app with a pretend Hyprland,
 quick tiling, the lid,
-screens and sleep with a pretend Hyprland, lid and battery, the idle settings
+screens and sleep with a pretend Hyprland, lid and battery, logging out with
+the lid closed (with a pretend lid, monitors and login screen), the idle
+settings
 read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
 color schemes put in place the same way as Plasma's own tool does it,
 Dolphin's colors and icons in light and dark mode without Plasma, and the
@@ -436,6 +447,6 @@ buttons, an update loading the new part for apps' own buttons without
 logging out, clicking a window behind a maximized one, the minimize animation,
 older apps' tray icons, the window overview with a real touchpad and the
 pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and
-staying awake with it closed, waking up
+staying awake with it closed (also while logging out), waking up
 with a keyboard, a real password request, real screens and touchpads
 included), so please report what you find.

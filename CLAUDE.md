@@ -39,6 +39,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `systemd/kirkshell-xembed-tray.service`.
 - `share/kirkshell-keyboard-wake`: system-sleep hook letting USB keyboards
   wake the Mac with the lid closed.
+- `bin/kirkshell-lid`, run by `systemd/kirkshell-lid.service`: holds logind
+  off the lid while a monitor is in use, and through log out until the login
+  screen has a monitor on.
 
 ## Rules
 
@@ -65,6 +68,7 @@ lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
 bash tests/idle-test.sh
 bash tests/titlebars-test.sh
+bash tests/lid-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
@@ -93,6 +97,16 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   closed the computer slept once the screens turned off. Kirkshell holds the
   lid itself while a monitor is in use (`kirkshell-lid.service`, started and
   stopped by `hypr/kirkshell/displays.lua`).
+- Hyprland turns its monitors off as it quits, so letting go of the lid at log
+  out slept the computer before the login screen turned them on again.
+  `bin/kirkshell-lid` keeps the same inhibitor until another session (the login
+  screen's) has had a monitor on for 3 seconds (60 at most): a new one may be
+  refused once the session has ended, and one held from a user service counts
+  with no session. The unit needs `KillMode=mixed` (the stop signal goes to the
+  script, not to `systemd-inhibit`), and the session stops it with
+  `--no-block`: the login screen waits for the session to end. Hyprland stops
+  `graphical-session.target` without waiting, and the user manager's own stop
+  (10 seconds after log out) waits for the hand-over.
 - Hyprland fires `monitor.removed` while the screen is still in
   `hl.get_monitors({ all = true })`, and stands in a `FALLBACK` screen when no
   real one is left.

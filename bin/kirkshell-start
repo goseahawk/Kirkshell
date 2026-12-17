@@ -54,8 +54,10 @@ start-hyprland -- --config "$KIRKSHELL_DIR/hypr/hyprland.lua"
 status=$?
 
 # The laptop lid is logind's again (Kirkshell holds it while a monitor is in
-# use), even if Hyprland stopped without ending the session
-systemctl --user stop kirkshell-lid.service 2>/dev/null
+# use), even if Hyprland stopped without ending the session. With the lid
+# closed it waits until the login screen has a monitor on (bin/kirkshell-lid),
+# and the login screen waits for this to end: don't wait for it here.
+systemctl --user stop --no-block kirkshell-lid.service 2>/dev/null
 
 # Do not leave this session's settings behind for the next session
 systemctl --user unset-environment KDE_FULL_SESSION KDE_SESSION_VERSION KDE_APPLICATIONS_AS_SCOPE \
