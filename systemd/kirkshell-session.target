@@ -7,6 +7,10 @@ BindsTo=graphical-session.target
 Wants=kirkshell-shell.service kirkshell-clipboard.service kirkshell-idle.service kirkshell-powerkey.service
 # Older apps' tray icons
 Wants=kirkshell-xembed-tray.service
+# Title bars made ready again when Hyprland is updated (and tried again
+# every hour if that failed). The build itself is started by
+# bin/kirkshell-session-start, so the session doesn't wait for it.
+Wants=kirkshell-titlebars.path kirkshell-titlebars.timer
 # KDE's helpers: the wallet, its background services (which also keep GTK
 # apps' look in step) and file search. Kirkshell asks for admin passwords
 # itself.

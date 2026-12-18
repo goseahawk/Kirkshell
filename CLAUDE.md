@@ -31,6 +31,12 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   apps ask for with their own buttons, and works out which apps draw their
   own title bar: it tags those windows `kirkshell-no-title-bar`, and one rule
   in `hypr/kirkshell/windows.lua` takes hyprbars' bar away.
+- `systemd/kirkshell-titlebars.{service,path,timer}`: when Hyprland is updated
+  (the path unit watches `/usr/bin/Hyprland`), at session start and hourly,
+  `bin/kirkshell-titlebars session` builds the title bars for the Hyprland
+  installed. While a Hyprland from before the update runs, builds go to
+  `~/.local/state/kirkshell/plugins/next/`, and `kirkshell-titlebars check`
+  (in `bin/kirkshell-start`) moves them in before the new one starts.
 - `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
   `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
   send the shell how far the fingers have gone (and Meta+W a toggle), with
@@ -162,6 +168,22 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   its size from before, in the middle of the screen (not where it was).
 - Without the plugin, Hyprland drops an X11 app's request to stop being
   maximized unless Hyprland itself maximized it for the app.
+- Arch often rebuilds hyprland without a new version, and a plugin has to be
+  built for the program itself (`installed()` notes its size and time). The
+  Lua config only compares the version, so the plugin folder must never hold
+  builds for a newer program while an older Hyprland runs (it could load
+  them as it reloads). A Hyprland from before an update shows by its
+  `/proc/PID/exe` (pid: first line of
+  `$XDG_RUNTIME_DIR/hypr/<signature>/hyprland.lock`) no longer being the
+  file at `/usr/bin/Hyprland`; `stat -L` of it still works once pacman has
+  replaced it.
+- A path unit with `PathChanged=/usr/bin/Hyprland` fires as pacman takes the
+  old file away (the link count changing), before the new files are all in.
+  pacman holds `/var/lib/pacman/db.lck` for the whole update, hooks
+  included, so the service waits for that to go.
+- A target orders itself after what it `Wants=` (default dependencies), so a
+  slow oneshot service wanted by `kirkshell-session.target` would hold up the
+  session and autostart: start it with `systemctl --user start --no-block`.
 - A plugin path Hyprland has loaded already is not loaded again, even if the
   file changed: `bin/kirkshell-titlebars` names the minimize plugin after its
   source, so a reload unloads the old one and loads the new one.

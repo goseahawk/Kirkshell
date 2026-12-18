@@ -35,6 +35,13 @@ kirkshell update
 If your terminal says `kirkshell: command not found`, use
 `~/.local/bin/kirkshell update`, or run the install line again.
 
+When an Arch update brings a new version of Hyprland, there is nothing to do:
+once the update is done, Kirkshell gets the title bars ready for it by itself
+in the background (a minute or two), and they are there the next time you log
+in. Until then your windows keep the title bars they have. If you updated
+outside Kirkshell, they are set up as you log in instead: a notification says
+so, and they appear a minute or two later.
+
 ## Remove
 
 Log out of Kirkshell, log in on a [text console](#text-console), then run:
@@ -369,8 +376,11 @@ closed. Make it again the same way and copy your changes over.
 - Windows have no title bars, Firefox and Chrome get a second one, or an
   app's own minimize or maximize button does nothing: run
   `kirkshell titlebars build` and read what it says. Both are made for
-  your version of Hyprland. After a Hyprland update they are made again when
-  you log in, which takes a minute or two; until then they don't work.
+  your version of Hyprland, and made again by themselves when Hyprland is
+  updated. If that doesn't work (with no network, say), a notification tells
+  you, and Kirkshell tries again every hour. To see what happened:
+  `journalctl --user -u kirkshell-titlebars`. Built by hand right after an
+  update, they are for the new Hyprland: log out and in again to use them.
 - An app's own maximize button does nothing or doesn't make its window
   smaller, or the border doesn't fit round a window that draws its own
   buttons (a gap above it, cut off on the right): run `kirkshell update`,
@@ -432,7 +442,11 @@ Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
 with Plasma and after removing it as described above, the settings checked by
 Hyprland itself, the title bars and the part for apps' own title bars and
 buttons built for Hyprland 0.57.2, a new build of that part replacing
-the old one (with a pretend compiler), maximizing (apps' own buttons too, with
+the old one (with a pretend compiler), both built ahead for a new Hyprland
+while the old one still runs and moved in at the next login (the real ones,
+and with a pretend Hyprland, pacman, git and compiler: waiting for pacman to
+finish, the network coming up late, a failed build tried again), the Settings
+page while they are being set up, maximizing (apps' own buttons too, with
 pretend apps), the maximize and restore buttons of Chromium 159 (and double
 clicks on its tabs bar) and an Electron 44 app with a pretend Hyprland,
 which title bar Firefox 161, Chromium 159 (with its own title bar and with
@@ -452,7 +466,8 @@ keyboards and Bluetooth devices, the window overview in that session (opening
 and closing, following a pretend swipe, a quick flick, the pointer, clicks;
 pretend windows, so no pictures of them), and waking up with a USB keyboard
 on the USB devices of a pretend MacBook Air. It has not yet been run on a real computer
-(the Meta key, title bars on windows and which apps get one, apps minimizing and maximizing
+(the Meta key, title bars on windows and which apps get one, the title bars
+made again by themselves after a real Hyprland update, apps minimizing and maximizing
 themselves, the border round Chrome and other apps that draw their own
 buttons, an update loading the new part for apps' own title bars and buttons without
 logging out, clicking a window behind a maximized one, the minimize animation,

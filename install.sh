@@ -247,6 +247,8 @@ configure() {
     if in_kirkshell; then
         hyprctl reload >/dev/null 2>&1
         systemctl --user try-restart kirkshell-shell.service kirkshell-idle.service 2>/dev/null
+        # title bars made ready again by themselves when Hyprland is updated
+        systemctl --user start kirkshell-titlebars.path kirkshell-titlebars.timer 2>/dev/null
         # older apps' tray icons: Kirkshell's own way now, not Plasma's
         systemctl --user stop plasma-xembedsniproxy.service 2>/dev/null
         systemctl --user restart kirkshell-xembed-tray.service 2>/dev/null
@@ -257,8 +259,10 @@ configure() {
 
 # Window title bars (close, minimize, maximize) are a Hyprland plugin, built
 # here for the Hyprland version you have; so is the small one for apps' own
-# title bars and buttons. After Hyprland updates, Kirkshell builds
-# them again by itself when you log in.
+# title bars and buttons. When Hyprland is updated, Kirkshell builds them
+# again by itself (kirkshell-titlebars.service), ready for the next login.
+# Run in a session whose Hyprland is from before an update, this builds
+# them for the new one, and the session keeps the ones it has.
 titlebars() {
     local tool=$DEST/bin/kirkshell-titlebars what=()
     # title bars turned off: just the minimize part

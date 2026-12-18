@@ -21,7 +21,8 @@ SettingsPage {
         Settings.noTitleBar; Settings.withTitleBar;
         return TitleBars.exceptions();
     }
-    // "": not known yet; "ready", "missing", "building", "failed"
+    // "": not known yet; "ready", "missing", "building" (by this page),
+    // "settingUp" (in the background, after a Hyprland update), "failed"
     property string titleBars: ""
     property string buildOutput: ""
 
@@ -45,8 +46,17 @@ SettingsPage {
         id: statusCheck
         command: [page.tool, "status", "titlebars"]
         onExited: code => {
-            if (page.titleBars !== "building") page.titleBars = code === 0 ? "ready" : "missing";
+            if (page.titleBars !== "building")
+                page.titleBars = code === 0 ? "ready" : code === 3 ? "settingUp" : "missing";
         }
+    }
+
+    // Being set up in the background: look again until it's done
+    Timer {
+        interval: 3000
+        repeat: true
+        running: page.visible && page.titleBars === "settingUp"
+        onTriggered: if (!statusCheck.running) statusCheck.running = true
     }
 
     Process {
@@ -136,9 +146,9 @@ SettingsPage {
             Note {
                 Layout.maximumWidth: 420
                 visible: Settings.titleBars && page.titleBars !== "" && page.titleBars !== "ready"
-                text: page.titleBars === "building" ? "Setting up the title bars for this version of Hyprland. This takes a minute or two…"
+                text: page.titleBars === "building" || page.titleBars === "settingUp" ? "Setting up the title bars. This takes a minute or two…"
                       : page.titleBars === "failed" ? "The title bars could not be set up:\n" + page.buildOutput
-                      : "The title bars are not set up for this version of Hyprland yet."
+                      : "The title bars are not set up for the installed version of Hyprland yet."
             }
 
             KButton {
