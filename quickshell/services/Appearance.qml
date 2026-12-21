@@ -21,7 +21,7 @@ Singleton {
     readonly property string scheme: Theme.value("General", "ColorScheme", "BreezeLight")
     // "r,g,b", or "" for the color scheme's own
     readonly property string accent: Theme.value("General", "AccentColor", "")
-    readonly property string font: Theme.value("General", "font", "Noto Sans,10")
+    readonly property string font: Theme.value("General", "font", "Google Sans,10")
     readonly property string fixedFont: Theme.value("General", "fixed", "Hack,10")
     readonly property string iconTheme: Theme.value("Icons", "Theme", "breeze")
     property string cursorTheme: "breeze_cursors"

@@ -159,8 +159,8 @@ if hl.plugin.hyprbars ~= nil then
     local close = c.accent
     local close_glyph = c.accent_text
 
-    local font = kde.get(g, "WM", "activeFont") or kde.get(g, "General", "font") or "Noto Sans,10"
-    local family = font:match("^([^,]+)") or "Noto Sans"
+    local font = kde.get(g, "WM", "activeFont") or kde.get(g, "General", "font") or "Google Sans,10"
+    local family = font:match("^([^,]+)") or "Google Sans"
     local weight = tonumber(font:match("^[^,]*,[^,]*,[^,]*,[^,]*,(%d+)") or "")
     -- Qt 6 weights run 100-900, Qt 5 ones 0-99 (75 = bold)
     local bold = weight and ((weight > 100 and weight >= 600) or (weight <= 100 and weight >= 63))

@@ -41,7 +41,7 @@ Options:
   --update        get the newest version (the same as installing again)
   --uninstall     remove Kirkshell (your settings and the packages stay)
   --branch NAME   install another branch of Kirkshell
-  --no-theme      leave your colors, icons and Konsole profile as they are
+  --no-theme      leave your colors, icons, font and Konsole profile as they are
   --theme         use the Kirkus theme again after --no-theme
   --yes           do not ask before installing packages or removing
 EOF
@@ -339,6 +339,7 @@ theme() {
         get_theme || return 0
     fi
     apply_theme
+    get_font && apply_font
 }
 
 # Download the Kirkus colors, icons, wallpaper, Konsole profile and font
@@ -378,6 +379,52 @@ get_theme() {
     fi
     mkdir -p "$STATE" && git -C "$tmp/kirkus" rev-parse HEAD >"$STATE/theme-installed"
     rm -rf "$tmp"
+}
+
+# Google Sans, Kirkshell's font: from Google Fonts (it is free, under the Open
+# Font License, but not an Arch package), into ~/.local/share/fonts
+GOOGLE_SANS_URL=https://raw.githubusercontent.com/google/fonts/main/ofl/googlesans
+have_google_sans() { fc-list : family 2>/dev/null | grep -c '^Google Sans\(,\|$\)' >/dev/null; }
+get_font() {
+    local dir=$DATA_HOME/fonts/google-sans name url
+    if [ -s "$dir/GoogleSans[GRAD,opsz,wght].ttf" ] || have_google_sans; then
+        return 0
+    fi
+    step "Getting the Google Sans font"
+    mkdir -p "$dir"
+    for name in 'GoogleSans[GRAD,opsz,wght].ttf' 'GoogleSans-Italic[GRAD,opsz,wght].ttf' OFL.txt; do
+        url=${name//[/%5B}; url=${url//]/%5D}; url=${url//,/%2C}
+        if ! curl -fsSL --retry 2 -o "$dir/$name.part" "$GOOGLE_SANS_URL/$url" || [ ! -s "$dir/$name.part" ]; then
+            warn "Could not download the Google Sans font; run the update later to try again."
+            return 1
+        fi
+        mv -f "$dir/$name.part" "$dir/$name"
+    done
+    fc-cache -f "$dir" >/dev/null 2>&1
+    return 0
+}
+
+# Google Sans for apps and the desktop, where the font is still KDE's
+# default (Noto Sans), keeping its size; as Kirkshell Settings > Appearance
+# sets fonts
+apply_font() {
+    local own size key
+    command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null || return 0
+    have_google_sans || return 0
+    own=$(kreadconfig6 --file kdeglobals --group General --key font)
+    case ${own%%,*} in
+        ""|"Noto Sans") ;;
+        *) return 0 ;;
+    esac
+    size=$(cut -d, -f2 <<<"$own"); [[ $size =~ ^[0-9]+(\.[0-9]+)?$ ]] || size=10
+    backup kdeglobals
+    for key in "General font" "General menuFont" "General toolBarFont" "WM activeFont"; do
+        kwriteconfig6 --file kdeglobals --group "${key% *}" --key "${key#* }" --notify -- "Google Sans,$size,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    done
+    kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont --notify -- \
+        "Google Sans,$(awk -v s="$size" 'BEGIN { s -= 2; print (s < 6 ? 6 : s) }'),-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    dbus-send --session --type=signal /KDEPlatformTheme org.kde.KDEPlatformTheme.refreshFonts 2>/dev/null
+    info "Switched the font to Google Sans. Change it any time in Kirkshell Settings > Appearance."
 }
 
 # ini_value FILE GROUP KEY: a setting from one KDE config file

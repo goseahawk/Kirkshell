@@ -86,7 +86,7 @@ Singleton {
         const conf = KConfig.qt6ctConfig(parts[2], {
             colors: colorsFile,
             icons: iconTheme(g),
-            font: KConfig.entry(g.General, "font") || "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
+            font: KConfig.entry(g.General, "font") || "Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
             fixed: KConfig.entry(g.General, "fixed") || "Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
         });
         // qt6ct reads its files again when qt6ct.conf is put in place, so

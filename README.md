@@ -155,7 +155,11 @@ instead.
 If your colors and icons are still KDE's default Breeze, the installer
 switches KDE apps to the Kirkus theme (the old settings are kept in
 `~/.local/state/kirkshell`). Colors you picked yourself are left
-alone. To skip the theme, install with
+alone. The font is Google Sans: the installer downloads it from Google
+Fonts (it is free, but not an Arch package) and uses it wherever the font is
+still KDE's default, Noto Sans; a font you picked yourself is kept. Pick
+another any time in Kirkshell Settings > Appearance. To skip the theme and
+the font, install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
 ## Keyboard shortcuts
@@ -369,6 +373,8 @@ closed. Make it again the same way and copy your changes over.
 ## If something goes wrong
 
 - The panel is gone: run `kirkshell restart`.
+- The font isn't Google Sans: run `kirkshell update` (it is downloaded then,
+  if that failed before), or pick it in Kirkshell Settings > Appearance.
 - An older app's icon is missing from the tray: run `kirkshell tray build`
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
@@ -458,7 +464,9 @@ the lid closed (with a pretend lid, monitors and login screen), the idle
 settings
 read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
 color schemes put in place the same way as Plasma's own tool does it,
-Dolphin's colors and icons in light and dark mode without Plasma, and the
+Dolphin's colors and icons in light and dark mode without Plasma,
+Google Sans downloaded and set as the font by the installer (and a font
+picked by hand kept), and the
 panel, launcher, pop-ups, lock screen, log out screen, desktop icons, drag and
 drop, the password prompt (with a pretend request), older apps' tray icons and
 Kirkshell Settings in a test session with pretend screens, touchpads, mice,

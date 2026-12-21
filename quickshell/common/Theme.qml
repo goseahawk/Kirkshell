@@ -51,8 +51,8 @@ Singleton {
 
     // Fonts: the general font from Kirkshell Settings > Appearance; DM Sans
     // for the Kirkus brand screens (lock and log out).
-    readonly property var fontParts: value("General", "font", "Noto Sans,10").split(",")
-    readonly property string fontFamily: fontParts[0] || "Noto Sans"
+    readonly property var fontParts: value("General", "font", "Google Sans,10").split(",")
+    readonly property string fontFamily: fontParts[0] || "Google Sans"
     readonly property real fontSize: Math.max(7, parseFloat(fontParts[1]) || 10)
     readonly property real smallFontSize: Math.max(7, fontSize - 1)
     readonly property string brandFont: "DM Sans"

@@ -58,7 +58,7 @@ hl.config({
             border_inactive = "rgba(" .. c.muted .. "33)",
         },
         groupbar = {
-            font_family = "Noto Sans",
+            font_family = "Google Sans",
             font_size = 10,
             height = 18,
             gradients = true,
@@ -78,7 +78,7 @@ hl.config({
         disable_splash_rendering = true,
         force_default_wallpaper = 0,
         background_color = "rgb(" .. c.view .. ")",
-        font_family = "Noto Sans",
+        font_family = "Google Sans",
     },
 
     animations = {
