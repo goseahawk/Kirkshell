@@ -65,7 +65,7 @@ function M.bool(value, default)
     return default
 end
 
--- "242,169,59" or "#f2a93b" -> "f2a93b" (nil if it cannot be read)
+-- "155,110,243" or "#9b6ef3" -> "9b6ef3" (nil if it cannot be read)
 function M.hex(value)
     if not value then return nil end
     local r, g, b = value:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)")
@@ -77,11 +77,12 @@ function M.hex(value)
     return nil
 end
 
--- Kirkus palette, used when the color scheme does not say otherwise.
+-- Kirkus palette and the accent color to start with (purple), used when the
+-- color scheme does not say otherwise.
 M.kirkus = {
     ink = "16171b",
     bone = "f3efe6",
-    marigold = "f2a93b",
+    purple = "9b6ef3",
     graphite = "2e2f34",
     window = "1f2025",
     muted = "a29e95",
@@ -93,7 +94,7 @@ function M.colors()
     local k = M.kirkus
     local accent = M.hex(M.get(g, "General", "AccentColor"))
         or M.hex(M.get(g, "Colors:Selection", "BackgroundNormal"))
-        or k.marigold
+        or k.purple
     return {
         accent = accent,
         window = M.hex(M.get(g, "Colors:Window", "BackgroundNormal")) or k.window,

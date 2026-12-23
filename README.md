@@ -102,12 +102,13 @@ instead.
 
 ## What you get
 
-- A see-through panel at the bottom with the application launcher, virtual
-  desktops (once you add more than one), your pinned and open apps with
-  window previews, the tray (your apps' icons, older apps' too, what is
-  playing, the keyboard layout and the clipboard), quick settings and the
-  clock. Drag the apps on the panel to change their order, and drag an app
-  from the launcher to the panel to pin it.
+- A see-through panel at the bottom with the application launcher (the Kirkus
+  bird, its head in your accent color), virtual desktops (once you add more
+  than one), your pinned and open apps with window previews, the tray (your
+  apps' icons, older apps' too, what is playing, the keyboard layout and the
+  clipboard), quick settings and the clock. Drag the apps on the panel to
+  change their order, and drag an app from the launcher to the panel to pin
+  it.
 - Quick settings: click the button with the network, sound and battery icons
   to turn Wi-Fi, Bluetooth, Do Not Disturb and dark mode on or off, set the
   volume and the brightness, see which screens are on, lock the screen or
@@ -171,15 +172,17 @@ instead.
   wallpaper until you choose another. Kirkus's touchpad settings carry over
   too (physical clicks ignored, tap to click).
 
-If your colors and icons are still KDE's default Breeze, the installer
-switches KDE apps to the Kirkus theme (the old settings are kept in
-`~/.local/state/kirkshell`). Colors you picked yourself are left
-alone. The font is Google Sans: the installer downloads it from Google
-Fonts (it is free, but not an Arch package) and uses it wherever the font is
-still KDE's default, Noto Sans; a font you picked yourself is kept. Pick
-another any time in Kirkshell Settings > Appearance. The lock screen's clock
-uses DM Sans, which comes the same way. To skip the theme and the fonts,
-install with
+Kirkshell starts out dark, with a purple accent color. If your colors and
+icons are still KDE's default Breeze, the installer switches KDE apps to the
+Kirkus theme too (the old settings are kept in `~/.local/state/kirkshell`). A
+color scheme or an accent color you picked yourself is left alone. (Kirkshell
+used to start out orange: if you never picked an accent color, updating
+changes it to purple, once.) The font is Google Sans: the installer downloads
+it from Google Fonts (it is free, but not an Arch package) and uses it
+wherever the font is still KDE's default, Noto Sans; a font you picked
+yourself is kept. Choose light mode, another accent color or another font any
+time in Kirkshell Settings > **Appearance**. The lock screen's clock uses DM
+Sans, which comes the same way. To skip the theme and the fonts, install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
 ## Keyboard shortcuts
@@ -252,10 +255,10 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   profile; and the low battery warning.
 - **Notifications**: do not disturb, how long pop-ups stay, which corner they
   go in, and which apps pop up.
-- **Appearance**: light or dark mode, the accent color, fonts, icons and the
-  mouse pointer. Apps use them too. **Reduce transparency** makes the panel
-  and pop-ups solid, with no blur behind them: easier to read, and easier on
-  an older computer.
+- **Appearance**: light or dark mode and the accent color (dark and purple to
+  start with), fonts, icons and the mouse pointer. Apps use them too.
+  **Reduce transparency** makes the panel and pop-ups solid, with no blur
+  behind them: easier to read, and easier on an older computer.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
   its own settings: choose one under **Device**. Changes apply straight away.
@@ -552,13 +555,16 @@ with a pretend Hyprland, lid and battery, logging out with the lid closed
 (with a pretend lid, monitors and login screen), the idle settings read by
 hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them, color
 schemes put in place the same way as Plasma's own tool does it, Dolphin's
-colors and icons in light and dark mode without Plasma, Google Sans downloaded
-and set as the font by the installer (and a font picked by hand kept), DM Sans
-downloaded for the lock screen's clock (and the installer going on without
-it), the helper for changes to the whole computer on a pretend system
-(languages, automatic login, setting up printing, passwords and new accounts)
-and for real in the test system (adding languages), the password prompt each
-of its changes asks for, the accounts read from and changed through
+colors and icons in light and dark mode without Plasma, a first session
+without Plasma (with the installer's colors and with none set), the purple
+accent color set by the installer and by an update (and one picked by hand
+kept), Google Sans downloaded and set as the font by the installer (and a font
+picked by hand kept), DM Sans downloaded for the lock screen's clock (and the
+installer going on without it), the helper for changes to the whole computer
+on a pretend system (languages, automatic login, setting up printing,
+passwords and new accounts) and for real in the test system (adding
+languages), the password prompt each of its changes asks for, the accounts
+read from and changed through
 AccountsService (a name and a picture), print jobs and test pages with CUPS
 2.4 and a pretend printer on the network, and the panel, launcher, quick
 settings, the other pop-ups, notifications, lock screen and log out screen in

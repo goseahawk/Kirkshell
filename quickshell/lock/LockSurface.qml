@@ -90,10 +90,10 @@ WlSessionLockSurface {
                 border.width: 1
                 border.color: Theme.alpha(Theme.bone, 0.12)
 
-                KIcon {
+                BirdIcon {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
-                    name: "kirkus-mark"
+                    body: Theme.bone
                     fallback: "user-identity"
                     implicitSize: 64
                 }

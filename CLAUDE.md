@@ -34,9 +34,10 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   icon of the icon theme (`line: true` for the shell's own, `TintIcon` for
   one on the accent color); the lock and log out screens, dark in light mode
   too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
-  `BirdIcon` is the Kirkus bird, light or dark to suit what it is on: the
-  theme installs only a light one, and doesn't allow copies of its artwork,
-  so the installed picture is colored as it is shown.
+  `BirdIcon` is the Kirkus bird, light or dark to suit what it is on, with
+  its head in the accent color: the theme installs only a light one with an
+  orange head, and doesn't allow copies of its artwork, so the installed
+  picture is colored as it is shown.
 - `quickshell/popups/QuickSettings.qml` opens from the panel's one status
   button (`panel/StatusButton.qml`), and its arrows open the full pop-ups,
   with a way back (`Ui.popupParent`). Notifications are in the clock's
@@ -65,6 +66,12 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   StatusNotifierItem tray. Built on the user's machine by
   `bin/kirkshell-xembed-tray` (rebuilt when the source changes) and run by
   `systemd/kirkshell-xembed-tray.service`.
+- `share/kirkshell-colors.qml`: puts a color scheme with an accent color into
+  kdeglobals for the installer, with the code Kirkshell Settings uses
+  (`quickshell/services/kconfig.js`). The default look is dark with a purple
+  accent color: the installer sets it where neither was picked. The purple is
+  in four places: `Theme.purple` (Settings uses it too), `kde.lua`,
+  `install.sh` and `bin/kirkshell`.
 - `share/kirkshell-keyboard-wake`: system-sleep hook letting USB keyboards
   wake the Mac with the lid closed.
 - `share/kirkshell-admin` (installed as `/usr/local/lib/kirkshell/kirkshell-admin`)
@@ -111,6 +118,7 @@ bash tests/idle-test.sh
 bash tests/titlebars-test.sh
 bash tests/lid-test.sh
 bash tests/admin-test.sh
+bash tests/colors-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
@@ -262,8 +270,10 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   the name out and has a fallback.
 - qt6ct gives running apps a new icon theme only 3 seconds after its file
   changes, so after a switch between light and dark the shell turns its line
-  icons white or black itself (`Theme.iconsBehind`) and draws all icons
-  again later (`Theme.iconRevision`).
+  icons white or black itself (`Theme.colorIcons`) and draws all icons
+  again later (`Theme.iconRevision`). An app started before the folder
+  `~/.config/qt6ct` is there never sees it, so `bin/kirkshell-start` makes
+  one naming the icon theme (the shell had no icons in a first session).
 - MultiEffect colorizes before it changes the brightness, so it can't paint
   an icon in a color: `TintIcon` uses the icon as a mask instead
   (`maskThresholdMin: 0.5`, `maskSpreadAtMin: 1` for soft edges).

@@ -17,8 +17,8 @@ IconImage {
     // (no blink when it is drawn again)
     backer.retainWhileLoading: true
 
-    // Just switched between light and dark, and still in the old color
-    layer.enabled: line && Theme.iconsBehind
+    // Drawn for the other mode (just switched between light and dark)
+    layer.enabled: line && Theme.colorIcons
     layer.effect: MultiEffect { brightness: Theme.dark ? 1 : -1 }
 
     source: {

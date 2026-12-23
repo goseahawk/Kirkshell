@@ -10,20 +10,24 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // Kirkus palette
+    // Kirkus palette, and the accent color to start with (install.sh,
+    // bin/kirkshell and hypr/kirkshell/kde.lua have it too)
     readonly property color ink: "#16171b"
     readonly property color bone: "#f3efe6"
-    readonly property color marigold: "#f2a93b"
     readonly property color graphite: "#2e2f34"
+    readonly property color purple: "#9b6ef3"
 
     property var scheme: ({})
 
     // Goes up when the icon theme or the colors change (Kirkshell Settings >
     // Appearance), once the shell has them, so that icons are drawn again
     property int iconRevision: 0
-    // Between a switch to light or dark and that (some seconds with qt6ct):
-    // line icons get the new color from KIcon meanwhile
+    // Between a switch to light or dark and that (some seconds with qt6ct)
     property bool iconsBehind: false
+    // Line icons get their color from KIcon then, and while no colors were
+    // ever picked: the shell is dark, but the icons suit KDE's own colors,
+    // which are light
+    readonly property bool colorIcons: iconsBehind || value("Colors:Window", "BackgroundNormal", "") === ""
 
     function redrawIcons() {
         iconRevision++;
@@ -57,9 +61,8 @@ Singleton {
     readonly property color button: schemeColor("Colors:Button", "BackgroundNormal", "#292a30")
     readonly property color text: schemeColor("Colors:Window", "ForegroundNormal", "#f3efe6")
     readonly property color textMuted: schemeColor("Colors:Window", "ForegroundInactive", "#a29e95")
-    readonly property color accent: generalAccent !== "" ? parseColor(generalAccent, marigold) : schemeColor("Colors:Selection", "BackgroundNormal", "#f2a93b")
+    readonly property color accent: generalAccent !== "" ? parseColor(generalAccent, purple) : schemeColor("Colors:Selection", "BackgroundNormal", purple)
     readonly property color accentText: schemeColor("Colors:Selection", "ForegroundNormal", "#16171b")
-    readonly property color link: schemeColor("Colors:Window", "ForegroundLink", "#f5ba60")
     readonly property color negative: schemeColor("Colors:Window", "ForegroundNegative", "#f07066")
     readonly property color positive: schemeColor("Colors:Window", "ForegroundPositive", "#78be82")
     readonly property color neutral: schemeColor("Colors:Window", "ForegroundNeutral", "#f2a93b")

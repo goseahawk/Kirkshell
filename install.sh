@@ -471,10 +471,27 @@ backup() {
     BACKED_UP="$BACKED_UP $1"
     [ -e "$CONFIG_HOME/$1" ] || return 0
     [ -n "$BACKUP" ] || BACKUP=$STATE/backup-$(date +%Y%m%d-%H%M%S)
-    mkdir -p "$BACKUP" && cp -a "$CONFIG_HOME/$1" "$BACKUP/$1"
+    # (what is in it, even if it is a link to a file elsewhere)
+    mkdir -p "$BACKUP" && cp -aL "$CONFIG_HOME/$1" "$BACKUP/$1"
 }
 
-# copy_scheme FILE: put a color scheme into kdeglobals, as System Settings > Colors does
+# The accent color to start with: purple (Kirkshell Settings > Appearance has
+# others)
+ACCENT=155,110,243
+
+# apply_colors FILE ACCENT: put a color scheme, with an accent color worked
+# into it, into kdeglobals, with the code of Kirkshell Settings > Appearance
+apply_colors() {
+    local file new=$STATE/kdeglobals
+    : >"$new" && file=$(readlink -f "$CONFIG_HOME/kdeglobals") || return 1
+    QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 timeout 20 \
+        /usr/lib/qt6/bin/qml --apptype core "$DEST/share/kirkshell-colors.qml" -- \
+        "$file" "$1" "$(sha1sum <"$1" | cut -d' ' -f1)" "$2" "$new" >/dev/null 2>&1 || return 1
+    if [ -e "$file" ]; then chmod --reference="$file" "$new"; fi
+    mv -f "$new" "$file"
+}
+
+# copy_scheme FILE: only the color scheme, if that doesn't work
 copy_scheme() {
     awk '/^\[/ { group = substr($0, 2, length($0) - 2); next }
          /=/ && group != "General" && group != "" {
@@ -486,33 +503,46 @@ copy_scheme() {
             *) kwriteconfig6 --file kdeglobals --group "$group" --key "$key" "$value" ;;
         esac
     done
-    kwriteconfig6 --file kdeglobals --group General --key ColorScheme --notify KirkusDark
 }
 
-# Switch KDE apps (and so Kirkshell) to the Kirkus colors, icons and Konsole
-# profile, but only where they are still on KDE's defaults (or on Kirkus)
+# Switch KDE apps (and so Kirkshell) to the Kirkus colors (dark, with a purple
+# accent color), icons and Konsole profile, but only where they are still on
+# KDE's defaults (or on Kirkus)
 apply_theme() {
-    local scheme="" f own changed=""
+    local scheme="" f own accent recolor=1 changed=""
     command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null || return 0
     for f in "$DATA_HOME/color-schemes/KirkusDark.colors" /usr/share/color-schemes/KirkusDark.colors; do
         if [ -f "$f" ]; then scheme=$f; break; fi
     done
     [ -n "$scheme" ] || return 0
+    mkdir -p "$STATE" "$CONFIG_HOME"
 
     own=$(ini_value "$CONFIG_HOME/kdeglobals" General ColorScheme)
     [ -n "$own" ] || own=$(ini_value "$CONFIG_HOME/kdedefaults/kdeglobals" General ColorScheme)
     [ -n "$own" ] || own=$(ini_value /etc/xdg/kdeglobals General ColorScheme)
+    accent=$(kreadconfig6 --file kdeglobals --group General --key AccentColor)
     case ${own:-Breeze} in
-        KirkusDark) ;;
-        Breeze|BreezeLight|BreezeClassic|BreezeDark)
-            backup kdeglobals
-            copy_scheme "$scheme"
-            changed="colors" ;;
+        KirkusDark)
+            # only the accent color, if none was ever picked (looked at once:
+            # after that, having none is a choice too)
+            if [ -n "$accent" ] || [ -e "$STATE/accent-set" ]; then recolor=""; fi ;;
+        Breeze|BreezeLight|BreezeClassic|BreezeDark) ;;
         *)
             # a color scheme picked by hand: leave the whole look alone
-            [ "$ACTION" = update ] || info "Kept your color scheme ($own). Kirkus Dark is in Kirkshell Settings > Appearance."
+            touch "$STATE/accent-set"
+            [ "$ACTION" = update ] || [ "$own" = KirkusLight ] ||
+                info "Kept your color scheme ($own). For Kirkshell's colors, pick Light or Dark in Kirkshell Settings > Appearance."
             return 0 ;;
     esac
+    if [ -n "$recolor" ]; then
+        backup kdeglobals
+        apply_colors "$scheme" "${accent:-$ACCENT}" || copy_scheme "$scheme"
+        # (last, so that apps are told)
+        kwriteconfig6 --file kdeglobals --group General --key ColorScheme --notify KirkusDark
+        kwriteconfig6 --file kdeglobals --group General --key AccentColor --notify "${accent:-$ACCENT}"
+        if [ "$own" = KirkusDark ]; then changed="accent"; else changed="colors"; fi
+    fi
+    touch "$STATE/accent-set"
 
     case $(kreadconfig6 --file kdeglobals --group Icons --key Theme) in
         ""|breeze|breeze-dark)
@@ -538,7 +568,11 @@ apply_theme() {
         for f in 0 1 2 3 4 5; do
             dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$f" 2>/dev/null
         done
-        info "Switched KDE apps to the Kirkus theme. Change it any time in Kirkshell Settings > Appearance."
+        if [ "$changed" = accent ]; then
+            info "The accent color is purple now, Kirkshell's default. Pick another any time in Kirkshell Settings > Appearance."
+        else
+            info "Switched KDE apps to the Kirkus theme. Change it any time in Kirkshell Settings > Appearance."
+        fi
         [ -n "$BACKUP" ] && info "Your earlier settings are kept in $BACKUP"
     fi
     return 0
@@ -596,7 +630,7 @@ uninstall() {
         fi
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
-    rm -f "$STATE/theme-installed" "$STATE/no-theme"
+    rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/kdeglobals"
     # the window title bars, what they were built from, and the tray part
     rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins" "$STATE/xembed-tray"
     echo

@@ -14,15 +14,11 @@ SettingsPage {
 
     onShown: Appearance.load()
 
-    // Accent colors to pick from: Kirkus marigold first
-    readonly property var accents: ["#f2a93b", "#e9643a", "#e5484d", "#e93a9a", "#9b6ef3",
-                                    "#3d8fe9", "#12a594", "#46a758", "#8b8d98"]
-    readonly property string accentHex: {
-        const c = Appearance.accent.split(",").map(Number);
-        if (c.length < 3 || c.some(isNaN)) return "";
-        const h = v => ("0" + Math.max(0, Math.min(255, v)).toString(16)).slice(-2);
-        return "#" + h(c[0]) + h(c[1]) + h(c[2]);
-    }
+    // Accent colors to pick from: the default first
+    readonly property var accents: [String(Theme.purple), "#3d8fe9", "#12a594", "#46a758", "#f2a93b",
+                                    "#e9643a", "#e5484d", "#e93a9a", "#8b8d98"]
+    // The one in use
+    readonly property string accent: String(Theme.accent)
 
     function withCurrent(list, current) {
         const l = list.slice();
@@ -68,7 +64,7 @@ SettingsPage {
 
                         required property var modelData
                         readonly property var p: modelData.scheme.preview
-                        readonly property bool current: modelData.dark === Appearance.dark
+                        readonly property bool current: modelData.dark === Theme.dark
 
                         width: 146
                         height: 112
@@ -124,7 +120,8 @@ SettingsPage {
                                             width: card.width - 32
                                             height: 9
                                             radius: 4
-                                            color: index !== 1 ? "transparent" : Appearance.accent !== "" ? Theme.accent : card.p.selection
+                                            color: index !== 1 ? "transparent"
+                                                 : Theme.parseColor(Appearance.modeAccent(card.modelData.scheme.id), card.p.selection)
 
                                             Rectangle {
                                                 x: 4
@@ -155,7 +152,8 @@ SettingsPage {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: if (!card.current) Appearance.setMode(card.modelData.dark)
+                            // (the marked one too, if the colors are from elsewhere)
+                            onClicked: if (Appearance.pickedScheme !== card.modelData.scheme.id) Appearance.setMode(card.modelData.dark)
                         }
                     }
                 }
@@ -171,24 +169,27 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 8
 
-                // the color scheme's own
-                Swatch {
-                    swatch: Appearance.schemeAccent || Theme.accent
-                    selected: Appearance.accent === ""
-                    tooltip: "The default"
-                    own: true
-                    onPicked: Appearance.setAccent("")
-                }
-
                 Repeater {
                     model: page.accents
 
                     Swatch {
                         required property string modelData
+                        required property int index
                         swatch: modelData
-                        selected: page.accentHex.toLowerCase() === modelData.toLowerCase()
+                        selected: page.accent === modelData
+                        tooltip: index === 0 ? "The default" : ""
                         onPicked: Appearance.setAccent(modelData)
                     }
+                }
+
+                // the color scheme's own, if it isn't one of these
+                Swatch {
+                    visible: Appearance.schemeAccent !== "" && !page.accents.includes(Appearance.schemeAccent.toLowerCase())
+                    swatch: Appearance.schemeAccent || Theme.accent
+                    selected: Appearance.accent === "" && page.accent === swatch.toLowerCase()
+                    tooltip: "The color scheme's own"
+                    own: true
+                    onPicked: Appearance.setAccent("")
                 }
 
                 // one of your own: #rrggbb
@@ -197,7 +198,7 @@ SettingsPage {
                     width: 110
                     height: 32
                     placeholder: "#rrggbb"
-                    text: page.accentHex !== "" && !page.accents.includes(page.accentHex.toLowerCase()) ? page.accentHex : ""
+                    text: Appearance.accent !== "" && !page.accents.includes(page.accent) ? page.accent : ""
                     onKeyPressed: invalid = false
                     onAccepted: {
                         // #rrggbb or #rgb, with or without the #

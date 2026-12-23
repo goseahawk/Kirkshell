@@ -16,12 +16,23 @@ export KDE_SESSION_VERSION=6
 export KDE_APPLICATIONS_AS_SCOPE=1
 # Kirkshell's app menu, for "Open with" in KDE apps
 export XDG_MENU_PREFIX=kirkshell-
+
+read_kde() { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
+
 # The look of Qt apps: Plasma's part for them when it's installed, else
 # qt6ct, which Kirkshell sets up (Kirkshell Settings > Appearance)
 if [ -e /usr/lib/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so ]; then
     export QT_QPA_PLATFORMTHEME=kde
 else
     export QT_QPA_PLATFORMTHEME=qt6ct
+    # The shell writes qt6ct's settings, but the first time that is too late
+    # for its own icons: name the icon theme before it starts
+    qt6ct=${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct
+    if [ ! -e "$qt6ct/qt6ct.conf" ]; then
+        icons=$(read_kde kdeglobals Icons Theme)
+        mkdir -p "$qt6ct" && printf '[Appearance]\nicon_theme=%s\n' "${icons:-breeze}" >"$qt6ct/qt6ct.conf"
+    fi
+    unset qt6ct icons
 fi
 export QT_QPA_PLATFORM="wayland;xcb"
 export QT_AUTO_SCREEN_SCALE_FACTOR=0
@@ -32,7 +43,6 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 
 # Mouse pointer from Kirkshell Settings > Appearance (kept in kcminputrc,
 # where Plasma keeps it too)
-read_kde() { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
 XCURSOR_THEME=$(read_kde kcminputrc Mouse cursorTheme)
 XCURSOR_SIZE=$(read_kde kcminputrc Mouse cursorSize)
 export XCURSOR_THEME=${XCURSOR_THEME:-breeze_cursors}

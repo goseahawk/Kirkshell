@@ -18,7 +18,13 @@ Singleton {
 
     // ---- What is set now (Theme reads kdeglobals)
 
-    readonly property string scheme: Theme.value("General", "ColorScheme", "BreezeLight")
+    // The color scheme that was picked, or "" if none ever was (the shell is
+    // dark and purple then)
+    readonly property string pickedScheme: Theme.value("General", "ColorScheme", "")
+    readonly property string scheme: {
+        const s = Theme.dark ? darkScheme : lightScheme;
+        return pickedScheme || (s ? s.id : "");
+    }
     // "r,g,b", or "" for the color scheme's own
     readonly property string accent: Theme.value("General", "AccentColor", "")
     readonly property string font: Theme.value("General", "font", "Google Sans,10")
@@ -44,19 +50,21 @@ Singleton {
     }
     readonly property var lightScheme: firstScheme(["KirkusLight", "BreezeLight", "BreezeClassic"])
     readonly property var darkScheme: firstScheme(["KirkusDark", "BreezeDark"])
-    // Whether the colors now are dark (by the window color, for any scheme)
-    readonly property bool dark: {
-        const s = schemes.find(x => x.id === scheme);
-        if (!s) return /dark/i.test(scheme);
-        const h = s.preview.window.replace("#", "");
-        const v = i => parseInt(h.substr(i, 2), 16);
-        return 0.299 * v(0) + 0.587 * v(2) + 0.114 * v(4) < 128;
-    }
 
     function setMode(dark) {
         const s = dark ? darkScheme : lightScheme;
-        if (s) setScheme(s.id);
+        if (s) applyColors(s.id, modeAccent(s.id));
         else failed(dark ? "No dark colors were found." : "No light colors were found.");
+    }
+
+    // The accent color light or dark mode (the color scheme with this id)
+    // comes with: the one chosen, or Kirkshell's purple if there was no color
+    // scheme yet and when changing to Kirkus from another one. "" is the
+    // color scheme's own.
+    function modeAccent(id) {
+        const kirkus = /^Kirkus/;
+        const change = pickedScheme === "" || (kirkus.test(id) && !kirkus.test(pickedScheme));
+        return accent === "" && change ? KConfig.colorText(KConfig.color(String(Theme.purple))) : accent;
     }
 
     // ---- What there is to choose from (call load() first)
@@ -218,17 +226,14 @@ Singleton {
         'else dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange "int32:$1" int32:0 2>/dev/null; fi; ' +
         'if [ "$2" = reload ]; then hyprctl reload >/dev/null 2>&1; fi; true'
 
-    // The color scheme with this id, keeping the accent color
-    function setScheme(id) {
-        applyColors(id, accent);
-    }
-
     // c: "r,g,b" or "#rrggbb", or "" for the color scheme's own
     function setAccent(c) {
         const parsed = c ? KConfig.color(c) : null;
         applyColors(scheme, parsed ? KConfig.colorText(parsed) : "");
     }
 
+    // The color scheme with this id, with an accent color ("r,g,b", or "" for
+    // the scheme's own)
     function applyColors(id, accentText) {
         const s = schemes.find(x => x.id === id);
         if (!s) {

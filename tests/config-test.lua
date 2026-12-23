@@ -332,6 +332,7 @@ os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 -- outline round windows; no blur with Reduce transparency, and the outline in
 -- the accent color when asked for
 load_config({})
+check(require("kirkshell.kde").colors().accent == "9b6ef3", "purple is the accent color to start with")
 local accent_color = "rgb(" .. require("kirkshell.kde").colors().accent .. ")"
 check(config_value("decoration.rounding") == 12, "round corners")
 check(config_value("decoration.blur.enabled") == true, "blur behind the panel and pop-ups")

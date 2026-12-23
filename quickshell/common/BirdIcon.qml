@@ -1,21 +1,30 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 
-// The Kirkus bird, in the color of text (its head keeps its own). The
-// theme's picture is the light one, for dark backgrounds: it would hardly
-// show on a light panel.
+// The Kirkus bird, with its head in the accent color. The theme's picture has
+// an orange head and is light, for dark backgrounds (it would hardly show on
+// a light panel), so it is colored as it is shown.
 KIcon {
     id: root
 
-    // The picture itself: from the theme Kirkshell downloaded, or the one of
-    // a Kirkus computer. It marks what is in the color of text as KDE's icons
-    // do, with a style.
-    readonly property string picture: own.text() || shared.text()
+    property color body: Theme.text
+    property color head: Theme.accent
 
-    name: picture === "" ? "kirkus-mark"
-        : "data:image/svg+xml," + encodeURIComponent(picture.replace(/(\.ColorScheme-Text\s*\{\s*color:\s*)[^;}]+/, "$1" + Theme.text))
+    // The picture itself: from the theme Kirkshell downloaded, or the one of
+    // a Kirkus computer. A style says its body is in the color of text, as in
+    // KDE's icons; its head is the path with a color of its own.
+    readonly property string drawing: own.text() || shared.text()
+
+    name: drawing === "" ? "kirkus-mark"
+        : "data:image/svg+xml," + encodeURIComponent(
+              drawing.replace(/(\.ColorScheme-Text\s*\{\s*color:\s*)[^;}]+/, "$1" + body)
+                     .replace(/(<path\b[^>]*\sfill=")[^"]+/g, "$1" + head))
+    // Without the theme: a line icon, white or black to suit the place too
     fallback: "start-here-kde"
+    layer.enabled: drawing === ""
+    layer.effect: MultiEffect { brightness: root.body.hslLightness > 0.5 ? 1 : -1 }
 
     FileView {
         id: own
