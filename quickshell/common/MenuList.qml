@@ -82,7 +82,7 @@ Item {
                 readonly property bool usable: !isSeparator && !isHeader && modelData.enabled !== false
 
                 Layout.fillWidth: true
-                implicitHeight: isSeparator ? 9 : isHeader ? 28 : 32
+                implicitHeight: isSeparator ? 9 : isHeader ? 28 : 34
 
                 Rectangle {
                     visible: entry.isSeparator
@@ -103,9 +103,9 @@ Item {
                 RowLayout {
                     visible: !entry.isSeparator
                     anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 10
 
                     KIcon {
                         name: entry.modelData.icon || ""
@@ -127,6 +127,7 @@ Item {
                     KIcon {
                         visible: entry.modelData.checked === true
                         name: "checkmark"
+                        line: true
                         fallback: "dialog-ok"
                         implicitSize: 16
                     }
@@ -135,6 +136,7 @@ Item {
                     KIcon {
                         visible: !!entry.modelData.submenu
                         name: "go-next"
+                        line: true
                         implicitSize: 16
                     }
                 }

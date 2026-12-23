@@ -130,6 +130,7 @@ Scope {
 
             Frame {
                 anchors.fill: parent
+                radius: Theme.hugeRadius
             }
 
             ColumnLayout {

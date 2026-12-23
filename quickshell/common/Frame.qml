@@ -1,12 +1,13 @@
 import QtQuick
 
-// Background of pop-ups and dialogs: the window color with a thin border
-// and a soft shadow, like Plasma's Breeze pop-ups.
+// Background of pop-ups, menus and dialogs: rounded, with a thin outline
+// and a soft shadow. Pop-ups pass Theme.glassSurface, which is see-through
+// (with Hyprland's blur behind it) unless Reduce transparency is on.
 Item {
     id: root
 
     property real radius: Theme.bigRadius
-    property color color: Theme.window
+    property color color: Theme.surface
     property bool shadow: true
 
     Shadow {
@@ -20,6 +21,6 @@ Item {
         radius: root.radius
         color: root.color
         border.width: 1
-        border.color: Theme.alpha(Theme.text, Theme.dark ? 0.12 : 0.18)
+        border.color: Theme.edge
     }
 }

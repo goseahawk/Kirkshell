@@ -25,26 +25,29 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: column.implicitHeight + 56
+        contentHeight: column.implicitHeight + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
         ColumnLayout {
             id: column
-            x: 32
-            y: 24
-            width: flick.width - 64
+            // (not too wide on a big window)
+            width: Math.min(flick.width - 64, 840)
+            x: Math.round((flick.width - width) / 2)
+            y: 26
             spacing: 4
 
             KText {
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
                 text: page.title
-                font.pointSize: Theme.fontSize + 6
+                font.pointSize: Theme.titleFontSize
                 font.weight: Font.DemiBold
             }
 
             KText {
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
                 visible: page.description !== ""
                 text: page.description
                 color: Theme.textMuted
@@ -55,8 +58,8 @@ Item {
             ColumnLayout {
                 id: body
                 Layout.fillWidth: true
-                Layout.topMargin: 14
-                spacing: 18
+                Layout.topMargin: 16
+                spacing: 16
             }
         }
     }

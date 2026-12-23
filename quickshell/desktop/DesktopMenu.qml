@@ -15,7 +15,8 @@ PanelWindow {
     property real menuX: 0
     property real menuY: 0
     property bool shown: false
-    readonly property int pad: 12
+    // (room for the shadow)
+    readonly property int pad: 18
 
     function open(builder, x, y) {
         build = builder;
@@ -75,8 +76,8 @@ PanelWindow {
         y: root.pad
         width: list.implicitWidth
         height: list.implicitHeight
-        radius: Theme.radius + 2
-        color: Theme.alpha(Theme.window, 0.98)
+        radius: Theme.bigRadius
+        color: Theme.glassSurface
     }
 
     MenuList {

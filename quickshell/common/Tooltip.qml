@@ -15,8 +15,8 @@ PopupWindow {
     anchor.gravity: Edges.Top
     visible: show && text !== "" && delay.done
     color: "transparent"
-    implicitWidth: Math.min(420, Math.max(title.implicitWidth, sub.implicitWidth) + 20)
-    implicitHeight: col.implicitHeight + 12
+    implicitWidth: Math.min(420, Math.max(title.implicitWidth, sub.implicitWidth) + 24)
+    implicitHeight: col.implicitHeight + 14
 
     onShowChanged: {
         if (show) delay.restart();
@@ -35,7 +35,7 @@ PopupWindow {
         radius: Theme.radius
         color: Theme.tooltip
         border.width: 1
-        border.color: Theme.alpha(Theme.text, 0.15)
+        border.color: Theme.edge
 
         Column {
             id: col

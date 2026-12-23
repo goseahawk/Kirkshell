@@ -28,31 +28,21 @@ SettingsPage {
     }
 
     // ---- No printing system yet
-    ColumnLayout {
+    Card {
         visible: Printers.loaded && !Printers.running
-        spacing: 8
 
-        KText {
-            Layout.fillWidth: true
-            text: Printers.installed ? "The printing system is turned off." : "Printing isn't set up on this computer yet."
-            font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-            elide: Text.ElideNone
-        }
-        Note {
-            text: (Printers.installed ? "Turning it on" : "Setting it up installs the printing system (CUPS) and turns it on, which")
+        SettingRow {
+            title: Printers.installed ? "The printing system is turned off" : "Printing isn't set up on this computer yet"
+            note: Printers.busy ? "Setting up printing… (this takes a moment)"
+                : (Printers.installed ? "Turning it on" : "Setting it up installs the printing system (CUPS) and turns it on, which")
                   + " asks for an administrator's password. Printers on your network and USB printers are then found by themselves."
-        }
-        KButton {
-            text: Printers.installed ? "Turn On Printing" : "Set Up Printing"
-            icon: "preferences-devices-printer"
-            primary: true
-            enabled: !Printers.busy
-            onClicked: Printers.setUp()
-        }
-        Note {
-            visible: Printers.busy
-            text: "Setting up printing… (this takes a moment)"
+
+            KButton {
+                text: Printers.installed ? "Turn On Printing" : "Set Up Printing"
+                primary: true
+                enabled: !Printers.busy
+                onClicked: Printers.setUp()
+            }
         }
     }
 
@@ -138,6 +128,7 @@ SettingsPage {
 
                             KIcon {
                                 name: row.open ? "arrow-up" : "arrow-down"
+                                line: true
                                 implicitSize: 16
                                 opacity: 0.6
                             }
@@ -220,6 +211,7 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: Printers.error !== ""
         text: Printers.error
         color: Theme.negative
@@ -253,6 +245,7 @@ SettingsPage {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: "document-print"
+                        line: true
                         fallback: "printer"
                         implicitSize: 22
                     }

@@ -39,8 +39,8 @@ Item {
         id: frame
         width: list_.implicitWidth
         height: list_.implicitHeight
-        radius: Theme.radius + 2
-        color: Theme.window
+        radius: Theme.cardRadius
+        color: Theme.card
 
         MenuList {
             id: list_

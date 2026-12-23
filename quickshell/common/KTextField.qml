@@ -1,6 +1,7 @@
 import QtQuick
 
-// A one-line text box
+// A one-line text box: a soft filled shape, outlined in the accent color
+// while you type in it
 Rectangle {
     id: root
 
@@ -18,11 +19,12 @@ Rectangle {
     signal keyPressed(var event)
 
     implicitWidth: 240
-    implicitHeight: 34
+    implicitHeight: 36
     radius: Theme.radius
-    color: Theme.view
-    border.width: 1
-    border.color: invalid ? Theme.negative : input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.18)
+    // (see-through, so it shows on cards and pop-ups alike)
+    color: Theme.alpha(Theme.text, Theme.dark ? 0.07 : 0.065)
+    border.width: invalid || input.activeFocus ? 2 : 0
+    border.color: invalid ? Theme.negative : Theme.accent
 
     function forceFocus() {
         input.forceActiveFocus();
@@ -31,9 +33,10 @@ Rectangle {
     KIcon {
         id: leading
         anchors.left: parent.left
-        anchors.leftMargin: 9
+        anchors.leftMargin: 11
         anchors.verticalCenter: parent.verticalCenter
         name: root.icon
+        line: true
         implicitSize: 16
         visible: root.icon !== ""
     }
@@ -41,11 +44,11 @@ Rectangle {
     TextInput {
         id: input
         anchors.left: leading.visible ? leading.right : parent.left
-        anchors.leftMargin: leading.visible ? 7 : 10
+        anchors.leftMargin: leading.visible ? 8 : 12
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.viewText
+        color: Theme.text
         selectionColor: Theme.accent
         selectedTextColor: Theme.accentText
         font.family: Theme.fontFamily

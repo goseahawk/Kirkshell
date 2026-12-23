@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.common
 import qs.services
 
-// Volume and brightness display at the bottom of the screen, like
-// Plasma's on-screen display
+// The volume or brightness, shown for a moment at the bottom of the screen
+// as it changes
 PanelWindow {
     id: root
 
@@ -20,18 +20,19 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors.bottom: true
-    margins.bottom: 40
-    implicitWidth: 360
-    implicitHeight: 76
+    margins.bottom: 32
+    implicitWidth: 376
+    implicitHeight: 92
 
     // Clicks go through to what is below
     mask: Region {}
 
     Frame {
         anchors.fill: parent
-        anchors.margins: 10
+        // (room for the shadow)
+        anchors.margins: 18
         radius: height / 2
-        color: Theme.alpha(Theme.window, 0.96)
+        color: Theme.glassSurface
 
         RowLayout {
             anchors.fill: parent
@@ -41,6 +42,7 @@ PanelWindow {
 
             KIcon {
                 name: Osd.icon
+                line: true
                 implicitSize: 24
             }
 

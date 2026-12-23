@@ -5,9 +5,10 @@ import Quickshell.Wayland
 import qs.common
 import qs.services
 
-// The log out screen (Ctrl+Alt+Del, the power button, or Leave in the
-// launcher), like Plasma's: pick an action, or wait 30 seconds for the
-// highlighted one. Apps are asked to close first.
+// The log out screen (Ctrl+Alt+Del, the power button, or Power in the
+// launcher): big tiles over the blurred desktop. Pick one, or wait 30
+// seconds for the one in the accent color. Apps are asked to close first.
+// Light words on dark, in light mode too.
 PanelWindow {
     id: root
 
@@ -15,6 +16,7 @@ PanelWindow {
     readonly property bool main: Ui.logoutScreen === null ? modelData === Quickshell.screens[0] : modelData === Ui.logoutScreen
     property int countdown: 30
     property string selected: Session.logoutDefault
+    readonly property color dimmed: "#d9d4cb"
 
     screen: modelData
     visible: Ui.logoutVisible && !Session.locked
@@ -32,10 +34,10 @@ PanelWindow {
     }
 
     readonly property var actions: [
-        { key: "suspend", text: "Sleep", icon: "system-suspend" },
-        { key: "reboot", text: "Restart", icon: "system-reboot" },
-        { key: "shutdown", text: "Shut Down", icon: "system-shutdown" },
-        { key: "logout", text: "Log Out", icon: "system-log-out" }
+        { key: "suspend", text: "Sleep", icon: "sleep" },
+        { key: "reboot", text: "Restart", icon: "restart" },
+        { key: "shutdown", text: "Shut Down", icon: "shutdown" },
+        { key: "logout", text: "Log Out", icon: "logout" }
     ]
 
     function run(key) {
@@ -72,10 +74,10 @@ PanelWindow {
         }
     }
 
+    // (Hyprland blurs what is behind)
     Rectangle {
-        id: dim
         anchors.fill: parent
-        color: Theme.alpha(Theme.ink, 0.78)
+        color: Theme.alpha(Theme.ink, Theme.glass ? 0.7 : 1)
         opacity: root.visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.longAnim } }
 
@@ -95,8 +97,13 @@ PanelWindow {
         Keys.onLeftPressed: move(-1)
         Keys.onRightPressed: move(1)
         Keys.onTabPressed: move(1)
-        Keys.onReturnPressed: root.run(root.selected)
-        Keys.onEnterPressed: root.run(root.selected)
+        Keys.onBacktabPressed: move(-1)
+        Keys.onReturnPressed: go()
+        Keys.onEnterPressed: go()
+
+        function go() {
+            if (!Session.closingApps) root.run(root.selected);
+        }
 
         function move(step) {
             if (Session.closingApps) return;
@@ -106,72 +113,65 @@ PanelWindow {
             root.countdown = 30;
         }
 
+        // The choices
         ColumnLayout {
+            visible: !Session.closingApps
             anchors.centerIn: parent
-            spacing: 28
+            anchors.verticalCenterOffset: -20
+            spacing: 0
 
-            // The choices
             Row {
-                visible: !Session.closingApps
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 28
+                spacing: 24
 
                 Repeater {
                     model: root.actions
 
-                    Item {
-                        id: choice
+                    Rectangle {
+                        id: tile
                         required property var modelData
-                        readonly property bool isSelected: root.selected === modelData.key
-                        width: 110
-                        height: 130
+                        readonly property bool chosen: root.selected === modelData.key
+                        width: 168
+                        height: 168
+                        radius: 36
+                        color: chosen ? Theme.alpha(Theme.accent, tileMouse.pressed ? 0.5 : tileMouse.containsMouse ? 0.42 : 0.32)
+                                      : Theme.alpha(Theme.bone, tileMouse.pressed ? 0.2 : tileMouse.containsMouse ? 0.14 : 0.08)
+                        border.width: 2
+                        border.color: chosen ? Theme.accent : Theme.alpha(Theme.bone, 0.1)
+                        Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 
-                        Rectangle {
-                            id: circle
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 84
-                            height: 84
-                            radius: 42
-                            color: choiceMouse.pressed ? Theme.alpha(Theme.bone, 0.22)
-                                 : choiceMouse.containsMouse || choice.isSelected ? Theme.alpha(Theme.bone, 0.14)
-                                 : Theme.alpha(Theme.bone, 0.06)
-                            border.width: choice.isSelected ? 2 : 1
-                            border.color: choice.isSelected ? Theme.marigold : Theme.alpha(Theme.bone, 0.15)
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 16
 
-                            KIcon {
-                                anchors.centerIn: parent
-                                name: choice.modelData.icon
-                                implicitSize: 40
+                            LineIcon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                name: tile.modelData.icon
+                                size: 44
+                                thickness: 1.7
+                            }
+                            Words {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: tile.modelData.text
+                                font.weight: Font.Medium
                             }
                         }
 
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.top: circle.bottom
-                            anchors.topMargin: 12
-                            text: choice.modelData.text
-                            color: Theme.bone
-                            font.family: Theme.brandFont
-                            font.pixelSize: 15
-                        }
-
                         MouseArea {
-                            id: choiceMouse
+                            id: tileMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             onContainsMouseChanged: if (containsMouse) root.countdown = 30
-                            onClicked: root.run(choice.modelData.key)
+                            onClicked: root.run(tile.modelData.key)
                         }
                     }
                 }
             }
 
-            Text {
-                visible: !Session.closingApps
+            Words {
                 Layout.alignment: Qt.AlignHCenter
-                color: "#a29e95"
-                font.family: Theme.brandFont
-                font.pixelSize: 14
+                Layout.topMargin: 40
+                color: root.dimmed
                 text: {
                     const n = root.countdown;
                     const s = n === 1 ? " second" : " seconds";
@@ -182,55 +182,142 @@ PanelWindow {
                 }
             }
 
-            // Waiting for apps to close (they may be asking to save)
-            ColumnLayout {
-                visible: Session.closingApps
+            BigButton {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 10
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "Waiting for apps to close…"
-                    color: Theme.bone
-                    font.family: Theme.brandFont
-                    font.pixelSize: 18
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.maximumWidth: 520
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    text: Session.remaining.map(t => Tasks.titleOf(t) || Tasks.appIdOf(t)).slice(0, 6).join("\n")
-                    color: "#a29e95"
-                    font.family: Theme.brandFont
-                    font.pixelSize: 14
-                }
-
-                RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 10
-                    spacing: 10
-
-                    KButton {
-                        text: "Cancel"
-                        onClicked: root.cancel()
-                    }
-                    KButton {
-                        primary: true
-                        text: Session.pending === "reboot" ? "Restart Anyway"
-                            : Session.pending === "shutdown" ? "Shut Down Anyway" : "Log Out Anyway"
-                        onClicked: Session.finish()
-                    }
-                }
-            }
-
-            KButton {
-                visible: !Session.closingApps
-                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 20
                 text: "Cancel"
                 onClicked: root.cancel()
             }
+        }
+
+        // Waiting for apps to close (they may be asking to save)
+        ColumnLayout {
+            visible: Session.closingApps
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -20
+            spacing: 0
+
+            Words {
+                Layout.alignment: Qt.AlignHCenter
+                text: "Waiting for apps to close…"
+                font.pixelSize: 24
+                font.weight: Font.Medium
+            }
+            Words {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 6
+                text: "An app may be asking you to save. Cancel to go back to it."
+                color: root.dimmed
+                font.pixelSize: 16
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 28
+                implicitWidth: 480
+                implicitHeight: apps.implicitHeight + 16
+                radius: 24
+                color: Theme.alpha(Theme.bone, 0.08)
+
+                Column {
+                    id: apps
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 8
+
+                    Repeater {
+                        model: Session.remaining.slice(0, 6)
+
+                        Item {
+                            id: app
+                            required property var modelData
+                            readonly property var entry: Tasks.entryOf(modelData)
+                            width: apps.width
+                            height: 44
+
+                            KIcon {
+                                id: appIcon
+                                x: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: app.entry ? app.entry.icon : Tasks.appIdOf(app.modelData)
+                                fallback: "application-x-executable"
+                                implicitSize: 26
+                            }
+                            Words {
+                                anchors.left: appIcon.right
+                                anchors.leftMargin: 14
+                                anchors.right: parent.right
+                                anchors.rightMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Tasks.titleOf(app.modelData) || Tasks.appIdOf(app.modelData)
+                                font.pixelSize: 16
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    Words {
+                        visible: Session.remaining.length > 6
+                        x: 54
+                        height: 36
+                        verticalAlignment: Text.AlignVCenter
+                        text: "and " + (Session.remaining.length - 6) + " more"
+                        color: root.dimmed
+                        font.pixelSize: 16
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 32
+                spacing: 12
+
+                BigButton {
+                    text: "Cancel"
+                    onClicked: root.cancel()
+                }
+                BigButton {
+                    strong: true
+                    text: Session.pending === "reboot" ? "Restart Anyway"
+                        : Session.pending === "shutdown" ? "Shut Down Anyway" : "Log Out Anyway"
+                    onClicked: Session.finish()
+                }
+            }
+        }
+    }
+
+    component Words: Text {
+        color: Theme.bone
+        font.family: Theme.fontFamily
+        font.pixelSize: 19
+    }
+
+    component BigButton: Rectangle {
+        id: big
+        property alias text: label.text
+        property bool strong: false
+        signal clicked
+
+        implicitWidth: label.implicitWidth + 60
+        implicitHeight: 48
+        radius: 24
+        color: strong ? (bigMouse.pressed ? Qt.darker(Theme.accent, 1.15) : bigMouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
+                      : Theme.alpha(Theme.bone, bigMouse.pressed ? 0.24 : bigMouse.containsMouse ? 0.18 : 0.12)
+        Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
+
+        Words {
+            id: label
+            anchors.centerIn: parent
+            color: big.strong ? Theme.accentText : Theme.bone
+            font.pixelSize: 17
+            font.weight: Font.Medium
+        }
+        MouseArea {
+            id: bigMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: big.clicked()
         }
     }
 }

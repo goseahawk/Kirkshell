@@ -502,28 +502,41 @@ Item {
     // ------------------------------------------------------------ the page
 
     ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 32
-        anchors.rightMargin: 32
-        anchors.topMargin: 24
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 26
         anchors.bottomMargin: 18
-        spacing: 12
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - 64, 840)
+        spacing: 14
 
-        KText {
+        ColumnLayout {
             Layout.fillWidth: true
-            text: "Displays"
-            font.pointSize: Theme.fontSize + 6
-            font.weight: Font.DemiBold
+            Layout.leftMargin: 4
+            spacing: 4
+
+            KText {
+                Layout.fillWidth: true
+                text: "Displays"
+                font.pointSize: Theme.titleFontSize
+                font.weight: Font.DemiBold
+            }
+            KText {
+                Layout.fillWidth: true
+                text: page.arrangement.length > 1 ? "Drag the screens to arrange them. Click one to change it."
+                                                  : "Resolution, scale and which screens are on."
+                color: Theme.textMuted
+            }
         }
 
         // The screens, arranged
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 220
-            radius: Theme.bigRadius
-            color: Theme.viewAlt
+            Layout.preferredHeight: 210
+            radius: Theme.cardRadius
+            color: Theme.window
             border.width: 1
-            border.color: Theme.line
+            border.color: Theme.edge
 
             Arrangement {
                 anchors.fill: parent
@@ -531,16 +544,6 @@ Item {
                 selected: page.selected
                 onPicked: key => page.selected = key
                 onDropped: (key, x, y) => page.dropped(key, x, y)
-            }
-
-            KText {
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                anchors.margins: 10
-                visible: page.arrangement.length > 1
-                text: "Drag the screens to arrange them"
-                color: Theme.textMuted
-                font.pointSize: Theme.smallFontSize
             }
 
             KText {
@@ -562,7 +565,7 @@ Item {
 
             ColumnLayout {
                 id: inner
-                width: flick.width - 10
+                width: flick.width
                 spacing: 12
 
                 // All connected screens, on or off: pick one to change it
@@ -589,70 +592,39 @@ Item {
                 }
 
                 // The chosen screen's settings
-                Form {
+                Card {
                     visible: page.sel !== null
 
-                    Item { implicitWidth: 1 }
-                    Column {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        KText {
-                            width: parent.width
-                            text: page.selected === "" ? "" : page.labelFor(page.selected)
-                            font.pointSize: Theme.fontSize + 2
-                            font.weight: Font.DemiBold
+                    SwitchRow {
+                        title: page.selected === "" ? "" : page.labelFor(page.selected)
+                        note: {
+                            const m = page.selMonitor;
+                            const what = m ? [m.make, m.model].filter(x => x !== "").join(" ") : "";
+                            const state = !page.sel ? "" : !page.sel.enabled ? "Off"
+                                : page.selOffByLid ? "On (off while the lid is closed)"
+                                : page.screensOn <= 1 ? "The only screen on" : "On";
+                            return [what, m ? m.name : "", state].filter(x => x !== "").join("  ·  ");
                         }
-                        KText {
-                            width: parent.width
-                            text: {
-                                const m = page.selMonitor;
-                                if (!m) return "";
-                                const what = [m.make, m.model].filter(x => x !== "").join(" ");
-                                return (what !== "" ? what + "  ·  " : "") + m.name;
-                            }
-                            color: Theme.textMuted
-                            font.pointSize: Theme.smallFontSize
-                        }
+                        checked: !!page.sel && page.sel.enabled
+                        // one screen always stays on
+                        enabled: !(page.sel && page.sel.enabled && page.screensOn <= 1)
+                        dimWords: false
+                        onToggled: on => page.update(page.selected, { enabled: on })
                     }
 
-                    FormLabel { text: "Screen:" }
-                    RowLayout {
-                        spacing: 10
-
-                        KSwitch {
-                            checked: !!page.sel && page.sel.enabled
-                            // one screen always stays on
-                            enabled: !(page.sel && page.sel.enabled && page.screensOn <= 1)
-                            opacity: enabled ? 1 : 0.5
-                            onToggled: on => page.update(page.selected, { enabled: on })
-                        }
-                        KText {
-                            text: !page.sel ? "" : !page.sel.enabled ? "Off"
-                                  : page.selOffByLid ? "On (off while the lid is closed)"
-                                  : page.screensOn <= 1 ? "On (the only screen on)" : "On"
-                            color: page.sel && page.sel.enabled && !page.selOffByLid ? Theme.text : Theme.textMuted
-                        }
-                    }
-
-                    FormLabel {
-                        text: "Show:"
-                        visible: page.keys.length > 1
-                    }
-                    KComboBox {
+                    ChoiceRow {
+                        title: "Show"
                         visible: page.keys.length > 1
                         enabled: !!page.sel && page.sel.enabled
-                        Layout.preferredWidth: 300
                         popupLayer: page.popupLayer
                         options: page.mirrorOptions
                         value: page.sel ? page.sel.mirror : ""
                         onActivated: v => page.update(page.selected, { mirror: v })
                     }
 
-                    FormLabel { text: "Resolution:" }
-                    KComboBox {
+                    ChoiceRow {
+                        title: "Resolution"
                         enabled: !!page.sel && page.sel.enabled
-                        Layout.preferredWidth: 300
                         popupLayer: page.popupLayer
                         options: page.resolutionOptions
                         value: page.sel ? { w: page.sel.w, h: page.sel.h } : null
@@ -663,44 +635,32 @@ Item {
                         }
                     }
 
-                    FormLabel { text: "Refresh rate:" }
-                    KComboBox {
+                    ChoiceRow {
+                        title: "Refresh rate"
                         enabled: !!page.sel && page.sel.enabled
-                        Layout.preferredWidth: 300
                         popupLayer: page.popupLayer
                         options: page.refreshOptions
                         value: page.sel ? page.sel.r : 0
                         onActivated: v => page.update(page.selected, { r: v })
                     }
 
-                    FormLabel { text: "Scale:" }
-                    RowLayout {
-                        spacing: 10
-
-                        KComboBox {
-                            enabled: !!page.sel && page.sel.enabled
-                            Layout.preferredWidth: 300
-                            popupLayer: page.popupLayer
-                            options: page.scaleOptions
-                            value: page.sel ? page.sel.scale : 1
-                            onActivated: v => page.update(page.selected, { scale: v })
+                    ChoiceRow {
+                        title: "Scale"
+                        note: {
+                            if (!page.sel || !page.sel.enabled) return "";
+                            const l = page.logical(page.sel);
+                            return `Looks like ${l.w} × ${l.h}`;
                         }
-                        KText {
-                            visible: !!page.sel && page.sel.enabled
-                            text: {
-                                if (!page.sel) return "";
-                                const l = page.logical(page.sel);
-                                return `Looks like ${l.w} × ${l.h}`;
-                            }
-                            color: Theme.textMuted
-                            font.pointSize: Theme.smallFontSize
-                        }
+                        enabled: !!page.sel && page.sel.enabled
+                        popupLayer: page.popupLayer
+                        options: page.scaleOptions
+                        value: page.sel ? page.sel.scale : 1
+                        onActivated: v => page.update(page.selected, { scale: v })
                     }
 
-                    FormLabel { text: "Orientation:" }
-                    KComboBox {
+                    ChoiceRow {
+                        title: "Orientation"
                         enabled: !!page.sel && page.sel.enabled
-                        Layout.preferredWidth: 300
                         popupLayer: page.popupLayer
                         options: page.orientationOptions
                         value: page.sel ? page.sel.transform : 0
@@ -709,6 +669,7 @@ Item {
                 }
 
                 Note {
+                    Layout.leftMargin: 4
                     visible: page.hasLaptopScreen && Displays.lid !== ""
                     text: "Closing the lid while another screen is on turns the built-in screen off and keeps the others on. Opening it turns the built-in screen back on."
                 }
@@ -720,27 +681,37 @@ Item {
             Layout.fillWidth: true
             spacing: 8
 
+            KText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                text: page.message
+                color: Theme.textMuted
+            }
+
             KButton {
                 text: "Reset"
-                icon: "edit-undo"
                 enabled: page.dirty && !page.confirming
                 onClicked: page.reset()
             }
 
-            KText {
-                Layout.fillWidth: true
-                text: page.message
-                color: Theme.textMuted
-                horizontalAlignment: Text.AlignHCenter
-            }
-
             KButton {
                 text: "Apply"
-                icon: "dialog-ok-apply"
                 primary: true
                 enabled: page.dirty && !page.confirming
                 onClicked: page.apply()
             }
         }
+    }
+
+    // Where in a long list of settings you are
+    Rectangle {
+        visible: flick.contentHeight > flick.height
+        anchors.right: parent.right
+        anchors.rightMargin: 3
+        y: flick.parent.y + flick.y + (flick.height - height) * (flick.contentY / Math.max(1, flick.contentHeight - flick.height))
+        width: 4
+        height: Math.max(30, flick.height * flick.height / Math.max(1, flick.contentHeight))
+        radius: 2
+        color: Theme.alpha(Theme.text, 0.25)
     }
 }

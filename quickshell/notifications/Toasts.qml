@@ -5,14 +5,17 @@ import qs.common
 import qs.services
 
 // Notification pop-ups, in the corner chosen in Kirkshell Settings (the
-// bottom-right one, above the panel, at first). The newest is nearest the
-// corner; hover one to keep it open.
+// bottom-right one, above the panel, at first), in line with the panel's
+// end. The newest is nearest the corner; hover one to keep it open.
 PanelWindow {
     id: root
 
     readonly property string position: Settings.notificationPosition
     readonly property bool atTop: position.startsWith("top")
     readonly property bool atLeft: position.endsWith("left")
+    // (room for the shadow on the inner sides)
+    readonly property int pad: 18
+    readonly property int edge: 8
 
     screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     visible: Notifs.popups.length > 0 && !Session.locked && !Ui.logoutVisible
@@ -30,20 +33,28 @@ PanelWindow {
         right: !root.atLeft
     }
 
-    margins {
-        top: 8
-        bottom: 8
-        left: 8
-        right: 8
-    }
+    readonly property int cardWidth: 380
+    implicitWidth: cardWidth + pad + edge
+    implicitHeight: Math.min(list.contentHeight + pad + edge, screen ? screen.height * 0.8 : 800)
 
-    implicitWidth: 400
-    implicitHeight: Math.min(list.contentHeight + 24, screen ? screen.height * 0.8 : 800)
+    // (the shadows let clicks through)
+    mask: Region { item: area }
+
+    Item {
+        id: area
+        x: list.x
+        width: list.width
+        y: root.atTop ? list.y : list.y + list.height - height
+        height: Math.min(list.height, list.contentHeight)
+    }
 
     ListView {
         id: list
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.leftMargin: root.atLeft ? root.edge : root.pad
+        anchors.rightMargin: root.atLeft ? root.pad : root.edge
+        anchors.topMargin: root.atTop ? root.edge : root.pad
+        anchors.bottomMargin: root.atTop ? root.pad : root.edge
         spacing: 10
         interactive: false
         verticalLayoutDirection: root.atTop ? ListView.TopToBottom : ListView.BottomToTop
@@ -55,12 +66,13 @@ PanelWindow {
         delegate: Item {
             id: toast
             required property var modelData
-            width: list.width
+            width: root.cardWidth
             height: card.implicitHeight
 
             Frame {
                 anchors.fill: parent
-                color: Theme.alpha(Theme.window, 0.97)
+                radius: 18
+                color: Theme.glassSurface
             }
 
             NotificationCard {
@@ -71,14 +83,16 @@ PanelWindow {
         }
 
         add: Transition {
-            NumberAnimation { property: "x"; from: root.atLeft ? -420 : 420; to: 0; duration: Theme.longAnim; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.longAnim }
+            NumberAnimation { property: "x"; from: root.atLeft ? -80 : 80; to: 0; duration: Theme.longAnim; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.longAnim; easing.type: Easing.OutCubic }
         }
         remove: Transition {
             NumberAnimation { property: "opacity"; to: 0; duration: Theme.shortAnim }
         }
         displaced: Transition {
             NumberAnimation { property: "y"; duration: Theme.longAnim; easing.type: Easing.OutCubic }
+            NumberAnimation { properties: "x"; to: 0; duration: Theme.longAnim }
+            NumberAnimation { property: "opacity"; to: 1; duration: Theme.longAnim }
         }
     }
 }

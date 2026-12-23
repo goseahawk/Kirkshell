@@ -5,13 +5,13 @@ import qs.common
 import qs.services
 
 // Do Not Disturb, how long notification pop-ups stay and where, and which
-// apps' notifications pop up. Notifications always go in the list under the
-// bell on the panel.
+// apps' notifications pop up. Notifications always go in the list the clock
+// on the panel opens.
 SettingsPage {
     id: page
 
     title: "Notifications"
-    description: "Notifications pop up for a few seconds, then stay in the list under the bell on the panel."
+    description: "They pop up for a few seconds, then wait in the list the clock on the panel opens."
 
     // The apps that have sent notifications, by name
     readonly property var apps: {
@@ -20,18 +20,17 @@ SettingsPage {
             .sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    Form {
-        FormLabel { text: "Do not disturb:" }
+    Card {
         SwitchRow {
-            text: "Only urgent notifications pop up"
-            note: "Such as a low battery. The rest go straight to the list."
+            title: "Do Not Disturb"
+            note: "Only urgent notifications pop up, such as a low battery. The rest go straight to the list."
             checked: Settings.doNotDisturb
             onToggled: c => Notifs.setDnd(c)
         }
 
-        FormLabel { text: "Pop-ups stay for:" }
-        KComboBox {
-            Layout.preferredWidth: 220
+        ChoiceRow {
+            title: "Pop-ups stay for"
+            note: "Long ones stay up to twice as long, and pointing at one keeps it open."
             popupLayer: page.popupLayer
             value: Settings.notificationSeconds
             options: {
@@ -43,15 +42,8 @@ SettingsPage {
             onActivated: v => Settings.notificationSeconds = v
         }
 
-        FormLabel { text: "" }
-        Note {
-            Layout.topMargin: -6
-            text: "Long ones stay up to twice as long, and pointing at one keeps it open."
-        }
-
-        FormLabel { text: "Pop-ups go in:" }
-        KComboBox {
-            Layout.preferredWidth: 220
+        ChoiceRow {
+            title: "Pop-ups go in"
             popupLayer: page.popupLayer
             value: Settings.notificationPosition
             options: [
@@ -64,26 +56,15 @@ SettingsPage {
         }
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: 8
-        spacing: 6
-
-        KText {
-            text: "Apps"
-            font.weight: Font.DemiBold
-        }
-
-        Note {
-            text: page.apps.length > 0
-                  ? "Turn off an app's pop-ups and its notifications only go in the list."
-                  : "Apps show up here once they have sent a notification."
-        }
+    Section {
+        title: "Apps"
+        note: page.apps.length > 0
+              ? "Turn off an app's pop-ups and its notifications only go in the list."
+              : "Apps show up here once they have sent a notification."
 
         ListBox {
             id: appList
             visible: page.apps.length > 0
-            Layout.topMargin: 4
 
             Repeater {
                 model: page.apps
@@ -134,8 +115,8 @@ SettingsPage {
                         anchors.right: parent.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter
-                        icon: "edit-delete-remove"
-                        fallbackIcon: "list-remove"
+                        icon: "window-close"
+                        fallbackIcon: "dialog-close"
                         iconSize: 16
                         tooltip: "Take off the list (it comes back with its next notification)"
                         onClicked: Notifs.forgetApp(app.modelData.key)

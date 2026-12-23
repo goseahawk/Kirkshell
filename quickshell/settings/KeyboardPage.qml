@@ -124,8 +124,8 @@ SettingsPage {
                             onClicked: Keyboard.moveLayout(row.index, 1)
                         }
                         IconButton {
-                            icon: "edit-delete-remove"
-                            fallbackIcon: "list-remove"
+                            icon: "window-close"
+                            fallbackIcon: "dialog-close"
                             iconSize: 16
                             tooltip: "Remove"
                             onClicked: Keyboard.removeLayout(row.index)
@@ -223,25 +223,16 @@ SettingsPage {
             }
         }
 
-        Form {
+        Card {
             visible: Keyboard.layouts.length > 1
-            Layout.topMargin: 6
 
-            FormLabel { text: "Switch layouts with:" }
-            ColumnLayout {
-                spacing: 4
-
-                KComboBox {
-                    Layout.preferredWidth: 220
-                    popupLayer: page.popupLayer
-                    value: Keyboard.switchKey
-                    options: page.switchKeys
-                    onActivated: v => Keyboard.setSwitchKey(v)
-                }
-                Note {
-                    visible: Keyboard.switchKey !== ""
-                    text: "Meta+Alt+K works too."
-                }
+            ChoiceRow {
+                title: "Switch layouts with"
+                note: Keyboard.switchKey !== "" ? "Meta+Alt+K works too." : ""
+                popupLayer: page.popupLayer
+                value: Keyboard.switchKey
+                options: page.switchKeys
+                onActivated: v => Keyboard.setSwitchKey(v)
             }
         }
     }
@@ -250,55 +241,46 @@ SettingsPage {
     Section {
         title: "Typing"
 
-        Form {
-            FormLabel { text: "Key repeat:" }
+        Card {
             SwitchRow {
-                text: "Repeat a key while it is held down"
+                title: "Repeat a key while it is held down"
                 checked: Keyboard.repeat
                 onToggled: c => Keyboard.setRepeat(c)
             }
 
-            FormLabel {
-                visible: Keyboard.repeat
-                text: "Delay:"
-            }
             SliderRow {
                 visible: Keyboard.repeat
+                title: "Wait before repeating"
                 from: 150
                 to: 1000
                 step: 10
                 value: Keyboard.repeatDelay
                 valueText: Keyboard.repeatDelay + " ms"
-                lowText: "Short"
-                highText: "Long"
                 onMoved: v => Keyboard.setRepeatDelay(Math.round(v))
             }
 
-            FormLabel {
-                visible: Keyboard.repeat
-                text: "Rate:"
-            }
             SliderRow {
                 visible: Keyboard.repeat
+                title: "Repeat speed"
                 from: 5
                 to: 60
                 step: 1
                 value: Keyboard.repeatRate
                 valueText: Keyboard.repeatRate + "/s"
-                lowText: "Slow"
-                highText: "Fast"
                 onMoved: v => Keyboard.setRepeatRate(Math.round(v))
             }
 
-            FormLabel { text: "Try it:" }
-            KTextField {
-                Layout.preferredWidth: 300
-                placeholder: "Type here, or hold a key down"
+            SettingRow {
+                title: "Try it"
+
+                KTextField {
+                    implicitWidth: 280
+                    placeholder: "Type here, or hold a key down"
+                }
             }
 
-            FormLabel { text: "NumLock:" }
             SwitchRow {
-                text: "Turn NumLock on when you log in"
+                title: "Turn NumLock on when you log in"
                 checked: Keyboard.numLock
                 onToggled: c => Keyboard.setNumLock(c)
             }
@@ -306,18 +288,22 @@ SettingsPage {
     }
 
     // ---- Waking up
-    Form {
-        FormLabel { text: "Wake from sleep:" }
-        SwitchRow {
-            text: "Press a key on a USB keyboard to wake the computer"
-            note: "Even with the lid closed. If the computer wakes up again right after going to sleep, turn this off."
-            checked: Settings.keyboardWake
-            onToggled: c => Settings.keyboardWake = c
+    Section {
+        title: "Waking up"
+
+        Card {
+            SwitchRow {
+                title: "Wake the computer with a USB keyboard"
+                note: "Press any key, even with the lid closed. If the computer wakes up again right after going to sleep, turn this off."
+                checked: Settings.keyboardWake
+                onToggled: c => Settings.keyboardWake = c
+            }
         }
     }
 
     Note {
         id: failure
+        Layout.leftMargin: 4
         visible: text !== ""
         color: Theme.negative
         font.pointSize: Theme.fontSize

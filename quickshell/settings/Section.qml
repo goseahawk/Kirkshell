@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.common
 
 // A part of a settings page: a heading, a line of explanation, then its
-// settings
+// cards
 ColumnLayout {
     id: section
 
@@ -12,20 +12,23 @@ ColumnLayout {
     default property alias body: sectionBody.data
 
     Layout.fillWidth: true
-    spacing: 6
+    Layout.topMargin: 8
+    spacing: 2
 
     KText {
+        Layout.leftMargin: 4
         text: section.title
         font.weight: Font.DemiBold
     }
     Note {
+        Layout.leftMargin: 4
         visible: section.note !== ""
         text: section.note
     }
     ColumnLayout {
         id: sectionBody
         Layout.fillWidth: true
-        Layout.topMargin: 4
-        spacing: 8
+        Layout.topMargin: 6
+        spacing: 10
     }
 }

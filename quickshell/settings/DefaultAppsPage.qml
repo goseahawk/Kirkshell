@@ -18,11 +18,11 @@ SettingsPage {
     // (apps may have been installed since)
     onShown: DefaultApps.refresh()
 
-    Form {
+    Card {
         Repeater {
             model: DefaultApps.kinds
 
-            RowLayout {
+            ChoiceRow {
                 id: row
 
                 required property var modelData
@@ -30,48 +30,38 @@ SettingsPage {
                 property bool everything: false
                 readonly property string current: DefaultApps.currentId(modelData.id)
 
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                spacing: 14
-
-                FormLabel { text: row.modelData.name + ":" }
-
-                KComboBox {
-                    id: box
-                    Layout.preferredWidth: 320
-                    popupLayer: page.popupLayer
-                    value: row.current
-                    options: {
-                        const list = DefaultApps.choices(row.modelData.id, row.everything)
-                            .map(e => ({ text: e.name, value: DefaultApps.bare(e.id), icon: e.icon }));
-                        if (row.current === "") list.unshift({ text: "None", value: "" });
-                        if (!row.everything) list.push({ text: "Other…", value: page.other });
-                        return list;
+                title: modelData.name
+                popupLayer: page.popupLayer
+                value: current
+                options: {
+                    const list = DefaultApps.choices(row.modelData.id, row.everything)
+                        .map(e => ({ text: e.name, value: DefaultApps.bare(e.id), icon: e.icon }));
+                    if (row.current === "") list.unshift({ text: "None", value: "" });
+                    if (!row.everything) list.push({ text: "Other…", value: page.other });
+                    return list;
+                }
+                onActivated: v => {
+                    if (v === page.other) {
+                        row.everything = true;
+                        Qt.callLater(() => row.box.openList());
+                        return;
                     }
-                    onActivated: v => {
-                        if (v === page.other) {
-                            row.everything = true;
-                            Qt.callLater(() => box.openList());
-                            return;
-                        }
-                        row.everything = false;
-                        if (v !== "" && v !== row.current) DefaultApps.choose(row.modelData.id, v);
-                    }
+                    row.everything = false;
+                    if (v !== "" && v !== row.current) DefaultApps.choose(row.modelData.id, v);
                 }
             }
         }
+    }
 
-        Note {
-            Layout.columnSpan: 2
-            visible: DefaultApps.error !== ""
-            text: DefaultApps.error
-            color: Theme.negative
-        }
+    Note {
+        Layout.leftMargin: 4
+        visible: DefaultApps.error !== ""
+        text: DefaultApps.error
+        color: Theme.negative
+    }
 
-        Note {
-            Layout.columnSpan: 2
-            Layout.topMargin: 6
-            text: "Meta+E opens the file manager and Ctrl+Alt+T the terminal. Apps that run in a terminal open in this one too."
-        }
+    Note {
+        Layout.leftMargin: 4
+        text: "Meta+E opens the file manager and Ctrl+Alt+T the terminal. Apps that run in a terminal open in this one too."
     }
 }

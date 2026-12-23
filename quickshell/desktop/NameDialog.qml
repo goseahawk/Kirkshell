@@ -72,8 +72,8 @@ PanelWindow {
     WlrLayershell.namespace: "kirkshell-dialog"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-    implicitWidth: 440
-    implicitHeight: body.implicitHeight + 64
+    implicitWidth: 456
+    implicitHeight: body.implicitHeight + 80
 
     HyprlandFocusGrab {
         active: root.shown && Ui.inHyprland
@@ -83,7 +83,9 @@ PanelWindow {
 
     Frame {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: 18
+        radius: Theme.hugeRadius
+        color: Theme.glassSurface
     }
 
     ColumnLayout {
@@ -91,7 +93,7 @@ PanelWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 32
+        anchors.margins: 40
         spacing: 12
 
         KText {

@@ -26,6 +26,22 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   singletons (Tasks, Apps, Session, Displays, ...); `panel/`, `settings/`
   (the Kirkshell Settings app), `lock/`, `logout/`, `switcher/`, `desktop/`,
   `notifications/`, `osd/`, `popups/`, `auth/` (admin password prompt).
+- `quickshell/common/`: what the look is made of. `Theme.qml` works out every
+  color, corner radius and duration (`surface` and `glassSurface` for what
+  floats over the desktop; `page`, `card` and `control` in Settings). A
+  pop-up is a `PanelPopup` with a `PopupHeader`; buttons are `KButton`,
+  `RoundButton`, `PillButton`, `TextButton`, `IconButton`. `KIcon` shows an
+  icon of the icon theme (`line: true` for the shell's own, `TintIcon` for
+  one on the accent color); the lock and log out screens, dark in light mode
+  too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
+- `quickshell/popups/QuickSettings.qml` opens from the panel's one status
+  button (`panel/StatusButton.qml`), and its arrows open the full pop-ups,
+  with a way back (`Ui.popupParent`). Notifications are in the clock's
+  pop-up (`CalendarPopup.qml`).
+- `quickshell/settings/`: a page is a `SettingsPage` of `Section`s holding a
+  `Card` of rows (`SettingRow`, `SwitchRow`, `ChoiceRow`, `SliderRow`,
+  `ValueRow`) or a `ListBox`. The pages' names, icons and search words (for
+  the launcher too) are in `Ui.settingsPages`.
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
   `bin/kirkshell-titlebars` for their Hyprland version. It passes on what
   apps ask for with their own buttons, and works out which apps draw their
@@ -68,6 +84,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   (plugins, the tray bridge) are compiled on their machine with gcc.
 - US spelling ("color"). Plain wording in the UI and README: steps the user
   takes, not internals.
+- Colors come from `Theme` (only what sits on the wallpaper, such as the lock
+  screen and the desktop icons' names, has its own). Text needs a contrast of
+  4.5 to 1: words in the accent color use `Theme.accentWords`.
+  Look at every change in light and dark mode, with a pale accent color and
+  with Reduce transparency too.
 - README: update it with each user-visible change, including "If something
   goes wrong" and "Tested". Say plainly what has not been tried on a real
   computer.
@@ -231,6 +252,30 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   `Date.timeZoneUpdated()` is called. Languages are named in
   `/usr/share/i18n/SUPPORTED` ("de_DE.UTF-8 UTF-8", "sr_RS@latin UTF-8");
   `locale -a` writes them "de_DE.utf8".
+- `Qt.formatDate(date, "...")` writes English names in any language: use
+  `Settings.dateText()` or `Qt.locale().toString()`.
+- An app's tray icon and `notify-send -i` come as `image://icon/NAME`, and a
+  name the icon theme doesn't have draws a pink checkerboard: `KIcon` takes
+  the name out and has a fallback.
+- qt6ct gives running apps a new icon theme only 3 seconds after its file
+  changes, so after a switch between light and dark the shell turns its line
+  icons white or black itself (`Theme.iconsBehind`) and draws all icons
+  again later (`Theme.iconRevision`).
+- MultiEffect colorizes before it changes the brightness, so it can't paint
+  an icon in a color: `TintIcon` uses the icon as a mask instead
+  (`maskThresholdMin: 0.5`, `maskSpreadAtMin: 1` for soft edges).
+- A `Shape` sets its own implicit size from what it draws: put it in an
+  `Item`. QML refuses some function names (`unescape`), and an inline
+  component can't have an alias named like a property it already has.
+- Pop-ups are made as they open, already `shown`, so `onShownChanged` doesn't
+  run then: use `PanelPopup`'s `opened`.
+- When a drag starts, `Drag.onActiveChanged` comes first, then no hover
+  events until it ends: take highlights away there (the launcher does).
+- fontconfig compares whole seconds of a folder's time, so a font folder
+  added right after a scan is never seen: `fc-cache -f` on the whole fonts
+  folder.
+- Hyprland blurs what is behind a layer's own popups (the window previews
+  over the panel) only with `blur_popups`.
 - In the test session, Qt's software renderer draws no ClippingRectangle
   content (round pictures look empty); run it with `GL=1`.
 - Arch's Qt logs to the journal when stderr is not a terminal; set

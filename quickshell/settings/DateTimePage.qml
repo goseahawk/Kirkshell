@@ -44,23 +44,23 @@ SettingsPage {
             font.weight: Font.Light
         }
         KText {
-            text: Qt.formatDate(clock.date, Qt.locale().dateFormat(Locale.LongFormat)) +
+            text: Qt.locale().toString(clock.date, Qt.locale().dateFormat(Locale.LongFormat)) +
                   (DateTime.timeZone !== "" ? "  ·  " + DateTime.zoneName(DateTime.timeZone) : "")
             color: Theme.textMuted
         }
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: !DateTime.available
         color: Theme.negative
         font.pointSize: Theme.fontSize
         text: "The computer's clock settings could not be read (timedatectl did not answer)."
     }
 
-    Form {
-        FormLabel { text: "Time zone:" }
-        KComboBox {
-            Layout.preferredWidth: 380
+    Card {
+        ChoiceRow {
+            title: "Time zone"
             popupLayer: page.popupLayer
             enabled: DateTime.loaded && !DateTime.busy && DateTime.zones.length > 0
             value: DateTime.timeZone
@@ -73,34 +73,29 @@ SettingsPage {
             onActivated: v => DateTime.setTimeZone(v)
         }
 
-        FormLabel { text: "Set the time:" }
         SwitchRow {
-            text: "Automatically, from the internet"
+            title: "Set the time automatically"
             enabled: DateTime.loaded && DateTime.canAutomatic && !DateTime.busy
             checked: DateTime.automatic
             note: !DateTime.canAutomatic ? "Nothing on this computer can set the clock from the internet."
-                : DateTime.automatic ? (DateTime.synced ? "The clock is right." : "The clock is set once the computer is online.")
-                : ""
+                : DateTime.automatic ? (DateTime.synced ? "From the internet. The clock is right." : "From the internet, once the computer is online.")
+                : "From the internet."
             onToggled: c => DateTime.setAutomatic(c)
         }
 
-        FormLabel {
+        SettingRow {
             visible: page.byHand
-            text: "Date and time:"
-        }
-        RowLayout {
-            visible: page.byHand
-            spacing: 8
+            title: "Date and time"
 
             KTextField {
                 id: dateField
-                implicitWidth: 130
+                implicitWidth: 120
                 placeholder: "2026-12-31"
                 onAccepted: setButton.clicked()
             }
             KTextField {
                 id: timeField
-                implicitWidth: 90
+                implicitWidth: 76
                 placeholder: "13:45"
                 onAccepted: setButton.clicked()
             }
@@ -111,31 +106,37 @@ SettingsPage {
                 onClicked: DateTime.setTime(dateField.text.trim(), timeField.text.trim())
             }
         }
+    }
 
-        FormLabel { text: "Clock:" }
-        KComboBox {
-            Layout.preferredWidth: 320
-            popupLayer: page.popupLayer
-            options: [
-                { text: "As your language shows the time", value: "" },
-                { text: "24-hour (13:45)", value: "24h" },
-                { text: "12-hour (1:45 PM)", value: "12h" }
-            ]
-            value: Settings.clockFormat
-            onActivated: v => Settings.clockFormat = v
-        }
+    Note {
+        Layout.leftMargin: 4
+        visible: DateTime.error !== ""
+        text: DateTime.error
+        color: Theme.negative
+    }
 
-        Note {
-            Layout.columnSpan: 2
-            visible: DateTime.error !== ""
-            text: DateTime.error
-            color: Theme.negative
-        }
+    Note {
+        Layout.leftMargin: 4
+        Layout.topMargin: -6
+        text: "The time zone and the time are the computer's, for everyone who uses it: changing them asks for an administrator's password."
+    }
 
-        Note {
-            Layout.columnSpan: 2
-            Layout.topMargin: 6
-            text: "The time zone and the time are the computer's, for everyone who uses it: changing them asks for an administrator's password. The clock's look is yours; it is on the panel and the lock screen. Whether the panel shows the date and seconds is in Desktop."
+    Section {
+        title: "The clock"
+
+        Card {
+            ChoiceRow {
+                title: "Show the time as"
+                note: "On the panel and the lock screen. Whether the panel shows the date and seconds is in Desktop."
+                popupLayer: page.popupLayer
+                options: [
+                    { text: "Your language has it", value: "" },
+                    { text: "24-hour (13:45)", value: "24h" },
+                    { text: "12-hour (1:45 PM)", value: "12h" }
+                ]
+                value: Settings.clockFormat
+                onActivated: v => Settings.clockFormat = v
+            }
         }
     }
 }

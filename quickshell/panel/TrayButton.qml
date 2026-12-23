@@ -1,7 +1,8 @@
 import QtQuick
 import qs.common
 
-// A system tray icon (Kirkshell's own: volume, network, battery, ...)
+// A button in the tray (Kirkshell's own: hidden icons, media, keyboard
+// layout, clipboard)
 Item {
     id: root
 
@@ -33,8 +34,8 @@ Item {
 
     HoverRect {
         anchors.fill: parent
-        anchors.topMargin: 5
-        anchors.bottomMargin: 5
+        anchors.topMargin: 7
+        anchors.bottomMargin: 7
         hovered: root.hovered
         pressed: mouse.pressed
         checked: root.open
@@ -45,6 +46,7 @@ Item {
         visible: root.label === ""
         anchors.centerIn: parent
         name: root.source !== "" ? root.source : root.icon
+        line: root.source === ""
         fallback: root.fallbackIcon
         implicitSize: root.panel.iconSize
         opacity: root.dimmed ? 0.55 : 1

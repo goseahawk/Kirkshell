@@ -328,6 +328,20 @@ check(config_value("general.float_gaps") == 0 and config_value("general.gaps_out
 check(rule_named("kirkshell-maximized") ~= nil, "floatingMaximized off: square corners when maximized")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 
+-- The look: round corners, blur behind the panel and pop-ups, and a faint
+-- outline round windows; no blur with Reduce transparency, and the outline in
+-- the accent color when asked for
+load_config({})
+local accent_color = "rgb(" .. require("kirkshell.kde").colors().accent .. ")"
+check(config_value("decoration.rounding") == 12, "round corners")
+check(config_value("decoration.blur.enabled") == true, "blur behind the panel and pop-ups")
+check(config_value("general.col.active_border") ~= accent_color, "a faint outline round windows")
+write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "reduceTransparency": true, "accentBorder": true }')
+load_config({})
+check(config_value("decoration.blur.enabled") == false, "Reduce transparency: no blur")
+check(config_value("general.col.active_border") == accent_color, "accentBorder: windows outlined in the accent color")
+os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
+
 -- 3. Touchpads -------------------------------------------------------------------
 write(tmp .. "/proc-input", [[
 I: Bus=0003 Vendor=05ac Product=0291 Version=0111
@@ -595,11 +609,11 @@ if #H.buttons == 3 then
     check(H.buttons[2].action:match("kirkshell%.toggle_maximize%(%)"), "middle button maximizes")
     check(H.buttons[3].action:match("kirkshell%.minimize%(%)"), "left button minimizes")
 end
-check(config_value("plugin.hyprbars.bar_height") == 30, "title bar height set")
+check(config_value("plugin.hyprbars.bar_height") == 34, "title bar height set")
 check(config_value("plugin.hyprbars.on_double_click"):match("toggle_maximize"), "double click maximizes")
 local inactive = rule_named("kirkshell-title-inactive")
 check(inactive and inactive.match.focus == false and inactive["hyprbars:title_color"], "background windows get a dim title")
-check(kirkshell.frame.top == 31 and kirkshell.frame.side == 1, "frame size known for quick tiling")
+check(kirkshell.frame.top == 35 and kirkshell.frame.side == 1, "frame size known for quick tiling")
 
 -- Which windows get no title bar: the kirkshell-minimize plugin works it out
 -- (from what each app asks for) and tags them; one rule reads the tag.
@@ -717,8 +731,8 @@ do
     load_config({ hyprbars = true, monitors = { mon }, active_window = dolphin, windows = { dolphin }, layers = panel })
     kirkshell.minimize()
     local ev = only("event")
-    -- the window as seen: 31 of title bar and border on top, 1 at the sides and bottom
-    check(#ev == 1 and ev[1].args == "kirkshell-minimize,1,0xd01,99,109,802,632,eDP-1,8",
+    -- the window as seen: 35 of title bar and border on top, 1 at the sides and bottom
+    check(#ev == 1 and ev[1].args == "kirkshell-minimize,1,0xd01,99,105,802,636,eDP-1,12",
           "minimizing tells the panel where the window is: " .. tostring(ev[1] and ev[1].args))
     check(#only("window.move") == 0, "and waits for the panel before the window goes")
     local wait = H.timers[#H.timers]
@@ -770,7 +784,7 @@ do
     kirkshell.activate("0xd02")
     ev = only("event")
     -- Firefox draws its own title bar (the plugin tags it): just the border
-    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,199,99,1002,702,eDP-1,8",
+    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,199,99,1002,702,eDP-1,12",
           "bringing a window back tells the panel first: " .. tostring(ev[1] and ev[1].args))
     check(#only("window.move") == 0 and #only("focus") == 0, "and waits for it")
     kirkshell.restore_now("0xd02", 1, true)
@@ -782,7 +796,7 @@ do
     load_config({ hyprbars = true, kirkshell = tb, monitors = { dell, mon }, active_window = dolphin, windows = { dolphin, hidden }, layers = panel })
     kirkshell.activate("0xd02")
     ev = only("event")
-    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,1639,99,1002,702,HDMI-A-1,8",
+    check(#ev == 1 and ev[1].args == "kirkshell-restore,1,0xd02,1639,99,1002,702,HDMI-A-1,12",
           "coming back on another screen: " .. tostring(ev[1] and ev[1].args))
     -- full screen: no frame, square corners
     local full = { address = "0xd03", floating = false, class = "mpv", title = "film", fullscreen = 2,
@@ -1138,16 +1152,16 @@ end
 H.binds["SUPER + Left"].fn()
 local pos, size = last_geometry()
 -- work area 1440 x 856 (panel 44 at the bottom), less the gap of 8 round it:
--- 1424 x 840 at 8, 8; frame: 31 on top, 1 at the sides
-check(pos and pos.x == 9 and pos.y == 39 and size.x == 706 and size.y == 808, "Meta+Left: left half, with the gap")
+-- 1424 x 840 at 8, 8; frame: 35 on top, 1 at the sides
+check(pos and pos.x == 9 and pos.y == 43 and size.x == 706 and size.y == 804, "Meta+Left: left half, with the gap")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Up"].fn()
 pos, size = last_geometry()
-check(pos and pos.x == 9 and pos.y == 39 and size.x == 706 and size.y == 384, "then Meta+Up: top left quarter")
+check(pos and pos.x == 9 and pos.y == 43 and size.x == 706 and size.y == 380, "then Meta+Up: top left quarter")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Down"].fn()
 pos, size = last_geometry()
-check(pos and size.y == 808, "then Meta+Down: back to the left half")
+check(pos and size.y == 804, "then Meta+Down: back to the left half")
 win.at, win.size = { x = pos.x, y = pos.y }, { x = size.x, y = size.y }
 H.binds["SUPER + Right"].fn()
 pos, size = last_geometry()
@@ -1158,7 +1172,7 @@ win.at, win.size = { x = 100, y = 120 }, { x = 800, y = 600 }
 load_config({ hyprbars = true, monitors = { win.monitor }, active_window = win })
 H.binds["SUPER + Right"].fn()
 pos, size = last_geometry()
-check(pos and pos.x == 721 and pos.y == 31 and size.x == 718 and size.y == 824, "no gap: Meta+Right fills the right half")
+check(pos and pos.x == 721 and pos.y == 35 and size.x == 718 and size.y == 820, "no gap: Meta+Right fills the right half")
 os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
 -- a window without a title bar (Firefox draws its own) goes right up to the top of the tile
 local fox = { address = "0xf0", floating = true, class = "firefox", fullscreen = 0, at = { x = 100, y = 120 },
@@ -1260,17 +1274,17 @@ do
     -- the maximize button on the title bar (it acts on the active window)
     kirkshell.toggle_maximize()
     -- work area 1440 x 856, less the gap of 8 round it: 1424 x 840 at 8, 8;
-    -- frame: 31 on top (title bar), 1 at the sides
+    -- frame: 35 on top (title bar), 1 at the sides
     check(kate.fullscreen == 0 and not dispatched("window.fullscreen"),
           "maximize: not Hyprland's maximize, so other windows can still come in front")
-    check(box(kate) == "9,39 1422x808", "maximize: all of the screen but the panel, the gap and the title bar (" .. box(kate) .. ")")
-    check(tagged(kate, "kirkshell-maximized") and record(kate) == "kirkshell-maximized:100,120,800,600,9,39,1422,808",
+    check(box(kate) == "9,43 1422x804", "maximize: all of the screen but the panel, the gap and the title bar (" .. box(kate) .. ")")
+    check(tagged(kate, "kirkshell-maximized") and record(kate) == "kirkshell-maximized:100,120,800,600,9,43,1422,804",
           "maximize: tagged, with where it was")
     check(kirkshell.is_maximized(kate), "maximize: the window counts as maximized")
     check(events("kirkshell-maximized,0xa1,1")[1] ~= nil, "maximize: the panel is told (for its menu)")
     check(told["0xa1"] == nil, "a Wayland app is not told (Hyprland says it always is)")
     local f = kirkshell.frame_of(kate)
-    check(f.top == 31 and f.side == 1 and f.radius == 8, "a maximized window keeps its frame and round corners")
+    check(f.top == 35 and f.side == 1 and f.radius == 12, "a maximized window keeps its frame and round corners")
     H.dispatched = {}
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 800x600" and #kate.tags == 0, "maximize again: back where it was (" .. box(kate) .. ")")
@@ -1280,7 +1294,7 @@ do
     -- Meta+F (and Meta+PageUp) do the same as the button
     for _, key in ipairs({ "SUPER + F", "SUPER + Page_Up" }) do
         H.binds[key].fn()
-        check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized") and kate.fullscreen == 0,
+        check(box(kate) == "9,43 1422x804" and tagged(kate, "kirkshell-maximized") and kate.fullscreen == 0,
               key .. " maximizes as the button does (" .. box(kate) .. ")")
         H.binds[key].fn()
         check(box(kate) == "100,120 800x600" and #kate.tags == 0, key .. " again: back where it was (" .. box(kate) .. ")")
@@ -1328,9 +1342,9 @@ do
     kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "240,142 960x570", "and back to the smaller size")
     -- the title bar button on a full-size window does the same
-    kate.at, kate.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    kate.at, kate.size = { x = 9, y = 43 }, { x = 1422, y = 804 }
     kirkshell.toggle_maximize("0xa1")
-    check(#kate.tags == 0 and box(kate) ~= "9,39 1422x808", "title bar button on a full-size window: made smaller (" .. box(kate) .. ")")
+    check(#kate.tags == 0 and box(kate) ~= "9,43 1422x804", "title bar button on a full-size window: made smaller (" .. box(kate) .. ")")
     -- maximized from full size: it comes back smaller, not full size again
     fox.at, fox.size = { x = 20, y = 20 }, { x = 1410, y = 820 }
     kirkshell.toggle_maximize("0xf1")
@@ -1353,12 +1367,12 @@ do
     -- an X11 app as big as the screen that wasn't told it is maximized shows
     -- its maximize button: a click on it maximizes it properly, so it shows
     -- its restore button, which makes it smaller
-    old.at, old.size = { x = 9, y = 39 }, { x = 1422, y = 808 }
+    old.at, old.size = { x = 9, y = 43 }, { x = 1422, y = 804 }
     told["0xb1"] = nil
     kirkshell.app_maximize("0xb1", true, false)
-    check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true and box(old) == "9,39 1422x808",
+    check(tagged(old, "kirkshell-maximized") and told["0xb1"] == true and box(old) == "9,43 1422x804",
           "X11 app as big as the screen asking to be maximized: maximized, and told so (" .. box(old) .. ")")
-    check(record(old) == "kirkshell-maximized:240,142,960,570,9,39,1422,808",
+    check(record(old) == "kirkshell-maximized:240,142,960,570,9,43,1422,804",
           "it comes back smaller, in the middle of the screen (" .. tostring(record(old)) .. ")")
     kirkshell.app_maximize("0xb1", false, false)
     check(box(old) == "240,142 960x570" and #old.tags == 0 and told["0xb1"] == false,
@@ -1398,7 +1412,7 @@ do
     hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "set" }))
     hl.dispatch(hl.dsp.window.fullscreen({ window = kate, mode = "fullscreen", action = "unset" }))
     run_timers()
-    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+    check(box(kate) == "9,43 1422x804" and tagged(kate, "kirkshell-maximized"),
           "back from full screen: maximized where it was (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 800x600", "and restores as before (" .. box(kate) .. ")")
@@ -1407,7 +1421,7 @@ do
     kate.at = { x = 12, y = 41 }
     fire("monitor.layout_changed")
     run_timers()
-    check(box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+    check(box(kate) == "9,43 1422x804" and tagged(kate, "kirkshell-maximized"),
           "a maximized window moved a little is put back (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     kate.floating_size = nil
@@ -1422,7 +1436,7 @@ do
     limits["0xa1"] = { 200, 150, 500, 400 }
     kate.size = { x = 400, y = 300 }
     kirkshell.toggle_maximize("0xa1")
-    check(box(kate) == "470,243 500x400", "a window with a biggest size: that size, in the middle (" .. box(kate) .. ")")
+    check(box(kate) == "470,245 500x400", "a window with a biggest size: that size, in the middle (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 400x300", "and back")
     limits["0xa1"] = { 400, 300, 400, 300 }
@@ -1438,15 +1452,15 @@ do
     mon.reserved = { top = 0, right = 0, bottom = 60, left = 0 }
     fire("layer.opened", {})
     run_timers()
-    check(box(kate) == "9,39 1422x792", "the panel grows: a maximized window gets smaller with it (" .. box(kate) .. ")")
-    check(record(kate) == "kirkshell-maximized:100,120,800,600,9,39,1422,792", "and remembers its new box")
+    check(box(kate) == "9,43 1422x788", "the panel grows: a maximized window gets smaller with it (" .. box(kate) .. ")")
+    check(record(kate) == "kirkshell-maximized:100,120,800,600,9,43,1422,788", "and remembers its new box")
     -- moved to another screen (Hyprland keeps its place on the screen)
     local dell = monitor("DP-1", "Dell Inc. DELL U2720Q", true, { x = 1440, width = 2560, height = 1440 })
     state.monitors = { mon, dell }
-    kate.monitor, kate.at = dell, { x = 1440 + 9, y = 39 }
+    kate.monitor, kate.at = dell, { x = 1440 + 9, y = 43 }
     fire("window.move_to_workspace", kate, { id = 2 })
     run_timers()
-    check(box(kate) == "1449,39 2542x1348", "on a bigger screen it fills that screen (" .. box(kate) .. ")")
+    check(box(kate) == "1449,43 2542x1344", "on a bigger screen it fills that screen (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "1540,120 800x600", "and restores to its place on that screen (" .. box(kate) .. ")")
     kate.monitor, kate.at = mon, { x = 100, y = 120 }
@@ -1459,21 +1473,21 @@ do
     kate.at = { x = 300, y = 200 }
     fire("monitor.layout_changed")
     run_timers()
-    check(#kate.tags == 0 and box(kate) == "300,200 1422x808", "a maximized window dragged away is not maximized any more")
+    check(#kate.tags == 0 and box(kate) == "300,200 1422x804", "a maximized window dragged away is not maximized any more")
     kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
 
     -- quick tiling a maximized window: tiled, and back to where it was before
     kirkshell.toggle_maximize("0xa1")
     H.binds["SUPER + Left"].fn()
-    check(box(kate) == "9,39 706x808" and #kate.tags == 0, "Meta+Left on a maximized window: the left half (" .. box(kate) .. ")")
+    check(box(kate) == "9,43 706x804" and #kate.tags == 0, "Meta+Left on a maximized window: the left half (" .. box(kate) .. ")")
     H.binds["SUPER + Right"].fn()
     check(box(kate) == "100,120 800x600", "Meta+Right then: back to where it was before it was maximized (" .. box(kate) .. ")")
     -- maximizing a quick-tiled window, and back to the tile
     H.binds["SUPER + Left"].fn()
     kirkshell.toggle_maximize("0xa1")
-    check(box(kate) == "9,39 1422x808", "a tiled window maximizes")
+    check(box(kate) == "9,43 1422x804", "a tiled window maximizes")
     kirkshell.toggle_maximize("0xa1")
-    check(box(kate) == "9,39 706x808", "and goes back to its tile")
+    check(box(kate) == "9,43 706x804", "and goes back to its tile")
     H.binds["SUPER + Right"].fn()
     check(box(kate) == "100,120 800x600", "from where Meta+Right still goes back")
 
@@ -1496,16 +1510,16 @@ do
     kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
     fire("config.reloaded")
     run_timers()
-    check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+    check(kate.fullscreen == 0 and box(kate) == "9,43 1422x804" and tagged(kate, "kirkshell-maximized"),
           "a window Hyprland maximized becomes Kirkshell's maximize (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "320,128 800x600", "and restores to its size from before (" .. box(kate) .. ")")
     -- one that was as big as the screen (not a click: it stays maximized)
-    kate.floating_size = { x = 1422, y = 808 }
+    kate.floating_size = { x = 1422, y = 804 }
     kate.fullscreen, kate.at, kate.size = 1, { x = 0, y = 0 }, { x = 1440, y = 856 }
     fire("config.reloaded")
     run_timers()
-    check(kate.fullscreen == 0 and box(kate) == "9,39 1422x808" and tagged(kate, "kirkshell-maximized"),
+    check(kate.fullscreen == 0 and box(kate) == "9,43 1422x804" and tagged(kate, "kirkshell-maximized"),
           "one Hyprland maximized from as big as the screen stays maximized (" .. box(kate) .. ")")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "240,142 960x570", "and restores smaller (" .. box(kate) .. ")")
@@ -1524,8 +1538,8 @@ do
     kirkshell.app_maximize("0xc1", nil, false)
     check(box(chrome) == "240,142 960x570" and untagged(chrome), "its own button makes it smaller (" .. box(chrome) .. ")")
     -- an X11 app too, and it is told, so it shows its restore button
-    local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
-                                                      size = { x = 1422, y = 808 } })
+    local electron = window("0xc2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 43 },
+                                                      size = { x = 1422, y = 804 } })
     table.insert(state.windows, electron)
     fire("window.open", electron)
     check(tagged(electron, "kirkshell-maximized") and told["0xc2"] == true,
@@ -1541,9 +1555,9 @@ do
     local game = window("0xc4", "steam_app_42", { monitor = mon, xwayland = true, at = { x = 0, y = 0 },
                                                   size = { x = 1440, y = 900 } })
     local small = window("0xc5", "org.kde.kate", { monitor = mon })
-    local tiled = window("0xc6", "org.kde.kate", { monitor = mon, floating = false, at = { x = 9, y = 39 },
-                                                   size = { x = 1422, y = 808 } })
-    local hidden = window("0xc7", "org.kde.kate", { monitor = mon, at = { x = 9, y = 39 }, size = { x = 1422, y = 808 },
+    local tiled = window("0xc6", "org.kde.kate", { monitor = mon, floating = false, at = { x = 9, y = 43 },
+                                                   size = { x = 1422, y = 804 } })
+    local hidden = window("0xc7", "org.kde.kate", { monitor = mon, at = { x = 9, y = 43 }, size = { x = 1422, y = 804 },
                                                     workspace = { id = -98, name = "special:minimized", special = true } })
     for _, w in ipairs({ overlay, game, small, tiled, hidden }) do
         fire("window.open", w)
@@ -1555,16 +1569,16 @@ do
     -- as the screen are maximized, X11 apps maximized before are told
     local big = window("0xd1", "google-chrome", { monitor = mon, at = { x = 9, y = 9 }, size = { x = 1422, y = 838 },
                                                   tags = { "kirkshell-no-title-bar" } })
-    local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
-                                                     size = { x = 1422, y = 808 },
-                                                     tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,39,1422,808" } })
+    local was_max = window("0xd2", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 43 },
+                                                     size = { x = 1422, y = 804 },
+                                                     tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,43,1422,804" } })
     local windows_before = state.windows
     state.windows = { kate, fox, old, big, was_max }
     for k in pairs(told) do told[k] = nil end
     load_config(state)
     check(tagged(big, "kirkshell-maximized") and box(big) == "9,9 1422x838",
           "as the plugin loads, a window open as big as the screen is maximized (" .. box(big) .. ")")
-    check(told["0xd2"] == true and box(was_max) == "9,39 1422x808", "and an X11 app maximized before is told so")
+    check(told["0xd2"] == true and box(was_max) == "9,43 1422x804", "and an X11 app maximized before is told so")
     check(#kate.tags == 0 and untagged(fox) and #old.tags == 0 and told["0xb1"] == nil, "the others stay as they are")
     state.windows = windows_before
 
@@ -1575,9 +1589,9 @@ do
           and rule_named("kirkshell-maximized-floating").match.tag == "kirkshell-maximized"
           and rule_named("kirkshell-maximized-floating").border_size == 0, "edge to edge: no border when maximized")
     kirkshell.toggle_maximize("0xa1")
-    check(box(kate) == "0,30 1440x826", "edge to edge: all of the screen but the panel and title bar (" .. box(kate) .. ")")
+    check(box(kate) == "0,34 1440x822", "edge to edge: all of the screen but the panel and title bar (" .. box(kate) .. ")")
     f = kirkshell.frame_of(kate)
-    check(f.top == 30 and f.side == 0 and f.radius == 0, "edge to edge: frame known for the minimize animation")
+    check(f.top == 34 and f.side == 0 and f.radius == 0, "edge to edge: frame known for the minimize animation")
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 800x600", "edge to edge: and back")
     os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")
@@ -1617,11 +1631,11 @@ do
           "without the plugin: an app asking to be maximized as it opens is maximized (" .. box(opening) .. ")")
     -- an X11 window opening as big as the screen: without the plugin it
     -- can't be told from a menu or overlay, so it is left as it is
-    local x11 = window("0xc9", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 39 },
-                                                 size = { x = 1422, y = 808 } })
+    local x11 = window("0xc9", "electron-app", { monitor = mon, xwayland = true, at = { x = 9, y = 43 },
+                                                 size = { x = 1422, y = 804 } })
     table.insert(state.windows, x11)
     fire("window.open", x11)
-    check(#x11.tags == 0 and box(x11) == "9,39 1422x808", "without the plugin: an X11 window opening big is left as it is")
+    check(#x11.tags == 0 and box(x11) == "9,43 1422x804", "without the plugin: an X11 window opening big is left as it is")
 
     -- tiling mode: apps' requests ignored as they open, their button works
     write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "tiling": true }')

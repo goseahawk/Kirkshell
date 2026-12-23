@@ -492,15 +492,15 @@ Item {
             const entries = [];
             if (root.showIcons) {
                 entries.push({ text: "New Folder…", icon: "folder-new", run: () => root.newFolder(cell) });
-                entries.push({ text: "New Text File…", icon: "text-plain", run: () => root.newTextFile(cell) });
+                entries.push({ text: "New Text File…", icon: "document-new", run: () => root.newTextFile(cell) });
                 entries.push({ text: "Paste", icon: "edit-paste", enabled: DesktopFiles.canPaste, run: () => root.paste(cell) });
                 entries.push({ separator: true });
                 entries.push({ text: "Sort Icons by Name", icon: "view-sort-ascending", run: () => root.sortByName() });
-                entries.push({ text: "Open Desktop Folder", icon: "system-file-manager", run: () => DesktopFiles.openFolder() });
+                entries.push({ text: "Open Desktop Folder", icon: "folder-open", run: () => DesktopFiles.openFolder() });
                 entries.push({ separator: true });
             }
-            entries.push({ text: "Configure Display Settings…", icon: "preferences-desktop-display", run: () => Ui.openSettings("displays") });
-            entries.push({ text: "Configure Desktop and Wallpaper…", icon: "preferences-desktop-wallpaper", run: () => Ui.openSettings("desktop") });
+            entries.push({ text: "Display Settings…", icon: "monitor", run: () => Ui.openSettings("displays") });
+            entries.push({ text: "Desktop and Wallpaper…", icon: "viewimage", run: () => Ui.openSettings("desktop") });
             return entries;
         }, x, y);
     }

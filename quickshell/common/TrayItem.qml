@@ -28,8 +28,8 @@ Item {
 
     HoverRect {
         anchors.fill: parent
-        anchors.topMargin: root.showTitle ? 0 : 5
-        anchors.bottomMargin: root.showTitle ? 0 : 5
+        anchors.topMargin: root.showTitle ? 0 : 7
+        anchors.bottomMargin: root.showTitle ? 0 : 7
         hovered: root.hovered
         pressed: mouse.pressed
         color: root.item.status === Status.NeedsAttention ? Theme.alpha(Theme.neutral, 0.3)

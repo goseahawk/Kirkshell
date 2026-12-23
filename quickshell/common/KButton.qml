@@ -1,6 +1,6 @@
 import QtQuick
 
-// A push button in the Breeze style
+// A push button: a soft filled shape, in the accent color for the main one
 Item {
     id: root
 
@@ -11,27 +11,31 @@ Item {
 
     signal clicked
 
-    implicitWidth: Math.max(80, row.implicitWidth + 24)
-    implicitHeight: Math.max(32, row.implicitHeight + 12)
+    implicitWidth: Math.max(80, row.implicitWidth + 28)
+    implicitHeight: Math.max(34, row.implicitHeight + 14)
     opacity: enabled ? 1 : 0.5
+    activeFocusOnTab: true
 
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: root.primary ? (mouse.pressed ? Qt.darker(Theme.accent, 1.15) : root.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
-                            : (mouse.pressed ? Theme.pressed : Theme.button)
-        border.width: 1
-        border.color: root.hovered || root.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.15)
+        color: root.primary ? (mouse.pressed ? Qt.darker(Theme.accent, 1.12) : root.hovered ? Qt.lighter(Theme.accent, 1.07) : Theme.accent)
+                            : (mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control)
+        border.width: root.activeFocus ? 2 : 0
+        border.color: root.primary ? Theme.text : Theme.accent
+
+        Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
     }
 
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: 6
+        spacing: 7
 
         KIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
+            line: true
             implicitSize: 16
             visible: root.icon !== ""
         }
@@ -39,7 +43,8 @@ Item {
         KText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: root.primary ? Theme.accentText : Theme.buttonText
+            color: root.primary ? Theme.accentText : Theme.text
+            font.weight: Font.Medium
         }
     }
 

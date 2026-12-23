@@ -64,29 +64,25 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: page.adapter === null
         color: Theme.negative
         font.pointSize: Theme.fontSize
         text: "No Bluetooth found on this computer, or the Bluetooth service (bluetooth.service) is not running."
     }
 
-    Form {
+    Card {
         visible: page.adapter !== null
 
-        FormLabel { text: "Bluetooth:" }
         SwitchRow {
-            text: page.on ? "On" : "Off"
+            title: "Bluetooth"
             checked: page.on
             onToggled: c => page.adapter.enabled = c
         }
 
-        FormLabel {
-            visible: page.on
-            text: "Visibility:"
-        }
         SwitchRow {
             visible: page.on
-            text: "Other devices can find this computer"
+            title: "Let other devices find this computer"
             note: "As “" + (page.adapter ? page.adapter.name : "") + "”. You only need this to pair from the other device."
             checked: page.adapter !== null && page.adapter.discoverable
             onToggled: c => page.adapter.discoverable = c
@@ -126,6 +122,7 @@ SettingsPage {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: dev.modelData.icon || "preferences-system-bluetooth"
+                        line: true
                         fallback: "preferences-system-bluetooth"
                         implicitSize: 24
                     }
@@ -228,6 +225,7 @@ SettingsPage {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: near.modelData.icon || "preferences-system-bluetooth"
+                        line: true
                         fallback: "preferences-system-bluetooth"
                         implicitSize: 22
                     }

@@ -26,22 +26,6 @@ SettingsPage {
     property string titleBars: ""
     property string buildOutput: ""
 
-    // Hyprland picks the change up once settings.json is written
-    function reloadSoon() {
-        reloadTimer.restart();
-    }
-
-    Timer {
-        id: reloadTimer
-        interval: 800
-        onTriggered: reloader.running = true
-    }
-
-    Process {
-        id: reloader
-        command: ["hyprctl", "reload"]
-    }
-
     Process {
         id: statusCheck
         command: [page.tool, "status", "titlebars"]
@@ -68,7 +52,7 @@ SettingsPage {
         onExited: code => {
             if (code === 0) {
                 page.titleBars = "ready";
-                page.reloadSoon();
+                Session.reloadHyprland();
             } else {
                 page.titleBars = "failed";
                 page.buildOutput = (buildErr.text + "\n" + buildOut.text).trim().split("\n").slice(0, 3).join("\n");
@@ -86,155 +70,177 @@ SettingsPage {
     onVisibleChanged: if (visible && !builder.running) statusCheck.running = true
     Component.onCompleted: statusCheck.running = true
 
-    Form {
-        FormLabel { text: "New windows:" }
-        ColumnLayout {
-            spacing: 4
-
-            KComboBox {
-                Layout.preferredWidth: 320
-                popupLayer: page.popupLayer
-                options: [
-                    { text: "Float, like on Plasma", value: false },
-                    { text: "Tile side by side", value: true }
-                ]
-                value: Settings.tiling
-                onActivated: v => {
-                    if (v === Settings.tiling) return;
-                    Settings.tiling = v;
-                    page.reloadSoon();
-                }
-            }
-            Note {
-                Layout.maximumWidth: 420
-                text: "Windows that are already open stay as they are. Meta+T floats or tiles one window either way."
+    Card {
+        ChoiceRow {
+            title: "New windows"
+            note: "Windows already open stay as they are. Meta+T floats or tiles one."
+            popupLayer: page.popupLayer
+            options: [
+                { text: "Float", value: false },
+                { text: "Tile side by side", value: true }
+            ]
+            value: Settings.tiling
+            onActivated: v => {
+                if (v === Settings.tiling) return;
+                Settings.tiling = v;
+                Session.reloadHyprland();
             }
         }
 
-        FormLabel { text: "Maximized windows:" }
         SwitchRow {
-            text: "Float, with a gap round them like the panel"
+            title: "Gap round maximized windows"
+            note: "They float a little way in from the edges, like the panel."
             checked: Settings.floatingMaximized
             onToggled: c => {
                 Settings.floatingMaximized = c;
-                page.reloadSoon();
+                Session.reloadHyprland();
             }
         }
 
-        FormLabel { text: "Minimizing:" }
         SwitchRow {
-            text: "Show windows going into their icon on the panel"
-            note: "And coming back out of it when you open them again."
+            title: "Minimize animation"
+            note: "Windows go into their icon on the panel, and come back out of it."
             checked: Settings.animateMinimize
             onToggled: c => Settings.animateMinimize = c
         }
 
-        FormLabel { text: "Title bars:" }
-        ColumnLayout {
-            spacing: 6
+        SwitchRow {
+            title: "Outline in the accent color"
+            note: "Round the window you are using, instead of a faint line."
+            checked: Settings.accentBorder
+            onToggled: c => {
+                Settings.accentBorder = c;
+                Session.reloadHyprland();
+            }
+        }
+    }
 
+    Section {
+        title: "Title bars"
+
+        Card {
             SwitchRow {
-                text: "Title bars with minimize, maximize and close buttons"
+                title: "Minimize, maximize and close buttons"
+                note: "Apps that draw their own title bar, as Firefox and Chrome do, get no second one. To change that for an app, right-click it on the panel and click Show Title Bar."
                 checked: Settings.titleBars
                 onToggled: c => {
                     Settings.titleBars = c;
                     if (c && page.titleBars !== "ready") page.buildTitleBars();
-                    else page.reloadSoon();
+                    else Session.reloadHyprland();
                 }
             }
 
-            Note {
-                Layout.maximumWidth: 420
+            SettingRow {
                 visible: Settings.titleBars && page.titleBars !== "" && page.titleBars !== "ready"
-                text: page.titleBars === "building" || page.titleBars === "settingUp" ? "Setting up the title bars. This takes a minute or two…"
+                note: page.titleBars === "building" || page.titleBars === "settingUp" ? "Setting up the title bars. This takes a minute or two…"
                       : page.titleBars === "failed" ? "The title bars could not be set up:\n" + page.buildOutput
                       : "The title bars are not set up for the installed version of Hyprland yet."
+                noteColor: page.titleBars === "failed" ? Theme.negative : Theme.textMuted
+
+                KButton {
+                    visible: page.titleBars === "missing" || page.titleBars === "failed"
+                    text: page.titleBars === "failed" ? "Try Again" : "Set Them Up"
+                    onClicked: page.buildTitleBars()
+                }
             }
 
-            KButton {
-                visible: Settings.titleBars && (page.titleBars === "missing" || page.titleBars === "failed")
-                text: page.titleBars === "failed" ? "Try again" : "Set them up"
-                icon: "run-build"
-                onClicked: page.buildTitleBars()
-            }
+            SettingRow {
+                visible: Settings.titleBars && page.exceptions.length > 0
+                title: "Changed for"
+                note: "Click one to go back to what the app asks for."
+                below: true
 
-            Note {
-                Layout.maximumWidth: 420
-                visible: Settings.titleBars
-                text: "Apps that draw their own title bar, as Firefox and Chrome do, get no second one. To change that for an app, right-click it on the panel and click Show Title Bar."
-            }
-        }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
 
-        FormLabel {
-            visible: Settings.titleBars && page.exceptions.length > 0
-            text: "Changed for:"
-        }
-        ColumnLayout {
-            visible: Settings.titleBars && page.exceptions.length > 0
-            spacing: 6
+                    Repeater {
+                        model: page.exceptions
 
-            Flow {
-                Layout.fillWidth: true
-                Layout.maximumWidth: 520
-                spacing: 6
+                        IconButton {
+                            required property var modelData
 
-                Repeater {
-                    model: page.exceptions
-
-                    IconButton {
-                        required property var modelData
-
-                        flat: false
-                        icon: modelData.icon
-                        fallbackIcon: "application-x-executable"
-                        iconSize: 18
-                        text: modelData.name + (modelData.titleBar ? ": title bar" : ": no title bar") + "   ✕"
-                        tooltip: "Go back to what " + modelData.name + " asks for"
-                        onClicked: TitleBars.clearException(modelData.app)
+                            flat: false
+                            icon: modelData.icon
+                            fallbackIcon: "application-x-executable"
+                            iconSize: 18
+                            text: modelData.name + (modelData.titleBar ? ": title bar" : ": no title bar") + "   ✕"
+                            tooltip: "Go back to what " + modelData.name + " asks for"
+                            onClicked: TitleBars.clearException(modelData.app)
+                        }
                     }
                 }
             }
-
-            Note {
-                Layout.maximumWidth: 420
-                text: "Click one to go back to what the app asks for."
-            }
         }
+    }
 
-        FormLabel { text: "Virtual desktops:" }
-        RowLayout {
-            spacing: 6
+    Section {
+        title: "Virtual desktops"
 
-            KButton {
-                implicitWidth: 36
-                text: "−"
-                enabled: Settings.desktops > 1
-                onClicked: {
-                    Settings.desktops = Math.max(1, Settings.desktops - 1);
-                    page.reloadSoon();
+        Card {
+            SettingRow {
+                title: "Desktops"
+                note: "Switch with Ctrl+F1 to F4, Ctrl+Meta+arrows, or by swiping three fingers sideways."
+
+                // fewer, how many, more
+                Rectangle {
+                    implicitWidth: 104
+                    implicitHeight: 34
+                    radius: Theme.radius
+                    color: Theme.control
+
+                    IconButton {
+                        id: fewer
+                        anchors.left: parent.left
+                        width: 34
+                        height: 34
+                        tooltip: "Fewer desktops"
+                        enabled: Settings.desktops > 1
+                        opacity: enabled ? 1 : 0.4
+                        onClicked: {
+                            Settings.desktops = Math.max(1, Settings.desktops - 1);
+                            Session.reloadHyprland();
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 11
+                            height: 1.5
+                            color: Theme.text
+                        }
+                    }
+                    KText {
+                        anchors.centerIn: parent
+                        text: Settings.desktops
+                        font.weight: Font.Medium
+                    }
+                    IconButton {
+                        anchors.right: parent.right
+                        width: 34
+                        height: 34
+                        tooltip: "More desktops"
+                        enabled: Settings.desktops < 20
+                        opacity: enabled ? 1 : 0.4
+                        onClicked: {
+                            Settings.desktops = Math.min(20, Settings.desktops + 1);
+                            Session.reloadHyprland();
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 11
+                            height: 1.5
+                            color: Theme.text
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1.5
+                            height: 11
+                            color: Theme.text
+                        }
+                    }
                 }
             }
-            KText {
-                Layout.preferredWidth: 28
-                horizontalAlignment: Text.AlignHCenter
-                text: Settings.desktops
-                font.weight: Font.DemiBold
-            }
-            KButton {
-                implicitWidth: 36
-                text: "+"
-                enabled: Settings.desktops < 20
-                onClicked: {
-                    Settings.desktops = Math.min(20, Settings.desktops + 1);
-                    page.reloadSoon();
-                }
-            }
-        }
-
-        FormLabel {}
-        Note {
-            Layout.maximumWidth: 420
-            text: "Switch with Ctrl+F1 … F4, Ctrl+Meta+arrows, or by swiping three fingers sideways."
         }
     }
 }

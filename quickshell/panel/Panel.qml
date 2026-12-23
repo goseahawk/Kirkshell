@@ -6,8 +6,9 @@ import qs.common
 import qs.services
 import qs.popups
 
-// The panel along the bottom of each screen, laid out like Plasma's default
-// panel: launcher, pager, apps, system tray, clock, show desktop.
+// The panel along the bottom of each screen: a rounded, see-through bar
+// (Hyprland blurs what is behind it) with the launcher, the virtual desktops,
+// your apps, the tray, the status button (quick settings) and the clock.
 PanelWindow {
     id: panel
 
@@ -64,25 +65,26 @@ PanelWindow {
     Rectangle {
         id: background
         anchors.fill: parent
-        radius: panel.floating ? Theme.bigRadius : 0
-        color: Theme.alpha(Theme.window, 0.94)
+        radius: panel.floating ? Math.round(panel.thickness * 0.36) : 0
+        color: Theme.glassSurface
         border.width: panel.floating ? 1 : 0
-        border.color: Theme.alpha(Theme.text, 0.10)
+        border.color: Theme.edge
 
         Rectangle {
             visible: !panel.floating
             anchors.top: parent.top
             width: parent.width
             height: 1
-            color: Theme.alpha(Theme.text, 0.10)
+            color: Theme.edge
         }
     }
 
     RowLayout {
+        id: row
         anchors.fill: parent
-        anchors.leftMargin: 4
-        anchors.rightMargin: 4
-        spacing: 2
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        spacing: 4
 
         LauncherButton {
             panel: panel
@@ -98,12 +100,20 @@ PanelWindow {
         }
 
         PanelApps {
+            id: apps
             panel: panel
+            // (where it starts on the panel, to put the apps in the middle)
+            leftEdge: row.x + x
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
 
         Tray {
+            panel: panel
+            Layout.fillHeight: true
+        }
+
+        StatusButton {
             panel: panel
             Layout.fillHeight: true
         }
@@ -115,6 +125,7 @@ PanelWindow {
 
         ShowDesktop {
             panel: panel
+            visible: Settings.showDesktopButton
             Layout.fillHeight: true
         }
     }
@@ -128,6 +139,11 @@ PanelWindow {
     LazyLoader {
         active: Ui.popupScreen === panel.screen && Ui.popup === "calendar"
         CalendarPopup { targetScreen: panel.screen; panelWindow: panel }
+    }
+
+    LazyLoader {
+        active: Ui.popupScreen === panel.screen && Ui.popup === "quick"
+        QuickSettings { targetScreen: panel.screen; panelWindow: panel }
     }
 
     LazyLoader {
@@ -158,11 +174,6 @@ PanelWindow {
     LazyLoader {
         active: Ui.popupScreen === panel.screen && Ui.popup === "clipboard"
         ClipboardPopup { targetScreen: panel.screen; panelWindow: panel }
-    }
-
-    LazyLoader {
-        active: Ui.popupScreen === panel.screen && Ui.popup === "notifications"
-        NotificationsPopup { targetScreen: panel.screen; panelWindow: panel }
     }
 
     LazyLoader {

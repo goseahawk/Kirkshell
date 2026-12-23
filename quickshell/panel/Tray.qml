@@ -1,12 +1,13 @@
 import QtQuick
 import Quickshell
-import Quickshell.Bluetooth
 import Quickshell.Services.SystemTray
 import qs.common
 import qs.services
 
-// The system tray: app icons, then Kirkshell's own status icons, then the
-// arrow that shows hidden icons, like Plasma's system tray.
+// The tray: the arrow that shows hidden icons, apps' tray icons, then the
+// media controls (while something plays), the keyboard layout (with more
+// than one) and the clipboard. Network, sound, Bluetooth and the battery
+// are in the status button next to it.
 Row {
     id: root
 
@@ -26,10 +27,19 @@ Row {
     readonly property var items: SystemTray.items.values
     readonly property var shownItems: items.filter(i => !isHidden(i))
     readonly property var hiddenItems: items.filter(i => isHidden(i))
-    readonly property var adapter: Bluetooth.defaultAdapter
 
     height: panel.thickness
     spacing: 0
+
+    // Hidden icons
+    TrayButton {
+        panel: root.panel
+        visible: root.hiddenItems.length > 0
+        icon: "arrow-up"
+        fallbackIcon: "go-up"
+        popupName: "tray-hidden"
+        tooltip: "Show hidden icons"
+    }
 
     // Apps' tray icons
     Repeater {
@@ -79,89 +89,5 @@ Row {
         popupName: "clipboard"
         tooltip: "Clipboard"
         subtext: "Clipboard history"
-    }
-
-    TrayButton {
-        panel: root.panel
-        visible: root.adapter !== null
-        readonly property var connectedDevices: Bluetooth.devices.values.filter(d => d.connected)
-        icon: root.adapter && root.adapter.enabled
-              ? (connectedDevices.length > 0 ? "network-bluetooth-activated" : "network-bluetooth")
-              : "network-bluetooth"
-        dimmed: !root.adapter || !root.adapter.enabled
-        popupName: "bluetooth"
-        tooltip: "Bluetooth"
-        subtext: {
-            if (!root.adapter || !root.adapter.enabled) return "Bluetooth is off";
-            if (connectedDevices.length === 0) return "No devices connected";
-            return "Connected to " + connectedDevices.map(d => d.name || d.deviceName).join(", ");
-        }
-        onClicked: m => {
-            if (m.button === Qt.MiddleButton && root.adapter) root.adapter.enabled = !root.adapter.enabled;
-        }
-    }
-
-    TrayButton {
-        panel: root.panel
-        icon: Net.icon
-        fallbackIcon: "network-wired"
-        popupName: "network"
-        tooltip: "Networks"
-        subtext: Net.status
-    }
-
-    TrayButton {
-        panel: root.panel
-        visible: Audio.ready
-        icon: Audio.volumeIcon(Audio.volume, Audio.muted)
-        popupName: "volume"
-        tooltip: "Audio Volume"
-        subtext: Audio.muted ? "Muted" : "Volume at " + Math.round(Audio.volume * 100) + "%"
-        onClicked: m => {
-            if (m.button === Qt.MiddleButton) {
-                Audio.toggleMute();
-                Osd.showVolume();
-            }
-        }
-        onWheel: d => {
-            Audio.setVolume(Audio.volume + (d > 0 ? 0.05 : -0.05));
-            Osd.showVolume();
-        }
-    }
-
-    TrayButton {
-        panel: root.panel
-        visible: Power.hasBattery || Brightness.available
-        icon: Power.hasBattery ? Power.icon : "video-display-brightness"
-        fallbackIcon: "battery-good"
-        popupName: "battery"
-        tooltip: Power.hasBattery ? "Battery at " + Power.percent + "%" : "Brightness"
-        subtext: Power.hasBattery ? Power.status : "Screen brightness " + Math.round(Brightness.value * 100) + "%"
-        onWheel: d => {
-            if (!Brightness.available) return;
-            Brightness.set(Brightness.value + (d > 0 ? 0.05 : -0.05));
-            Osd.show("brightness", Brightness.value);
-        }
-    }
-
-    TrayButton {
-        panel: root.panel
-        icon: Notifs.dnd ? "notifications-disabled" : "notifications"
-        popupName: "notifications"
-        badge: Notifs.dnd ? 0 : Notifs.unread
-        tooltip: "Notifications"
-        subtext: Notifs.dnd ? "Do not disturb" : Notifs.count === 0 ? "No unread notifications"
-                 : Notifs.count === 1 ? "1 notification" : Notifs.count + " notifications"
-        onClicked: m => { if (m.button === Qt.MiddleButton) Notifs.setDnd(!Notifs.dnd); }
-    }
-
-    // Hidden icons
-    TrayButton {
-        panel: root.panel
-        visible: root.hiddenItems.length > 0
-        icon: "arrow-up"
-        fallbackIcon: "go-up"
-        popupName: "tray-hidden"
-        tooltip: "Show hidden icons"
     }
 }

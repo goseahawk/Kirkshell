@@ -5,8 +5,7 @@ import Quickshell.Wayland
 import qs.common
 import qs.services
 
-// The Alt+Tab window list: live thumbnails in a grid, like Plasma's
-// "Thumbnail Grid" task switcher
+// The Alt+Tab window list: a live picture of each window, in a grid
 PanelWindow {
     id: root
 
@@ -22,20 +21,26 @@ PanelWindow {
     readonly property int columns: Math.min(Switcher.windows.length, 5)
     readonly property int cellWidth: 230
     readonly property int cellHeight: 178
+    // (room for the shadow)
+    readonly property int pad: 18
 
-    implicitWidth: Math.max(320, columns * cellWidth + 32)
-    implicitHeight: grid.implicitHeight + title.implicitHeight + 52
+    implicitWidth: Math.max(320, columns * cellWidth + 32) + pad * 2
+    implicitHeight: grid.implicitHeight + title.implicitHeight + 52 + pad * 2
+
+    mask: Region { item: frame }
 
     Frame {
+        id: frame
         anchors.fill: parent
-        anchors.margins: 0
-        color: Theme.alpha(Theme.window, 0.95)
+        anchors.margins: root.pad
+        radius: Theme.hugeRadius
+        color: Theme.glassSurface
     }
 
     GridLayout {
         id: grid
-        x: 16
-        y: 16
+        x: root.pad + 16
+        y: root.pad + 16
         columns: Math.max(1, root.columns)
         rowSpacing: 0
         columnSpacing: 0
@@ -120,8 +125,8 @@ PanelWindow {
         id: title
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        width: parent.width - 40
+        anchors.bottomMargin: root.pad + 16
+        width: frame.width - 40
         horizontalAlignment: Text.AlignHCenter
         text: Switcher.current ? Tasks.titleOf(Switcher.current) : ""
         font.weight: Font.DemiBold

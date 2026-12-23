@@ -3,8 +3,9 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// A pop-up that opens above the panel, next to the button that opened it,
-// like the pop-ups of Plasma's panel widgets. Closes when you click
+// A pop-up that opens above the panel, next to the button that opened it.
+// See-through, with Hyprland's blur behind it (solid with Reduce
+// transparency), and it grows into place as it opens. Closes when you click
 // elsewhere or press Escape.
 PanelWindow {
     id: root
@@ -20,10 +21,12 @@ PanelWindow {
     property string side: ""
     property int popupWidth: 360
     property int popupHeight: 400
+    property real radius: Theme.bigRadius
 
     default property alias content: body.data
     readonly property bool shown: Ui.popup === popupName && Ui.popupScreen === targetScreen
-    readonly property int pad: 14
+    // (room for the shadow)
+    readonly property int pad: 18
 
     signal opened
 
@@ -42,7 +45,7 @@ PanelWindow {
     }
 
     implicitWidth: popupWidth + pad * 2
-    implicitHeight: popupHeight + pad + 6
+    implicitHeight: popupHeight + pad + 8
 
     margins {
         bottom: 0
@@ -57,12 +60,17 @@ PanelWindow {
         }
     }
 
-    mask: Region { item: frame }
+    mask: Region { item: area }
 
-    onShownChanged: if (shown) {
+    function appear() {
         body.forceActiveFocus();
+        growing.restart();
         opened();
     }
+
+    onShownChanged: if (shown) appear()
+    // (pop-ups made only when they open are shown from the start)
+    Component.onCompleted: if (shown) appear()
 
     HyprlandFocusGrab {
         active: root.shown && Ui.inHyprland
@@ -70,22 +78,41 @@ PanelWindow {
         onCleared: if (root.shown) Ui.close()
     }
 
-    Frame {
-        id: frame
+    // Where the pop-up takes clicks (the shadow round it does not)
+    Item {
+        id: area
         x: root.pad
         y: root.pad
         width: root.popupWidth
         height: root.popupHeight
-        color: Theme.alpha(Theme.window, 0.97)
     }
 
-    FocusScope {
-        id: body
+    Item {
+        id: stage
         x: root.pad
         y: root.pad
         width: root.popupWidth
         height: root.popupHeight
-        focus: true
-        Keys.onEscapePressed: Ui.close()
+        transformOrigin: Item.Bottom
+
+        Frame {
+            anchors.fill: parent
+            radius: root.radius
+            color: Theme.glassSurface
+        }
+
+        FocusScope {
+            id: body
+            anchors.fill: parent
+            focus: true
+            Keys.onEscapePressed: Ui.close()
+        }
+    }
+
+    ParallelAnimation {
+        id: growing
+        NumberAnimation { target: stage; property: "opacity"; from: 0; to: 1; duration: Theme.popAnim; easing.type: Easing.OutCubic }
+        NumberAnimation { target: stage; property: "scale"; from: 0.96; to: 1; duration: Theme.popAnim; easing.type: Easing.OutCubic }
+        NumberAnimation { target: stage; property: "y"; from: root.pad + 8; to: root.pad; duration: Theme.popAnim; easing.type: Easing.OutCubic }
     }
 }

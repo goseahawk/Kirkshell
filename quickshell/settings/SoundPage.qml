@@ -77,6 +77,7 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: !Audio.ready
         color: Theme.negative
         font.pointSize: Theme.fontSize
@@ -159,34 +160,25 @@ SettingsPage {
         title: "Sound cards"
         note: "A card's profile picks its outputs and inputs, such as HDMI or headphones, or a headset's microphone."
 
-        Form {
+        Card {
             Repeater {
                 model: page.cards
 
-                RowLayout {
-                    id: card
-
+                ChoiceRow {
                     required property var modelData
 
-                    Layout.columnSpan: 2
-                    spacing: 14
-
-                    FormLabel {
-                        text: card.modelData.name + ":"
-                    }
-                    KComboBox {
-                        Layout.preferredWidth: 320
-                        popupLayer: page.popupLayer
-                        value: card.modelData.current
-                        options: card.modelData.options
-                        onActivated: v => {
-                            if (v !== card.modelData.current) page.setProfile(card.modelData, v);
-                        }
+                    title: modelData.name
+                    popupLayer: page.popupLayer
+                    value: modelData.current
+                    options: modelData.options
+                    onActivated: v => {
+                        if (v !== modelData.current) page.setProfile(modelData, v);
                     }
                 }
             }
         }
     }
+
     // A device or app: chosen or not, its name, mute and volume, and for a
     // microphone how loud it hears
     component VolumeRow: Item {

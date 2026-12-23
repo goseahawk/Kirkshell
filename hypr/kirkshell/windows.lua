@@ -165,24 +165,25 @@ if hl.plugin.hyprbars ~= nil then
     -- Qt 6 weights run 100-900, Qt 5 ones 0-99 (75 = bold)
     local bold = weight and ((weight > 100 and weight >= 600) or (weight <= 100 and weight >= 63))
 
-    local height = 30
+    -- (the title a little quieter than the window's text)
+    local height = 34
     hl.config({
         plugin = {
             hyprbars = {
                 enabled = true,
                 bar_height = height,
                 bar_color = "rgb(" .. bar .. ")",
-                col = { text = "rgb(" .. text .. ")" },
+                col = { text = "rgba(" .. text .. "e0)" },
                 bar_text_font = family,
                 bar_text_size = font_px(font),
-                bar_text_weight = bold and "bold" or "normal",
+                bar_text_weight = bold and "bold" or "medium",
                 bar_text_align = "center",
                 bar_title_enabled = true,
                 bar_buttons_alignment = "right",
                 bar_part_of_window = true,
                 bar_precedence_over_border = true,
-                bar_padding = 10,
-                bar_button_padding = 9,
+                bar_padding = 12,
+                bar_button_padding = 8,
                 inactive_button_color = "rgba(" .. text_inactive .. "1a)",
                 on_double_click = "hyprctl dispatch 'kirkshell.toggle_maximize()'",
             },
@@ -195,14 +196,14 @@ if hl.plugin.hyprbars ~= nil then
         hl.plugin.hyprbars.add_button({
             bg_color = color,
             fg_color = "rgb(" .. glyph .. ")",
-            size = 18,
+            size = 16,
             icon = icon,
             action = "hyprctl dispatch '" .. action .. "'",
         })
     end
     button("✕", "rgb(" .. close .. ")", close_glyph, "kirkshell.close()")
-    button("□", "rgba(" .. text .. "1f)", text, "kirkshell.toggle_maximize()")
-    button("−", "rgba(" .. text .. "1f)", text, "kirkshell.minimize()")
+    button("□", "rgba(" .. text .. "1a)", text, "kirkshell.toggle_maximize()")
+    button("−", "rgba(" .. text .. "1a)", text, "kirkshell.minimize()")
 
     -- Windows in the background: dimmer title bar, like Breeze.
     hl.window_rule({

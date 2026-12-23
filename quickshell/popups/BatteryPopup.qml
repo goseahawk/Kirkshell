@@ -7,13 +7,14 @@ import qs.common
 import qs.services
 
 // Power and Battery: charge, power profile, brightness, and blocking
-// sleep, like Plasma's battery widget
+// sleep
 PanelPopup {
     id: root
 
     popupName: "battery"
     popupWidth: 380
-    popupHeight: col.implicitHeight + 24
+    popupHeight: col.implicitHeight + 34
+    radius: Theme.hugeRadius
 
     onOpened: Brightness.refresh()
 
@@ -22,15 +23,14 @@ PanelPopup {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 12
-        spacing: 10
+        anchors.margins: 16
+        spacing: 14
 
         PopupHeader {
             title: Power.hasBattery ? "Power and Battery" : "Brightness"
-            IconButton {
+            RoundButton {
                 icon: "configure"
-                iconSize: 16
-                tooltip: "Power Settings…"
+                tooltip: "Power Settings"
                 onClicked: { Ui.close(); Ui.openSettings("power"); }
             }
         }
@@ -39,10 +39,12 @@ PanelPopup {
         RowLayout {
             visible: Power.hasBattery
             Layout.fillWidth: true
+            Layout.leftMargin: 4
             spacing: 12
 
             KIcon {
                 name: Power.icon
+                line: true
                 fallback: "battery-good"
                 implicitSize: 32
             }
@@ -68,11 +70,11 @@ PanelPopup {
             Layout.fillWidth: true
             spacing: 6
 
-            KText { text: "Power Profile"; color: Theme.textMuted }
+            Caption { text: "Power profile" }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 6
 
                 Repeater {
                     model: [
@@ -103,11 +105,12 @@ PanelPopup {
             Layout.fillWidth: true
             spacing: 2
 
-            KText { text: "Display Brightness"; color: Theme.textMuted }
+            Caption { text: "Screen brightness" }
             RowLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
                 spacing: 8
-                KIcon { name: "video-display-brightness"; fallback: "brightness-high"; implicitSize: 18 }
+                KIcon { name: "video-display-brightness"; line: true; fallback: "brightness-high"; implicitSize: 18 }
                 KSlider {
                     Layout.fillWidth: true
                     value: Brightness.value
@@ -129,11 +132,12 @@ PanelPopup {
             Layout.fillWidth: true
             spacing: 2
 
-            KText { text: "Keyboard Brightness"; color: Theme.textMuted }
+            Caption { text: "Keyboard brightness" }
             RowLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
                 spacing: 8
-                KIcon { name: "input-keyboard-brightness"; fallback: "input-keyboard"; implicitSize: 18 }
+                KIcon { name: "input-keyboard-brightness"; line: true; fallback: "input-keyboard"; implicitSize: 18 }
                 KSlider {
                     Layout.fillWidth: true
                     value: Brightness.keyboard
@@ -151,6 +155,7 @@ PanelPopup {
         // Keep the computer awake (for presentations, long downloads...)
         RowLayout {
             Layout.fillWidth: true
+            Layout.leftMargin: 4
             spacing: 10
 
             ColumnLayout {
@@ -169,6 +174,13 @@ PanelPopup {
                 onToggled: on => inhibitor.running = on
             }
         }
+    }
+
+    component Caption: KText {
+        Layout.leftMargin: 4
+        color: Theme.textMuted
+        font.pointSize: Theme.smallFontSize
+        font.weight: Font.DemiBold
     }
 
     // Lives in the shell, not the pop-up, so it lasts after closing it

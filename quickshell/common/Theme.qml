@@ -21,16 +21,42 @@ Singleton {
     // Goes up when the icon theme or the colors change (Kirkshell Settings >
     // Appearance), once the shell has them, so that icons are drawn again
     property int iconRevision: 0
+    // Between a switch to light or dark and that (some seconds with qt6ct):
+    // line icons get the new color from KIcon meanwhile
+    property bool iconsBehind: false
+
+    function redrawIcons() {
+        iconRevision++;
+        if (iconsBehind) iconsBehindEnd.interval = 400;
+        if (iconsBehind) iconsBehindEnd.restart();
+    }
+
+    onDarkChanged: {
+        if (!started.done) return;
+        iconsBehind = true;
+        iconsBehindEnd.interval = 9000;
+        iconsBehindEnd.restart();
+    }
+
+    Timer {
+        id: iconsBehindEnd
+        onTriggered: root.iconsBehind = false
+    }
+
+    // (the colors are read as the shell starts: that is no switch)
+    Timer {
+        id: started
+        property bool done: false
+        running: true
+        interval: 3000
+        onTriggered: done = true
+    }
 
     readonly property color window: schemeColor("Colors:Window", "BackgroundNormal", "#1f2025")
-    readonly property color windowAlt: schemeColor("Colors:Window", "BackgroundAlternate", "#24252a")
     readonly property color view: schemeColor("Colors:View", "BackgroundNormal", "#16171b")
-    readonly property color viewAlt: schemeColor("Colors:View", "BackgroundAlternate", "#1c1d22")
     readonly property color button: schemeColor("Colors:Button", "BackgroundNormal", "#292a30")
-    readonly property color buttonText: schemeColor("Colors:Button", "ForegroundNormal", "#f3efe6")
     readonly property color text: schemeColor("Colors:Window", "ForegroundNormal", "#f3efe6")
     readonly property color textMuted: schemeColor("Colors:Window", "ForegroundInactive", "#a29e95")
-    readonly property color viewText: schemeColor("Colors:View", "ForegroundNormal", "#f3efe6")
     readonly property color accent: generalAccent !== "" ? parseColor(generalAccent, marigold) : schemeColor("Colors:Selection", "BackgroundNormal", "#f2a93b")
     readonly property color accentText: schemeColor("Colors:Selection", "ForegroundNormal", "#16171b")
     readonly property color link: schemeColor("Colors:Window", "ForegroundLink", "#f5ba60")
@@ -47,26 +73,64 @@ Singleton {
     readonly property color pressed: Qt.rgba(text.r, text.g, text.b, 0.14)
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
 
+    // Kirkshell's own surfaces, from back to front: a window's frame (the
+    // window color, as its title bar has), a page in it and cards on the
+    // page. Worked out from the window color, so they suit light and dark
+    // colors alike. The buttons and lists on them are a shade of the text
+    // color, to stand out on see-through pop-ups too.
+    readonly property color page: dark ? mix(window, text, 0.025) : mix(window, white, 0.45)
+    readonly property color card: dark ? mix(window, text, 0.062) : mix(window, white, 0.88)
+    readonly property color control: alpha(text, dark ? 0.09 : 0.1)
+    readonly property color controlHover: alpha(text, dark ? 0.14 : 0.15)
+    readonly property color controlPressed: alpha(text, dark ? 0.18 : 0.19)
+    // Thin outlines round cards, pop-ups and the panel
+    readonly property color edge: alpha(text, dark ? 0.08 : 0.12)
+    // Text that matters least (dates, other months' days); still easy to read
+    readonly property color textDim: mix(text, window, dark ? 0.42 : 0.36)
+    // The accent color for words: as much of it as can still be read well
+    readonly property color accentWords: {
+        for (let t = 0; t < 1; t += 0.05) {
+            const c = mix(accent, text, t);
+            if (contrast(c, window) >= 4.8) return c;
+        }
+        return text;
+    }
+
+    // The panel, pop-ups, menus and notifications: see-through, with the
+    // blur Hyprland puts behind them, unless Reduce transparency is on
+    // (Kirkshell Settings > Appearance)
+    readonly property bool glass: !Settings.reduceTransparency
+    readonly property color surface: dark ? mix(window, black, 0.04) : mix(window, white, 0.4)
+    readonly property color glassSurface: alpha(surface, glass ? (dark ? 0.8 : 0.9) : 1)
+    readonly property color black: Qt.rgba(0, 0, 0, 1)
+    readonly property color white: Qt.rgba(1, 1, 1, 1)
+
     readonly property string generalAccent: value("General", "AccentColor", "")
 
     // Fonts: the general font from Kirkshell Settings > Appearance; DM Sans
-    // for the Kirkus brand screens (lock and log out).
+    // for the lock screen's clock and date.
     readonly property var fontParts: value("General", "font", "Google Sans,10").split(",")
     readonly property string fontFamily: fontParts[0] || "Google Sans"
     readonly property real fontSize: Math.max(7, parseFloat(fontParts[1]) || 10)
     readonly property real smallFontSize: Math.max(7, fontSize - 1)
     readonly property string brandFont: "DM Sans"
 
-    // Sizes
-    readonly property int radius: 6
-    readonly property int bigRadius: 10
+    // Sizes. Corners: buttons, fields and list rows; cards; pop-ups and
+    // menus; the big pop-ups (launcher, quick settings)
+    readonly property int radius: 9
+    readonly property int cardRadius: 12
+    readonly property int bigRadius: 16
+    readonly property int hugeRadius: 20
     readonly property int spacing: 6
-    readonly property int padding: 10
+    // Text size of page titles in Kirkshell Settings
+    readonly property real titleFontSize: fontSize + 8
     readonly property real animationFactor: {
         const f = parseFloat(value("KDE", "AnimationDurationFactor", "1"));
         return isNaN(f) ? 1 : Math.max(0, f);
     }
+    // Hover and press; pop-ups opening; bigger moves
     readonly property int shortAnim: Math.round(120 * animationFactor)
+    readonly property int popAnim: Math.round(180 * animationFactor)
     readonly property int longAnim: Math.round(220 * animationFactor)
 
     function value(group, key, fallback) {
@@ -89,6 +153,16 @@ Singleton {
 
     function alpha(c, a) {
         return Qt.rgba(c.r, c.g, c.b, a);
+    }
+
+    // How well two colors can be told apart (WCAG: 1 to 21)
+    function contrast(a, b) {
+        const light = c => {
+            const f = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+        };
+        const x = light(a), y = light(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
 
     function mix(a, b, t) {

@@ -26,7 +26,7 @@ Item {
         hovered: root.hovered
         pressed: root.pressed
         checked: root.checked
-        idleColor: root.flat ? "transparent" : Theme.button
+        idleColor: root.flat ? "transparent" : Theme.alpha(Theme.text, 0.07)
     }
 
     Row {
@@ -37,6 +37,7 @@ Item {
         KIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
+            line: true
             fallback: root.fallbackIcon
             implicitSize: root.iconSize
             visible: root.icon !== ""

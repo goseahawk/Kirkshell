@@ -63,16 +63,16 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 3
-                    color: cell.active ? Theme.accentSoft : area.containsMouse ? Theme.hover : Theme.alpha(Theme.text, 0.05)
-                    border.width: 1
-                    border.color: cell.active ? Theme.accent : Theme.alpha(Theme.text, 0.25)
+                    radius: 6
+                    color: cell.active ? Theme.accentSoft : area.containsMouse ? Theme.alpha(Theme.text, 0.12) : Theme.alpha(Theme.text, 0.06)
+                    border.width: cell.active ? 1 : 0
+                    border.color: Theme.alpha(Theme.accent, 0.7)
                 }
 
                 // Windows on this desktop
                 Item {
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: 2
                     clip: true
 
                     Repeater {
@@ -91,10 +91,8 @@ Item {
                             y: (at[1] - (cell.mon ? cell.mon.y : 0)) * sy
                             width: Math.max(2, size[0] * sx)
                             height: Math.max(2, size[1] * sy)
-                            radius: 1
-                            color: modelData.activated ? Theme.alpha(Theme.accent, 0.45) : Theme.alpha(Theme.text, 0.18)
-                            border.width: 1
-                            border.color: modelData.activated ? Theme.accent : Theme.alpha(Theme.text, 0.45)
+                            radius: 2
+                            color: modelData.activated ? Theme.alpha(Theme.accent, 0.6) : Theme.alpha(Theme.text, 0.22)
                         }
                     }
                 }

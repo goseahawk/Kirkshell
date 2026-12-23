@@ -307,7 +307,7 @@ PanelWindow {
                 width: Math.min(title.implicitWidth + 24, most)
                 height: title.implicitHeight + 10
                 radius: height / 2
-                color: Theme.alpha(Theme.window, 0.92)
+                color: Theme.alpha(Theme.surface, 0.92)
                 opacity: win.lit ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Theme.shortAnim } }

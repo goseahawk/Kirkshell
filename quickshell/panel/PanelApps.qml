@@ -10,6 +10,9 @@ Item {
     id: root
 
     required property var panel
+    // Where this item starts on the panel (to put the apps in the middle of
+    // the panel with "Apps in the middle", Kirkshell Settings > Desktop)
+    property real leftEdge: 0
 
     // The task button whose previews are showing (or about to)
     property var previewButton: null
@@ -204,6 +207,11 @@ Item {
         id: row
         height: parent.height
         spacing: 2
+        x: Settings.centerApps ? Math.max(0, Math.min(root.width - width, Math.round((root.panel.width - width) / 2 - root.leftEdge))) : 0
+        Behavior on x {
+            enabled: root.moveKey === "" && root.dropEntry === null
+            NumberAnimation { duration: Theme.popAnim; easing.type: Easing.OutCubic }
+        }
 
         Repeater {
             // Keyed by app, so buttons stay put while windows come and go

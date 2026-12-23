@@ -5,20 +5,24 @@ import Quickshell
 import Quickshell.Services.Notifications
 import qs.common
 
-// The notification server: pop-ups in the corner and a history in the
-// panel, like Plasma's notifications.
+// The notification server: pop-ups in the corner, and a list under the clock
 Singleton {
     id: root
 
     property var entries: []
     readonly property var popups: entries.filter(e => e.popup)
     readonly property int count: entries.length
-    // New since the history was last opened (the number on the bell)
+    // New since the list was last opened (the dot by the clock)
     property int unread: 0
     readonly property bool dnd: Settings.doNotDisturb
 
+    // The list under the clock is open: new ones go straight in it, and
+    // pop-ups still open are in it too
+    readonly property bool listOpen: Ui.popup === "calendar"
+
     function markRead() {
         unread = 0;
+        for (const e of popups.slice()) hidePopup(e);
     }
 
     function setDnd(on) {
@@ -100,11 +104,22 @@ Singleton {
         if (!n.resident) n.dismiss();
     }
 
+    // "now", "5 min", the time, "Yesterday" or the date
     function timeText(d) {
-        const secs = (Date.now() - d.getTime()) / 1000;
-        if (secs < 60) return "Just now";
-        if (secs < 3600) return Math.floor(secs / 60) + " min ago";
-        return Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat));
+        const now = clock.date;
+        const mins = Math.floor((Math.max(now.getTime(), Date.now()) - d.getTime()) / 60000);
+        if (mins < 1) return "now";
+        if (mins < 60) return mins + " min";
+        const day = t => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+        const days = Math.round((day(now) - day(d)) / 86400000);
+        if (days < 1) return Qt.formatTime(d, Settings.timeFormat(false));
+        if (days < 2) return "Yesterday";
+        return Qt.locale().toString(d, "MMM d");
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
     }
 
     Component {
@@ -130,14 +145,14 @@ Singleton {
             const key = root.appKey(n);
             root.rememberApp(n, key);
             // urgent ones always pop up
-            const showPopup = n.urgency === NotificationUrgency.Critical || (!root.dnd && root.popupsOn(key));
+            const showPopup = !root.listOpen && (n.urgency === NotificationUrgency.Critical || (!root.dnd && root.popupsOn(key)));
             const e = entryComponent.createObject(root, { notification: n, popup: showPopup });
             e.hide.connect(() => root.hidePopup(e));
             n.closed.connect(() => root.removeEntry(e));
-            // Keep the newest 100, like Plasma's history
+            // Keep the newest 100
             if (root.entries.length >= 100) root.dismiss(root.entries[root.entries.length - 1]);
             root.entries = [e].concat(root.entries);
-            root.unread = Math.min(root.unread + 1, root.entries.length);
+            if (!root.listOpen) root.unread = Math.min(root.unread + 1, root.entries.length);
         }
     }
 }

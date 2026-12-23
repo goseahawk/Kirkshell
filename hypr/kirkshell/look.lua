@@ -1,12 +1,23 @@
--- Window look: Kirkus colors, soft Breeze-style shadows, calm animations.
+-- Window look: Kirkus colors, rounded corners, soft deep shadows, calm
+-- animations.
 
 local kde = require("kirkshell.kde")
 local c = kde.colors()
 
--- A thin outline round each window, as in Breeze, and rounded corners
--- (windows.lua needs them too)
+-- A thin outline round each window, and rounded corners (windows.lua needs
+-- them too). The outline is a faint line, or the accent color with
+-- "Outline windows in the accent color" (Kirkshell Settings > Windows).
 kirkshell.border_size = 1
-kirkshell.rounding = 8
+kirkshell.rounding = 12
+local accent_border = kde.setting_bool("accentBorder", false)
+local active_border = accent_border and "rgb(" .. c.accent .. ")" or "rgba(" .. c.text .. "2e)"
+local inactive_border = accent_border and "rgba(" .. c.muted .. "33)" or "rgba(" .. c.text .. "17)"
+
+-- Blur behind the panel, pop-ups and notifications (rules.lua says which);
+-- none with Reduce transparency (Kirkshell Settings > Appearance), which
+-- makes them solid. It is the one part of the look that costs the graphics
+-- chip much.
+local blur = not kde.setting_bool("reduceTransparency", false)
 
 hl.config({
     general = {
@@ -14,8 +25,8 @@ hl.config({
         gaps_out = 8,
         border_size = kirkshell.border_size,
         col = {
-            active_border = "rgb(" .. c.accent .. ")",
-            inactive_border = "rgba(" .. c.muted .. "33)",
+            active_border = active_border,
+            inactive_border = inactive_border,
         },
         layout = "dwindle",
         resize_on_border = true,
@@ -36,34 +47,34 @@ hl.config({
         dim_modal = true,
         shadow = {
             enabled = true,
-            range = 18,
+            range = 26,
             render_power = 3,
-            offset = { 0, 4 },
-            color = "rgba(00000066)",
-            color_inactive = "rgba(00000033)",
+            offset = { 0, 8 },
+            color = "rgba(00000070)",
+            color_inactive = "rgba(00000038)",
         },
         blur = {
-            enabled = true,
-            size = 6,
+            enabled = blur,
+            size = 8,
             passes = 2,
             new_optimizations = true,
-            vibrancy = 0.1,
+            vibrancy = 0.15,
             popups = false,
         },
     },
 
     group = {
         col = {
-            border_active = "rgb(" .. c.accent .. ")",
-            border_inactive = "rgba(" .. c.muted .. "33)",
+            border_active = active_border,
+            border_inactive = inactive_border,
         },
         groupbar = {
             font_family = "Google Sans",
             font_size = 10,
             height = 18,
             gradients = true,
-            rounding = 4,
-            gradient_rounding = 4,
+            rounding = 6,
+            gradient_rounding = 6,
             text_color = "rgb(" .. c.accent_text .. ")",
             text_color_inactive = "rgb(" .. c.text .. ")",
             col = {

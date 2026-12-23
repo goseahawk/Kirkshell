@@ -6,52 +6,65 @@ import Quickshell.Widgets
 import qs.common
 import qs.services
 
-// The application launcher, laid out like Plasma's Kickoff: search at the
-// top, categories on the left, apps on the right, places and power
-// buttons at the bottom.
+// The application launcher: search first, then your favorite apps and your
+// recent files (or folders); "All apps" lists every app, by category.
+// Searching finds apps, Kirkshell Settings pages, folders, recent files,
+// other files (when the KDE file index runs), sums, web addresses, and runs
+// the text as a command. Apps can be dragged to the panel to pin them there.
 PanelPopup {
     id: root
 
     popupName: "launcher"
     wantsKeyboard: true
-    popupWidth: 680
-    popupHeight: 580
+    popupWidth: 640
+    popupHeight: 620
+    radius: Theme.hugeRadius
 
     property string query: ""
-    property string tab: "apps"          // "apps" or "places"
-    property string section: "favorites" // "favorites", "all" or a category
+    property string view: "home"         // "home" or "all"
+    property string category: ""         // in "all": "" for every app, or a category
+    property string lower: "recent"      // under the favorites: "recent" files or "places"
+    property string part: "grid"         // on "home", where the arrow keys are: "grid" or "list"
     property var fileResults: []
+    readonly property int columns: 6
 
     readonly property var favorites: {
         Apps.revision;
         return Settings.favorites.map(id => Apps.resolve(id)).filter(e => e);
     }
 
-    readonly property var sections: {
-        const list = [
-            { key: "favorites", name: "Favorites", icon: "favorite" },
-            { key: "all", name: "All Applications", icon: "applications-all" }
-        ];
+    readonly property var categories: {
+        const list = [{ key: "", name: "All" }];
         for (const c of Apps.categories)
-            if (Apps.inCategory(c.name).length > 0) list.push({ key: c.name, name: c.name, icon: c.icon });
-        if (Apps.inCategory("Lost & Found").length > 0)
-            list.push({ key: "Lost & Found", name: "Lost & Found", icon: "applications-other" });
+            if (Apps.inCategory(c.name).length > 0) list.push({ key: c.name, name: c.name });
+        if (Apps.inCategory("Lost & Found").length > 0) list.push({ key: "Lost & Found", name: "Other" });
         return list;
     }
 
-    readonly property var sectionApps: {
-        if (section === "all") return Apps.all;
-        if (section === "favorites") return [];
-        return Apps.inCategory(section);
+    readonly property var shownApps: category === "" ? Apps.all : Apps.inCategory(category)
+
+    // Under the favorites: recent files, or folders
+    readonly property var lowerRows: {
+        if (lower === "places") {
+            return User.places.map(p => ({
+                name: p.name, sub: p.url.startsWith("/") ? p.url.replace(User.home, "~") : "", icon: p.icon, fallbackIcon: "folder",
+                run: () => User.openPlace(p.url)
+            }));
+        }
+        return RecentFiles.files.slice(0, 4).map(f => ({
+            name: f.name, sub: f.folder + " · " + RecentFiles.when(f.time), icon: f.icon, fallbackIcon: f.fallbackIcon,
+            run: () => RecentFiles.open(f.path)
+        }));
     }
 
-    // Search results: apps, then a calculation, files and places, and
-    // finally running the text as a command (like KRunner)
+    // Search results: a sum first, then apps, Settings pages, folders, recent
+    // files and other files, web addresses, and running the text as a command
     readonly property var results: {
         const q = query.trim();
         if (q === "") return [];
+        const lq = q.toLowerCase();
         const list = Apps.search(q).map(e => ({
-            kind: "Application", entry: e, name: e.name,
+            kind: "App", entry: e, name: e.name,
             sub: e.genericName || e.comment || "", icon: e.icon,
             run: () => Apps.launch(e)
         }));
@@ -59,9 +72,43 @@ PanelPopup {
         const calc = calculate(q);
         if (calc !== null) {
             list.unshift({
-                kind: "Calculator", name: calc, sub: "Press Enter to copy " + calc, icon: "accessories-calculator",
+                kind: "Sum", name: calc, sub: "Press Enter to copy " + calc, icon: "accessories-calculator",
                 run: () => Quickshell.execDetached(["wl-copy", "--", calc])
             });
+        }
+
+        if (q.length >= 2) {
+            // (a page whose name starts with the words typed goes first,
+            // unless an app's does too)
+            const pages = Ui.findSettings(q).slice(0, 4).map(p => ({
+                kind: "Setting", name: p.name, sub: "Kirkshell Settings", icon: p.picture,
+                run: () => Ui.openSettings(p.id)
+            }));
+            const starts = r => r.name.toLowerCase().startsWith(lq);
+            if (pages.some(starts) && !list.some(starts)) {
+                list.unshift(...pages.filter(starts));
+                list.push(...pages.filter(p => !starts(p)));
+            } else {
+                list.push(...pages);
+            }
+            for (const p of User.places.filter(p => p.name.toLowerCase().indexOf(lq) >= 0)) {
+                const url = p.url;
+                list.push({ kind: "Folder", name: p.name, sub: url.startsWith("/") ? url.replace(User.home, "~") : "", icon: p.icon,
+                            run: () => User.openPlace(url) });
+            }
+        }
+
+        const shown = {};
+        for (const f of RecentFiles.files.filter(f => f.name.toLowerCase().indexOf(lq) >= 0).slice(0, 4)) {
+            const path = f.path;
+            shown[path] = true;
+            list.push({ kind: "Recent file", name: f.name, sub: f.folder + " · " + RecentFiles.when(f.time), icon: f.icon,
+                        fallbackIcon: f.fallbackIcon, run: () => RecentFiles.open(path) });
+        }
+        for (const f of fileResults) {
+            if (shown[f]) continue;
+            list.push({ kind: "File", name: f.split("/").pop(), sub: f.replace(User.home, "~"), icon: RecentFiles.iconFor(f, ""),
+                        run: () => RecentFiles.open(f) });
         }
 
         const path = q.startsWith("~") ? User.home + q.slice(1) : q;
@@ -72,11 +119,6 @@ PanelPopup {
             const url = q.startsWith("http") ? q : "https://" + q;
             list.push({ kind: "Location", name: "Open " + url, sub: "In your web browser", icon: "internet-web-browser",
                         run: () => Quickshell.execDetached(["xdg-open", url]) });
-        }
-
-        for (const f of fileResults) {
-            list.push({ kind: "File", name: f.split("/").pop(), sub: f.replace(User.home, "~"), icon: fileIcon(f),
-                        run: () => Quickshell.execDetached(["xdg-open", f]) });
         }
 
         list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "system-run",
@@ -97,81 +139,82 @@ PanelPopup {
         }
     }
 
-    function fileIcon(path) {
-        const ext = (path.split(".").pop() || "").toLowerCase();
-        const map = {
-            pdf: "application-pdf", png: "image-x-generic", jpg: "image-x-generic", jpeg: "image-x-generic",
-            gif: "image-x-generic", webp: "image-x-generic", svg: "image-svg+xml", mp3: "audio-x-generic",
-            flac: "audio-x-generic", ogg: "audio-x-generic", wav: "audio-x-generic", mp4: "video-x-generic",
-            mkv: "video-x-generic", webm: "video-x-generic", odt: "x-office-document", doc: "x-office-document",
-            docx: "x-office-document", ods: "x-office-spreadsheet", xlsx: "x-office-spreadsheet",
-            odp: "x-office-presentation", pptx: "x-office-presentation", zip: "application-zip",
-            tar: "application-x-tar", gz: "application-x-compressed-tar", txt: "text-plain", md: "text-markdown"
-        };
-        return map[ext] || "text-x-generic";
-    }
-
-    // The list that keyboard selection moves in
-    readonly property var currentView: query !== "" ? resultsView
-                                     : tab === "places" ? placesView
-                                     : section === "favorites" ? favoritesView : appsView
-
     function launchCurrent() {
-        const v = currentView;
-        if (v === resultsView) {
+        if (query !== "") {
             const r = results[Math.max(0, resultsView.currentIndex)];
             if (r) { Ui.close(); r.run(); }
-        } else if (v === placesView) {
-            const p = User.places[placesView.currentIndex];
-            if (p) { Ui.close(); User.openPlace(p.url); }
-        } else if (v === favoritesView) {
+        } else if (view === "all") {
+            const e = shownApps[appsView.currentIndex];
+            if (e) { Ui.close(); Apps.launch(e); }
+        } else if (part === "list") {
+            const r = lowerRows[lowerView.currentIndex];
+            if (r) { Ui.close(); r.run(); }
+        } else {
             const e = favorites[favoritesView.currentIndex];
             if (e) { Ui.close(); Apps.launch(e); }
-        } else {
-            const e = sectionApps[appsView.currentIndex];
-            if (e) { Ui.close(); Apps.launch(e); }
         }
+    }
+
+    // Up and down in a list; false at either end
+    function stepList(v, d) {
+        const i = v.currentIndex < 0 ? (d > 0 ? 0 : -1) : v.currentIndex + d;
+        if (i < 0 || i >= v.count) return false;
+        v.currentIndex = i;
+        v.positionViewAtIndex(i, ListView.Contain);
+        return true;
     }
 
     function handleKey(event) {
-        const v = currentView;
-        const count = v.count;
-        const grid = v === favoritesView;
-        let i = v.currentIndex;
-        switch (event.key) {
-        case Qt.Key_Down:
-            i = i < 0 ? 0 : Math.min(count - 1, i + (grid ? 4 : 1));
-            break;
-        case Qt.Key_Up:
-            i = Math.max(0, i - (grid ? 4 : 1));
-            break;
-        case Qt.Key_Right:
-            if (!grid || query !== "") return;
-            i = Math.min(count - 1, i + 1);
-            break;
-        case Qt.Key_Left:
-            if (!grid || query !== "") return;
-            i = Math.max(0, i - 1);
-            break;
-        case Qt.Key_PageDown:
-            i = Math.min(count - 1, i + 8);
-            break;
-        case Qt.Key_PageUp:
-            i = Math.max(0, i - 8);
-            break;
-        case Qt.Key_Return:
-        case Qt.Key_Enter:
+        const k = event.key;
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             launchCurrent();
             event.accepted = true;
             return;
-        case Qt.Key_Tab:
-            tab = tab === "apps" ? "places" : "apps";
+        }
+        if (query !== "" || view === "all") {
+            const v = query !== "" ? resultsView : appsView;
+            if (k === Qt.Key_Down) stepList(v, 1);
+            else if (k === Qt.Key_Up) stepList(v, -1);
+            else if (k === Qt.Key_PageDown) { v.currentIndex = Math.min(v.count - 1, v.currentIndex + 8); v.positionViewAtIndex(v.currentIndex, ListView.Contain); }
+            else if (k === Qt.Key_PageUp) { v.currentIndex = Math.max(0, v.currentIndex - 8); v.positionViewAtIndex(v.currentIndex, ListView.Contain); }
+            else return;
             event.accepted = true;
             return;
-        default:
+        }
+        if (part === "list") {
+            if (k === Qt.Key_Down) stepList(lowerView, 1);
+            else if (k === Qt.Key_Up) {
+                if (!stepList(lowerView, -1)) {
+                    lowerView.currentIndex = -1;
+                    part = "grid";
+                    favoritesView.currentIndex = Math.max(0, favorites.length - 1);
+                }
+            } else if (k === Qt.Key_Tab) {
+                part = "grid";
+                lowerView.currentIndex = -1;
+                favoritesView.currentIndex = 0;
+            } else return;
+            event.accepted = true;
             return;
         }
-        v.currentIndex = i;
+        const n = favorites.length;
+        let i = favoritesView.currentIndex;
+        if (k === Qt.Key_Right) i = Math.min(n - 1, i + 1);
+        else if (k === Qt.Key_Left) i = Math.max(0, i - 1);
+        else if (k === Qt.Key_Up) i = i < 0 ? 0 : Math.max(i % columns, i - columns);
+        else if (k === Qt.Key_Down || k === Qt.Key_Tab) {
+            if (k === Qt.Key_Down && i >= 0 && i + columns < n) i = i + columns;
+            else if (k === Qt.Key_Down && i < 0 && n > 0) i = 0;
+            else if (lowerView.count > 0) {
+                favoritesView.currentIndex = -1;
+                part = "list";
+                lowerView.currentIndex = 0;
+                event.accepted = true;
+                return;
+            }
+        } else return;
+        favoritesView.currentIndex = i;
+        favoritesView.positionViewAtIndex(i, GridView.Contain);
         event.accepted = true;
     }
 
@@ -198,12 +241,23 @@ PanelPopup {
 
     onOpened: {
         search.text = "";
-        tab = "apps";
-        section = "favorites";
+        view = "home";
+        category = "";
+        part = "grid";
         favoritesView.currentIndex = -1;
+        lowerView.currentIndex = -1;
         appsView.currentIndex = -1;
         menu.close();
         search.forceFocus();
+    }
+
+    // While an app is dragged out, only that one is lit
+    Connections {
+        target: Ui
+        function onDraggedAppChanged() {
+            if (Ui.draggedApp === null) return;
+            for (const v of [favoritesView, lowerView, appsView, resultsView]) v.currentIndex = -1;
+        }
     }
 
     onQueryChanged: {
@@ -236,179 +290,60 @@ PanelPopup {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 0
+        anchors.margins: 18
+        anchors.bottomMargin: 12
+        spacing: 14
 
-        // Header: who you are, and the search box
-        RowLayout {
+        KTextField {
+            id: search
             Layout.fillWidth: true
-            Layout.preferredHeight: 60
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
-            spacing: 10
-
-            // Your picture, or the first letter of your name
-            Item {
-                implicitWidth: 36
-                implicitHeight: 36
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 18
-                    color: Theme.accent
-
-                    KText {
-                        anchors.centerIn: parent
-                        text: User.name.charAt(0).toUpperCase()
-                        color: Theme.accentText
-                        font.pointSize: Theme.fontSize + 4
-                        font.weight: Font.Bold
-                    }
-                }
-
-                ClippingRectangle {
-                    anchors.fill: parent
-                    radius: 18
-                    color: "transparent"
-                    visible: avatar.status === Image.Ready
-
-                    Image {
-                        id: avatar
-                        anchors.fill: parent
-                        source: User.avatarUrl
-                        fillMode: Image.PreserveAspectCrop
-                        sourceSize: Qt.size(72, 72)
-                        asynchronous: true
-                    }
-                }
-            }
-
-            KText {
-                text: User.name
-                font.weight: Font.DemiBold
-                font.pointSize: Theme.fontSize + 1
-                Layout.maximumWidth: 200
-            }
-
-            Item { Layout.fillWidth: true }
-
-            KTextField {
-                id: search
-                Layout.preferredWidth: 380
-                icon: "search"
-                placeholder: "Search…"
-                onTextChanged: root.query = text
-                onKeyPressed: event => {
-                    if (event.key === Qt.Key_Escape) {
-                        if (search.text !== "") search.text = "";
-                        else Ui.close();
-                        event.accepted = true;
-                    } else {
-                        root.handleKey(event);
-                    }
+            implicitHeight: 44
+            radius: 22
+            icon: "search"
+            placeholder: "Search apps, files and settings"
+            onTextChanged: root.query = text
+            onKeyPressed: event => {
+                if (event.key === Qt.Key_Escape) {
+                    if (search.text !== "") search.text = "";
+                    else if (root.view === "all") root.view = "home";
+                    else Ui.close();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Backspace && search.text === "" && root.view === "all") {
+                    root.view = "home";
+                    event.accepted = true;
+                } else {
+                    root.handleKey(event);
                 }
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.line
-        }
-
-        // Body
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            // Categories, or places
-            ListView {
-                id: sidebar
-                visible: root.query === ""
-                x: 8
-                y: 8
-                width: 210
-                height: parent.height - 16
-                clip: true
-                spacing: 2
-                model: root.tab === "apps" ? root.sections : [{ key: "computer", name: "Computer", icon: "computer" }]
-                boundsBehavior: Flickable.StopAtBounds
+            // Favorites, and recent files or folders
+            ColumnLayout {
+                anchors.fill: parent
+                visible: root.query === "" && root.view === "home"
+                spacing: 6
 
-                delegate: Item {
-                    id: side
-                    required property var modelData
-                    readonly property bool selected: root.tab === "places" || root.section === modelData.key
-                    width: sidebar.width
-                    height: 36
+                SectionHeader {
+                    title: "Favorites"
 
-                    HoverRect {
-                        anchors.fill: parent
-                        hovered: sideMouse.containsMouse
-                        checked: side.selected
-                    }
-
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 10
-                        spacing: 10
-
-                        KIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: side.modelData.icon
-                            fallback: "applications-other"
-                            implicitSize: 22
-                        }
-                        KText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: side.modelData.name
-                            width: side.width - 52
-                        }
-                    }
-
-                    // Kickoff switches categories when you hover them
-                    Timer {
-                        id: hoverSwitch
-                        interval: 150
-                        onTriggered: if (root.tab === "apps") root.section = side.modelData.key
-                    }
-
-                    MouseArea {
-                        id: sideMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onContainsMouseChanged: {
-                            if (containsMouse) hoverSwitch.restart();
-                            else hoverSwitch.stop();
-                        }
-                        onClicked: if (root.tab === "apps") root.section = side.modelData.key
+                    PillButton {
+                        text: "All apps"
+                        arrow: true
+                        onClicked: { root.view = "all"; search.forceFocus(); }
                     }
                 }
-            }
 
-            Rectangle {
-                visible: root.query === ""
-                x: sidebar.x + sidebar.width + 8
-                y: 8
-                width: 1
-                height: parent.height - 16
-                color: Theme.line
-            }
-
-            Item {
-                id: content
-                visible: root.query === ""
-                x: sidebar.x + sidebar.width + 17
-                y: 8
-                width: parent.width - x - 8
-                height: parent.height - 16
-
-                // Favorites as a grid of icons
                 GridView {
                     id: favoritesView
-                    anchors.fill: parent
-                    visible: root.tab === "apps" && root.section === "favorites"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: cellHeight * Math.max(1, Math.min(2, Math.ceil(count / root.columns)))
                     clip: true
-                    cellWidth: Math.floor(width / 4)
-                    cellHeight: 104
+                    cellWidth: Math.floor(width / root.columns)
+                    cellHeight: 92
                     model: root.favorites
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
@@ -426,28 +361,29 @@ PanelPopup {
                         HoverRect {
                             anchors.fill: parent
                             anchors.margins: 3
-                            hovered: favoritesView.currentIndex === fav.index
+                            radius: Theme.cardRadius
+                            hovered: favoritesView.currentIndex === fav.index && root.part === "grid"
                             pressed: favMouse.pressed
                         }
 
                         Column {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 7
 
                             KIcon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 name: fav.modelData.icon
                                 fallback: "application-x-executable"
-                                implicitSize: 48
+                                implicitSize: 40
+                                scale: favMouse.pressed ? 0.92 : 1
+                                Behavior on scale { NumberAnimation { duration: 80 } }
                             }
                             KText {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: fav.width - 12
+                                width: fav.width - 10
                                 horizontalAlignment: Text.AlignHCenter
                                 text: fav.modelData.name
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                height: implicitHeight
+                                font.pointSize: Theme.smallFontSize
                             }
                         }
 
@@ -457,7 +393,11 @@ PanelPopup {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             drag.target: favDrag
-                            onContainsMouseChanged: if (containsMouse) favoritesView.currentIndex = fav.index
+                            onContainsMouseChanged: if (containsMouse && Ui.draggedApp === null) {
+                                root.part = "grid";
+                                lowerView.currentIndex = -1;
+                                favoritesView.currentIndex = fav.index;
+                            }
                             onClicked: m => {
                                 if (m.button === Qt.RightButton) {
                                     root.showAppMenu(fav.modelData, fav, m.x, m.y);
@@ -478,30 +418,135 @@ PanelPopup {
                     KText {
                         anchors.centerIn: parent
                         visible: favoritesView.count === 0
-                        text: "Right-click an app to add it to your favorites"
+                        text: "Right-click an app in All apps to add it here"
                         color: Theme.textMuted
                     }
                 }
 
-                // All apps, or one category
+                SectionHeader {
+                    Layout.topMargin: 8
+                    title: root.lower === "recent" ? "Recent files" : "Folders"
+
+                    PillButton {
+                        text: "Recent files"
+                        checked: root.lower === "recent"
+                        onClicked: { root.lower = "recent"; search.forceFocus(); }
+                    }
+                    PillButton {
+                        text: "Folders"
+                        checked: root.lower === "places"
+                        onClicked: { root.lower = "places"; search.forceFocus(); }
+                    }
+                }
+
+                ListView {
+                    id: lowerView
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    model: root.lowerRows
+                    currentIndex: -1
+                    boundsBehavior: Flickable.StopAtBounds
+                    acceptedButtons: Qt.NoButton
+                    keyNavigationEnabled: false
+
+                    delegate: ResultRow {
+                        required property var modelData
+                        required property int index
+                        width: lowerView.width
+                        name: modelData.name
+                        sub: modelData.sub
+                        icon: modelData.icon
+                        fallbackIcon: modelData.fallbackIcon || ""
+                        selected: lowerView.currentIndex === index && root.part === "list"
+                        onHoveredChanged: if (hovered) {
+                            root.part = "list";
+                            favoritesView.currentIndex = -1;
+                            lowerView.currentIndex = index;
+                        }
+                        onActivated: { Ui.close(); modelData.run(); }
+                    }
+
+                    KText {
+                        anchors.centerIn: parent
+                        visible: lowerView.count === 0
+                        text: root.lower === "recent" ? "Files you open show up here" : ""
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            // All apps, by category
+            ColumnLayout {
+                anchors.fill: parent
+                visible: root.query === "" && root.view === "all"
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    PillButton {
+                        text: "Back"
+                        icon: "go-previous"
+                        onClicked: { root.view = "home"; search.forceFocus(); }
+                    }
+
+                    KText {
+                        Layout.fillWidth: true
+                        text: "All apps"
+                        font.pointSize: Theme.fontSize + 1
+                        font.weight: Font.DemiBold
+                    }
+                }
+
+                ListView {
+                    id: chips
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    orientation: ListView.Horizontal
+                    spacing: 6
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.categories
+
+                    delegate: PillButton {
+                        required property var modelData
+                        text: modelData.name
+                        checked: root.category === modelData.key
+                        onClicked: {
+                            root.category = modelData.key;
+                            appsView.currentIndex = -1;
+                            appsView.positionViewAtBeginning();
+                            search.forceFocus();
+                        }
+                    }
+
+                    WheelHandler {
+                        onWheel: event => chips.flick(event.angleDelta.y * 8, 0)
+                    }
+                }
+
                 ListView {
                     id: appsView
-                    anchors.fill: parent
-                    visible: root.tab === "apps" && root.section !== "favorites"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                     clip: true
-                    model: root.sectionApps
+                    model: root.shownApps
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
                     acceptedButtons: Qt.NoButton
                     keyNavigationEnabled: false
                     highlightMoveDuration: 0
 
-                    delegate: AppRow {
+                    delegate: ResultRow {
                         required property var modelData
                         required property int index
                         width: appsView.width
                         entry: modelData
+                        compact: true
                         name: modelData.name
+                        sub: modelData.genericName || ""
                         icon: modelData.icon
                         selected: appsView.currentIndex === index
                         onHoveredChanged: if (hovered) appsView.currentIndex = index
@@ -509,40 +554,13 @@ PanelPopup {
                         onMenuRequested: (item, x, y) => root.showAppMenu(modelData, item, x, y)
                     }
                 }
-
-                // Places
-                ListView {
-                    id: placesView
-                    anchors.fill: parent
-                    visible: root.tab === "places"
-                    clip: true
-                    model: User.places
-                    currentIndex: -1
-                    boundsBehavior: Flickable.StopAtBounds
-                    acceptedButtons: Qt.NoButton
-                    keyNavigationEnabled: false
-
-                    delegate: AppRow {
-                        required property var modelData
-                        required property int index
-                        width: placesView.width
-                        big: true
-                        name: modelData.name
-                        sub: modelData.url.startsWith("/") ? modelData.url.replace(User.home, "~") : ""
-                        icon: modelData.icon
-                        selected: placesView.currentIndex === index
-                        onHoveredChanged: if (hovered) placesView.currentIndex = index
-                        onActivated: { Ui.close(); User.openPlace(modelData.url); }
-                    }
-                }
             }
 
             // Search results
             ListView {
                 id: resultsView
-                visible: root.query !== ""
                 anchors.fill: parent
-                anchors.margins: 8
+                visible: root.query !== ""
                 clip: true
                 model: root.results
                 currentIndex: 0
@@ -550,16 +568,16 @@ PanelPopup {
                 acceptedButtons: Qt.NoButton
                 keyNavigationEnabled: false
 
-                delegate: AppRow {
+                delegate: ResultRow {
                     required property var modelData
                     required property int index
                     width: resultsView.width
                     entry: modelData.entry || null
-                    big: true
                     name: modelData.name
                     sub: modelData.sub
                     kind: modelData.kind
                     icon: modelData.icon
+                    fallbackIcon: modelData.fallbackIcon || ""
                     selected: resultsView.currentIndex === index
                     onHoveredChanged: if (hovered) resultsView.currentIndex = index
                     onActivated: { Ui.close(); modelData.run(); }
@@ -574,62 +592,74 @@ PanelPopup {
             color: Theme.line
         }
 
-        // Footer: tabs on the left, power buttons on the right
+        // You, and Lock and Power
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 50
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            spacing: 4
+            spacing: 6
+
+            // Your picture, or the first letter of your name
+            Item {
+                implicitWidth: 34
+                implicitHeight: 34
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: Theme.accent
+
+                    KText {
+                        anchors.centerIn: parent
+                        text: User.name.charAt(0).toUpperCase()
+                        color: Theme.accentText
+                        font.pointSize: Theme.fontSize + 3
+                        font.weight: Font.Bold
+                    }
+                }
+
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    visible: avatar.status === Image.Ready
+
+                    Image {
+                        id: avatar
+                        anchors.fill: parent
+                        source: User.avatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize: Qt.size(68, 68)
+                        asynchronous: true
+                    }
+                }
+            }
+
+            KText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                text: User.name
+                font.weight: Font.Medium
+            }
 
             IconButton {
-                icon: "applications-all"
-                text: "Applications"
-                iconSize: 16
-                checked: root.tab === "apps"
-                onClicked: { root.tab = "apps"; search.forceFocus(); }
+                icon: "system-lock-screen"
+                iconSize: 18
+                tooltip: "Lock"
+                onClicked: { Ui.close(); Session.lock(); }
             }
             IconButton {
-                icon: "compass"
-                fallbackIcon: "folder-open"
-                text: "Places"
-                iconSize: 16
-                checked: root.tab === "places"
-                onClicked: { root.tab = "places"; search.forceFocus(); }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            IconButton {
-                icon: "system-suspend"
-                text: "Sleep"
-                iconSize: 16
-                onClicked: { Ui.close(); Session.suspend(); }
-            }
-            IconButton {
-                icon: "system-reboot"
-                text: "Restart"
-                iconSize: 16
-                onClicked: Session.showLogout("reboot")
-            }
-            IconButton {
+                id: power
                 icon: "system-shutdown"
-                text: "Shut Down"
-                iconSize: 16
-                onClicked: Session.showLogout("shutdown")
-            }
-            IconButton {
-                id: more
-                icon: "overflow-menu"
-                fallbackIcon: "application-menu"
-                iconSize: 16
-                tooltip: "Leave"
+                iconSize: 18
+                tooltip: "Sleep, restart, shut down or log out"
                 onClicked: {
-                    const p = more.mapToItem(menu, 0, 0);
+                    const p = power.mapToItem(menu, 0, 0);
                     menu.open([
-                        { text: "Lock", icon: "system-lock-screen", run: () => { Ui.close(); Session.lock(); } },
+                        { text: "Sleep", icon: "system-suspend", run: () => { Ui.close(); Session.suspend(); } },
+                        { text: "Restart", icon: "system-reboot", run: () => Session.showLogout("reboot") },
+                        { text: "Shut Down", icon: "system-shutdown", run: () => Session.showLogout("shutdown") },
+                        { separator: true },
                         { text: "Log Out", icon: "system-log-out", run: () => Session.showLogout("logout") }
-                    ], p.x - 160, p.y - 80);
+                    ], p.x - 200, p.y - 170);
                 }
             }
         }
@@ -640,8 +670,32 @@ PanelPopup {
         onShownChanged: if (!shown) search.forceFocus()
     }
 
-    // One row in the lists
-    component AppRow: Item {
+    // A heading over a part of the launcher, with buttons on the right
+    component SectionHeader: RowLayout {
+        id: header
+        property string title: ""
+        default property alias buttons: extra.data
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 30
+        spacing: 6
+
+        KText {
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            text: header.title
+            font.weight: Font.DemiBold
+        }
+
+        Row {
+            id: extra
+            spacing: 6
+            Layout.alignment: Qt.AlignVCenter
+        }
+    }
+
+    // One row of a list: an app, a file, a search result
+    component ResultRow: Item {
         id: row
 
         // The app (rows for apps can be dragged out, to the panel)
@@ -650,14 +704,16 @@ PanelPopup {
         property string sub: ""
         property string kind: ""
         property string icon: ""
-        property bool big: false
+        property string fallbackIcon: ""
+        property bool compact: false
         property bool selected: false
-        readonly property bool hovered: rowMouse.containsMouse
+        // (rows a dragged app passes over stay as they are)
+        readonly property bool hovered: rowMouse.containsMouse && Ui.draggedApp === null
 
         signal activated
         signal menuRequested(var item, real x, real y)
 
-        height: big ? 50 : 38
+        height: compact ? 42 : 50
 
         HoverRect {
             anchors.fill: parent
@@ -668,14 +724,14 @@ PanelPopup {
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.rightMargin: 12
+            spacing: 12
 
             KIcon {
                 name: row.icon
-                fallback: "application-x-executable"
-                implicitSize: row.big ? 32 : 22
-                Layout.preferredWidth: row.big ? 32 : 22
+                fallback: row.fallbackIcon !== "" ? row.fallbackIcon : "application-x-executable"
+                implicitSize: row.compact ? 26 : 30
+                Layout.preferredWidth: row.compact ? 26 : 30
             }
 
             ColumnLayout {

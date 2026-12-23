@@ -1,7 +1,8 @@
 import QtQuick
 import qs.common
 
-// "Peek at Desktop": hides all windows; click again to bring them back
+// Show the desktop: hides all windows; click again to bring them back
+// (Kirkshell Settings > Desktop puts this button on the panel)
 Item {
     id: root
 
@@ -21,6 +22,7 @@ Item {
     KIcon {
         anchors.centerIn: parent
         name: "user-desktop"
+        line: true
         fallback: "desktop"
         implicitSize: root.panel.iconSize
     }
@@ -35,7 +37,7 @@ Item {
     Tooltip {
         target: root
         show: mouse.containsMouse
-        text: "Peek at Desktop"
-        subtext: "Temporarily shows the desktop"
+        text: "Show Desktop"
+        subtext: "Click again to bring the windows back"
     }
 }

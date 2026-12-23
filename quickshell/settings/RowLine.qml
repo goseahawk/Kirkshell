@@ -9,8 +9,8 @@ Rectangle {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
-    anchors.leftMargin: 8
-    anchors.rightMargin: 8
+    anchors.leftMargin: 10
+    anchors.rightMargin: 10
     height: 1
-    color: Theme.line
+    color: Theme.edge
 }

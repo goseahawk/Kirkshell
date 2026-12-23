@@ -47,6 +47,7 @@ Item {
 
         KIcon {
             name: Net.signalIcon(row.network ? row.network.signalStrength : 0)
+            line: true
             implicitSize: 22
         }
         ColumnLayout {
@@ -74,6 +75,7 @@ Item {
         KIcon {
             visible: row.network && Net.secured(row.network)
             name: "object-locked"
+            line: true
             fallback: "lock"
             implicitSize: 16
             opacity: 0.7

@@ -33,96 +33,70 @@ SettingsPage {
     readonly property var rows: {
         const r = [];
         const add = (label, value) => { if (value) r.push({ label: label, value: value }); };
-        add("Computer:", [info.vendor, info.model].filter(v => v).join(" "));
-        add("Processor:", info.cpu ? info.cpu + (info.cores > 1 ? " (" + info.cores + " cores)" : "") : "");
-        add("Memory:", info.memory ? size(info.memory) : "");
-        add("Graphics:", (info.gpus || []).join(", "));
-        add("Disk:", info.disk ? size(info.disk) + (info.free ? " (" + size(info.free) + " free)" : "") : "");
-        add("System:", info.os ? info.os + (info.kernel ? ", Linux " + info.kernel : "") : "");
-        add("Kirkshell:", info.kirkshell || "");
-        add("Hyprland:", info.hyprland || "");
-        add("Quickshell:", info.quickshell || "");
+        add("Computer", [info.vendor, info.model].filter(v => v).join(" "));
+        add("Processor", info.cpu ? info.cpu + (info.cores > 1 ? " (" + info.cores + " cores)" : "") : "");
+        add("Memory", info.memory ? size(info.memory) : "");
+        add("Graphics", (info.gpus || []).join(", "));
+        add("Disk", info.disk ? size(info.disk) + (info.free ? " (" + size(info.free) + " free)" : "") : "");
+        add("System", info.os ? info.os + (info.kernel ? ", Linux " + info.kernel : "") : "");
+        add("Kirkshell", info.kirkshell || "");
+        add("Hyprland", info.hyprland || "");
+        add("Quickshell", info.quickshell || "");
         return r;
     }
 
-    Form {
-        FormLabel { text: "Computer name:" }
-        ColumnLayout {
-            spacing: 4
+    Card {
+        SettingRow {
+            title: "Computer name"
+            note: page.error !== "" ? page.error : "What other computers and devices on your network see. Changing it asks for an administrator's password."
+            noteColor: page.error !== "" ? Theme.negative : Theme.textMuted
 
-            RowLayout {
-                spacing: 8
-
-                KTextField {
-                    id: nameField
-                    implicitWidth: 260
-                    text: page.shownName
-                    onAccepted: saveName.clicked()
-                }
-                KButton {
-                    id: saveName
-                    text: "Save"
-                    visible: nameField.text.trim() !== page.shownName
-                    enabled: nameField.text.trim() !== "" && !page.busy
-                    onClicked: {
-                        if (!enabled) return;
-                        page.error = "";
-                        page.busy = true;
-                        namer.command = ["hostnamectl", "hostname", nameField.text.trim()];
-                        namer.running = true;
-                    }
-                }
+            KTextField {
+                id: nameField
+                implicitWidth: 220
+                text: page.shownName
+                onAccepted: saveName.clicked()
             }
-            Note {
-                text: page.error !== "" ? page.error : "What other computers and devices on your network see. Changing it asks for an administrator's password."
-                color: page.error !== "" ? Theme.negative : Theme.textMuted
+            KButton {
+                id: saveName
+                text: "Save"
+                visible: nameField.text.trim() !== page.shownName
+                enabled: nameField.text.trim() !== "" && !page.busy
+                onClicked: {
+                    if (!enabled) return;
+                    page.error = "";
+                    page.busy = true;
+                    namer.command = ["hostnamectl", "hostname", nameField.text.trim()];
+                    namer.running = true;
+                }
             }
         }
+    }
 
+    Card {
         Repeater {
             model: page.rows
 
-            // (two cells of the form for each)
-            Item {
-                id: cell
+            ValueRow {
                 required property var modelData
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                implicitHeight: valueText.implicitHeight
-
-                FormLabel {
-                    id: labelText
-                    width: 190
-                    text: cell.modelData.label
-                    anchors.topMargin: 0
-                }
-                KText {
-                    id: valueText
-                    x: 204
-                    width: parent.width - 204
-                    text: cell.modelData.value
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideNone
-                    topPadding: 0
-                }
+                title: modelData.label
+                value: modelData.value
             }
         }
+    }
 
-        FormLabel {}
-        KButton {
-            Layout.topMargin: 8
-            text: copied.running ? "Copied" : "Copy Details"
-            icon: "edit-copy"
-            onClicked: {
-                const lines = ["Computer name: " + page.shownName].concat(page.rows.map(r => r.label + " " + r.value));
-                Quickshell.execDetached(["wl-copy", "--", lines.join("\n")]);
-                copied.restart();
-            }
+    KButton {
+        text: copied.running ? "Copied" : "Copy Details"
+        icon: "edit-copy"
+        onClicked: {
+            const lines = ["Computer name: " + page.shownName].concat(page.rows.map(r => r.label + ": " + r.value));
+            Quickshell.execDetached(["wl-copy", "--", lines.join("\n")]);
+            copied.restart();
+        }
 
-            Timer {
-                id: copied
-                interval: 2000
-            }
+        Timer {
+            id: copied
+            interval: 2000
         }
     }
 

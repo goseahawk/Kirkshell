@@ -19,7 +19,7 @@ import qs.effects
 import qs.overview
 import qs.auth
 
-// Kirkshell: a Plasma-like desktop shell for Hyprland, in the Kirkus style
+// Kirkshell: a desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
     id: shell
 

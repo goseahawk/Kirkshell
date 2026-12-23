@@ -163,6 +163,7 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: !Accounts.available
         color: Theme.negative
         font.pointSize: Theme.fontSize
@@ -243,16 +244,15 @@ SettingsPage {
         }
     }
 
-    Form {
+    Card {
         visible: page.me !== null
 
-        FormLabel { text: "Name:" }
-        RowLayout {
-            spacing: 8
+        SettingRow {
+            title: "Name"
 
             KTextField {
                 id: nameField
-                implicitWidth: 260
+                implicitWidth: 240
                 placeholder: "Your full name"
                 invalid: text !== "" && !page.goodName(text)
                 onAccepted: saveName.clicked()
@@ -266,59 +266,55 @@ SettingsPage {
             }
         }
 
-        FormLabel { text: "Picture:" }
-        RowLayout {
-            spacing: 8
+        SettingRow {
+            title: "Picture"
+            note: "Shown on the lock screen and in the launcher."
 
-            KButton {
-                text: "Choose…"
-                icon: "document-open"
-                enabled: !Accounts.busy && !chooser.running
-                onClicked: {
-                    page.message = "";
-                    chooser.running = true;
-                }
-            }
             KButton {
                 text: "Remove"
                 visible: myAvatar.hasPicture
                 enabled: !Accounts.busy
                 onClicked: Accounts.setPicture(page.me, "")
             }
+            KButton {
+                text: "Choose…"
+                enabled: !Accounts.busy && !chooser.running
+                onClicked: {
+                    page.message = "";
+                    chooser.running = true;
+                }
+            }
         }
 
-        FormLabel { text: "Password:" }
-        ColumnLayout {
-            spacing: 6
+        SettingRow {
+            id: myPassword
+            readonly property bool changing: page.me !== null && page.passwordFor === page.me.login
+            title: "Password"
+            note: page.passwordFor === "" && page.changedMine && Accounts.done === "password"
+                  ? "Your password is changed. Passwords that apps saved (KDE Wallet) still open with your old one: change that one in KDE Wallet Manager." : ""
 
             KButton {
-                visible: page.passwordFor !== (page.me ? page.me.login : "")
-                text: "Change Password…"
+                visible: !myPassword.changing
+                text: "Change…"
                 onClicked: {
                     page.passwordFor = page.me.login;
                     page.changedMine = false;
                 }
             }
             PasswordForm {
-                visible: page.me !== null && page.passwordFor === page.me.login
+                visible: myPassword.changing
+                Layout.topMargin: 6
+                Layout.bottomMargin: 6
                 user: page.me
                 onSent: page.changedMine = true
                 onFinished: page.passwordFor = ""
             }
-            Note {
-                visible: page.passwordFor === "" && page.changedMine && Accounts.done === "password"
-                text: "Your password is changed. Passwords that apps saved (KDE Wallet) still open with your old one: change that one in KDE Wallet Manager."
-            }
         }
 
-        FormLabel {
-            visible: Accounts.sddm
-            text: "Log in:"
-        }
         SwitchRow {
             visible: Accounts.sddm
             enabled: !Accounts.busy
-            text: "Automatically, when the computer starts"
+            title: "Log in automatically when the computer starts"
             checked: page.me !== null && Accounts.autoLogin === page.me.login
             note: checked ? "Anyone who turns the computer on can use your account. The lock screen still asks for your password."
                 : Accounts.autoLogin !== "" ? "Now " + Accounts.autoLogin + " is logged in automatically."
@@ -326,11 +322,10 @@ SettingsPage {
             onToggled: c => Accounts.setAutoLogin(c)
         }
 
-        Note {
-            Layout.columnSpan: 2
+        SettingRow {
             visible: page.message !== "" || Accounts.error !== ""
-            text: page.message !== "" ? page.message : Accounts.error
-            color: Theme.negative
+            note: page.message !== "" ? page.message : Accounts.error
+            noteColor: Theme.negative
         }
     }
 
@@ -488,32 +483,32 @@ SettingsPage {
             onClicked: page.adding = true
         }
 
-        Form {
+        Card {
             visible: page.adding
 
-            FormLabel { text: "Full name:" }
-            KTextField {
-                id: newName
-                implicitWidth: 260
-                placeholder: "Their name"
-                invalid: text !== "" && !page.goodName(text)
-                onTextChanged: if (!page.loginEdited) newLogin.text = Accounts.loginFrom(text)
+            SettingRow {
+                title: "Full name"
+
+                KTextField {
+                    id: newName
+                    implicitWidth: 260
+                    placeholder: "Their name"
+                    invalid: text !== "" && !page.goodName(text)
+                    onTextChanged: if (!page.loginEdited) newLogin.text = Accounts.loginFrom(text)
+                }
             }
 
-            FormLabel { text: "User name:" }
-            ColumnLayout {
-                spacing: 4
+            SettingRow {
+                title: "User name"
+                note: Accounts.users.some(u => u.login === newLogin.text) ? "There is an account called " + newLogin.text + " already."
+                    : "Small letters (a to z), digits, - and _, starting with a letter."
+                noteColor: newLogin.invalid ? Theme.negative : Theme.textMuted
 
                 KTextField {
                     id: newLogin
                     implicitWidth: 260
                     placeholder: "For logging in"
                     invalid: text !== "" && !Accounts.validLogin(text)
-                }
-                Note {
-                    text: Accounts.users.some(u => u.login === newLogin.text) ? "There is an account called " + newLogin.text + " already."
-                        : "Small letters (a to z), digits, - and _, starting with a letter."
-                    color: newLogin.invalid ? Theme.negative : Theme.textMuted
                 }
                 Connections {
                     target: newLogin.input
@@ -523,40 +518,47 @@ SettingsPage {
                 }
             }
 
-            FormLabel { text: "Password:" }
-            KTextField {
-                id: newPassword
-                implicitWidth: 260
-                password: true
-                onAccepted: newAgain.forceFocus()
+            SettingRow {
+                title: "Password"
+
+                KTextField {
+                    id: newPassword
+                    implicitWidth: 260
+                    password: true
+                    onAccepted: newAgain.forceFocus()
+                }
             }
 
-            FormLabel { text: "Password again:" }
-            KTextField {
-                id: newAgain
-                implicitWidth: 260
-                password: true
-                invalid: text !== "" && text !== newPassword.text
-                onAccepted: addButton.clicked()
+            SettingRow {
+                title: "Password again"
+
+                KTextField {
+                    id: newAgain
+                    implicitWidth: 260
+                    password: true
+                    invalid: text !== "" && text !== newPassword.text
+                    onAccepted: addButton.clicked()
+                }
             }
 
-            FormLabel { text: "Kind:" }
-            KComboBox {
+            ChoiceRow {
                 id: newKind
-                Layout.preferredWidth: 380
+                title: "Kind"
+                note: value === "admin" ? "May change the computer's settings." : "Can't change the computer's settings."
                 popupLayer: page.popupLayer
                 value: "standard"
                 options: [
-                    { text: "Standard: can't change the computer's settings", value: "standard" },
-                    { text: "Administrator: may change the computer's settings", value: "admin" }
+                    { text: "Standard", value: "standard" },
+                    { text: "Administrator", value: "admin" }
                 ]
                 onActivated: v => newKind.value = v
             }
 
-            FormLabel {}
-            RowLayout {
-                spacing: 8
-
+            SettingRow {
+                KButton {
+                    text: "Cancel"
+                    onClicked: page.clearNew()
+                }
                 KButton {
                     id: addButton
                     text: "Add Account"
@@ -568,10 +570,6 @@ SettingsPage {
                         newPassword.text = "";
                         newAgain.text = "";
                     }
-                }
-                KButton {
-                    text: "Cancel"
-                    onClicked: page.clearNew()
                 }
             }
         }

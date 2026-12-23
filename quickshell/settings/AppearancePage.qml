@@ -49,162 +49,179 @@ SettingsPage {
         { dark: true, name: "Dark", scheme: Appearance.darkScheme }
     ].filter(m => m.scheme)
 
-    Section {
-        title: "Mode"
-        note: Appearance.loaded && page.modes.length === 0 ? "No light or dark colors were found. Run the install line again to put them back."
-            : AppLook.qt6ct ? "KDE apps that are open take new colors once they're opened again." : ""
+    Card {
+        SettingRow {
+            title: "Light or dark"
+            note: Appearance.loaded && page.modes.length === 0 ? "No light or dark colors were found. Run the install line again to put them back."
+                : AppLook.qt6ct ? "KDE apps that are open take new colors once they're opened again." : ""
+            below: true
 
-        Flow {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 640
-            spacing: 12
+            Flow {
+                Layout.fillWidth: true
+                spacing: 14
 
-            Repeater {
-                model: page.modes
+                Repeater {
+                    model: page.modes
 
-                Item {
-                    id: card
+                    Item {
+                        id: card
 
-                    required property var modelData
-                    readonly property var p: modelData.scheme.preview
-                    readonly property bool current: modelData.dark === Appearance.dark
+                        required property var modelData
+                        readonly property var p: modelData.scheme.preview
+                        readonly property bool current: modelData.dark === Appearance.dark
 
-                    width: 146
-                    height: 112
+                        width: 146
+                        height: 112
 
-                    Rectangle {
-                        id: frame
-                        width: parent.width
-                        height: 86
-                        radius: Theme.radius + 2
-                        color: card.p.window
-                        border.width: card.current ? 2 : 1
-                        border.color: card.current ? Theme.accent
-                                      : cardMouse.containsMouse ? Theme.alpha(Theme.accent, 0.6) : Theme.line
-                        clip: true
-
-                        // a little window: its title bar, a list with a selected row
                         Rectangle {
-                            x: 1
-                            y: 1
-                            width: parent.width - 2
-                            height: 16
-                            radius: Theme.radius + 1
-                            color: card.p.header
+                            id: frame
+                            width: parent.width
+                            height: 86
+                            radius: Theme.cardRadius
+                            color: card.p.window
+                            border.width: card.current ? 2 : 1
+                            border.color: card.current ? Theme.accent
+                                          : cardMouse.containsMouse ? Theme.alpha(Theme.accent, 0.6) : Theme.line
+                            clip: true
+
+                            // a little window: its title bar, a list with a selected row
+                            Rectangle {
+                                x: 1
+                                y: 1
+                                width: parent.width - 2
+                                height: 16
+                                radius: Theme.cardRadius - 1
+                                color: card.p.header
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 40
+                                    height: 3
+                                    radius: 1.5
+                                    color: card.p.text
+                                    opacity: 0.7
+                                }
+                            }
 
                             Rectangle {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 40
-                                height: 3
-                                radius: 1.5
-                                color: card.p.text
-                                opacity: 0.7
-                            }
-                        }
+                                x: 10
+                                y: 26
+                                width: parent.width - 20
+                                height: 50
+                                radius: 6
+                                color: card.p.view
 
-                        Rectangle {
-                            x: 10
-                            y: 26
-                            width: parent.width - 20
-                            height: 50
-                            radius: 3
-                            color: card.p.view
-
-                            Column {
-                                x: 6
-                                y: 6
-                                spacing: 5
-                                Repeater {
-                                    model: 3
-                                    Rectangle {
-                                        required property int index
-                                        width: card.width - 32
-                                        height: 9
-                                        radius: 2
-                                        color: index === 1 ? card.p.selection : "transparent"
-
+                                Column {
+                                    x: 6
+                                    y: 6
+                                    spacing: 5
+                                    Repeater {
+                                        model: 3
                                         Rectangle {
-                                            x: 4
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: [56, 70, 44][parent.index]
-                                            height: 3
-                                            radius: 1.5
-                                            color: card.p.text
-                                            opacity: 0.75
+                                            required property int index
+                                            width: card.width - 32
+                                            height: 9
+                                            radius: 4
+                                            color: index !== 1 ? "transparent" : Appearance.accent !== "" ? Theme.accent : card.p.selection
+
+                                            Rectangle {
+                                                x: 4
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: [56, 70, 44][parent.index]
+                                                height: 3
+                                                radius: 1.5
+                                                color: card.p.text
+                                                opacity: 0.75
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    KText {
-                        anchors.top: frame.bottom
-                        anchors.topMargin: 6
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: card.modelData.name
-                        font.weight: card.current ? Font.DemiBold : Font.Normal
-                    }
+                        KText {
+                            anchors.top: frame.bottom
+                            anchors.topMargin: 6
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: card.modelData.name
+                            font.weight: card.current ? Font.DemiBold : Font.Normal
+                        }
 
-                    MouseArea {
-                        id: cardMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (!card.current) Appearance.setMode(card.modelData.dark)
+                        MouseArea {
+                            id: cardMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: if (!card.current) Appearance.setMode(card.modelData.dark)
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingRow {
+            title: "Accent color"
+            note: "For selected items, focus, switches and the lock screen."
+            below: true
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                // the color scheme's own
+                Swatch {
+                    swatch: Appearance.schemeAccent || Theme.accent
+                    selected: Appearance.accent === ""
+                    tooltip: "The default"
+                    own: true
+                    onPicked: Appearance.setAccent("")
+                }
+
+                Repeater {
+                    model: page.accents
+
+                    Swatch {
+                        required property string modelData
+                        swatch: modelData
+                        selected: page.accentHex.toLowerCase() === modelData.toLowerCase()
+                        onPicked: Appearance.setAccent(modelData)
+                    }
+                }
+
+                // one of your own: #rrggbb
+                KTextField {
+                    id: customAccent
+                    width: 110
+                    height: 32
+                    placeholder: "#rrggbb"
+                    text: page.accentHex !== "" && !page.accents.includes(page.accentHex.toLowerCase()) ? page.accentHex : ""
+                    onKeyPressed: invalid = false
+                    onAccepted: {
+                        // #rrggbb or #rgb, with or without the #
+                        let t = text.trim().replace(/^#/, "");
+                        if (/^[0-9a-fA-F]{3}$/.test(t)) t = t.split("").map(ch => ch + ch).join("");
+                        invalid = !/^[0-9a-fA-F]{6}$/.test(t);
+                        if (!invalid) Appearance.setAccent("#" + t);
                     }
                 }
             }
         }
     }
 
-    // ---- Accent color
     Section {
-        title: "Accent color"
-        note: "For selected items, focus and switches."
+        title: "Effects"
 
-        Flow {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 640
-            spacing: 10
-
-            // the color scheme's own
-            Swatch {
-                swatch: Appearance.schemeAccent || Theme.accent
-                selected: Appearance.accent === ""
-                tooltip: "The default"
-                own: true
-                onPicked: Appearance.setAccent("")
-            }
-
-            Repeater {
-                model: page.accents
-
-                Swatch {
-                    required property string modelData
-                    swatch: modelData
-                    selected: page.accentHex.toLowerCase() === modelData.toLowerCase()
-                    onPicked: Appearance.setAccent(modelData)
-                }
-            }
-
-            // one of your own: #rrggbb
-            KTextField {
-                id: customAccent
-                width: 110
-                height: 32
-                placeholder: "#rrggbb"
-                text: page.accentHex !== "" && !page.accents.includes(page.accentHex.toLowerCase()) ? page.accentHex : ""
-                onKeyPressed: invalid = false
-                onAccepted: {
-                    // #rrggbb or #rgb, with or without the #
-                    let t = text.trim().replace(/^#/, "");
-                    if (/^[0-9a-fA-F]{3}$/.test(t)) t = t.split("").map(ch => ch + ch).join("");
-                    invalid = !/^[0-9a-fA-F]{6}$/.test(t);
-                    if (!invalid) Appearance.setAccent("#" + t);
+        Card {
+            SwitchRow {
+                title: "Reduce transparency"
+                note: "The panel and pop-ups turn solid, with no blur behind them. Worth a try if they open slowly."
+                checked: Settings.reduceTransparency
+                onToggled: c => {
+                    Settings.reduceTransparency = c;
+                    Session.reloadHyprland();
                 }
             }
         }
@@ -213,13 +230,13 @@ SettingsPage {
     // ---- Fonts
     Section {
         title: "Fonts"
+        note: "Menus, toolbars and window titles use the text font too. Some apps change only when they open again."
 
-        Form {
-            FormLabel { text: "Text:" }
-            RowLayout {
-                spacing: 8
+        Card {
+            SettingRow {
+                title: "Text"
+
                 KComboBox {
-                    Layout.preferredWidth: 240
                     popupLayer: page.popupLayer
                     value: Appearance.fontFamily(Appearance.font)
                     options: page.fontFamilies
@@ -234,11 +251,11 @@ SettingsPage {
                 }
             }
 
-            FormLabel { text: "Fixed width:" }
-            RowLayout {
-                spacing: 8
+            SettingRow {
+                title: "Fixed width"
+                note: "For the terminal and code."
+
                 KComboBox {
-                    Layout.preferredWidth: 240
                     popupLayer: page.popupLayer
                     value: Appearance.fontFamily(Appearance.fixedFont)
                     options: page.monoFamilies
@@ -253,20 +270,15 @@ SettingsPage {
                 }
             }
         }
-
-        Note {
-            text: "Menus, toolbars and window titles use the text font too. Some apps change only when they open again."
-        }
     }
 
     // ---- Icons and pointer
     Section {
         title: "Icons and pointer"
 
-        Form {
-            FormLabel { text: "Icons:" }
-            KComboBox {
-                Layout.preferredWidth: 240
+        Card {
+            ChoiceRow {
+                title: "Icons"
                 popupLayer: page.popupLayer
                 value: Appearance.iconTheme
                 options: {
@@ -278,11 +290,10 @@ SettingsPage {
                 onActivated: v => Appearance.setIconTheme(v)
             }
 
-            FormLabel { text: "Pointer:" }
-            RowLayout {
-                spacing: 8
+            SettingRow {
+                title: "Mouse pointer"
+
                 KComboBox {
-                    Layout.preferredWidth: 240
                     popupLayer: page.popupLayer
                     value: Appearance.cursorTheme
                     options: {
@@ -306,6 +317,7 @@ SettingsPage {
 
     Note {
         id: failure
+        Layout.leftMargin: 4
         visible: text !== ""
         color: Theme.negative
         font.pointSize: Theme.fontSize
@@ -353,7 +365,7 @@ SettingsPage {
                 width: 12
                 height: 12
                 radius: 6
-                color: Theme.window
+                color: Theme.card
             }
         }
 

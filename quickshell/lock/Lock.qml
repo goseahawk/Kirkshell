@@ -6,8 +6,8 @@ import Quickshell.Services.Pam
 import qs.common
 import qs.services
 
-// The lock screen. Looks like the Kirkus login screen; unlock with your
-// password.
+// The lock screen, over your wallpaper: the time, your picture and a box for
+// your password (LockSurface.qml draws it on each screen).
 Scope {
     id: root
 

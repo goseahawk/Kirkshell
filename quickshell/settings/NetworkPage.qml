@@ -160,6 +160,7 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: !Net.available
         color: Theme.negative
         font.pointSize: Theme.fontSize
@@ -167,6 +168,7 @@ SettingsPage {
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: page.message !== ""
         color: Theme.negative
         font.pointSize: Theme.fontSize
@@ -177,17 +179,15 @@ SettingsPage {
     Section {
         visible: Net.wifi !== null
         title: "Wi-Fi"
+        note: Networking.wifiEnabled && Net.networks.length > 0 ? "Click a network to connect to it." : ""
 
-        SwitchRow {
-            text: "Wi-Fi"
-            note: !Networking.wifiHardwareEnabled ? "Wi-Fi is switched off on this computer (a key or switch on it, or airplane mode)." : ""
-            checked: Networking.wifiEnabled
-            onToggled: c => Networking.wifiEnabled = c
-        }
-
-        Note {
-            visible: Networking.wifiEnabled && Net.networks.length > 0
-            text: "Click a network to connect to it."
+        Card {
+            SwitchRow {
+                title: "Wi-Fi"
+                note: !Networking.wifiHardwareEnabled ? "Wi-Fi is switched off on this computer (a key or switch on it, or airplane mode)." : ""
+                checked: Networking.wifiEnabled
+                onToggled: c => Networking.wifiEnabled = c
+            }
         }
 
         ListBox {
@@ -254,6 +254,7 @@ SettingsPage {
                         KIcon {
                             name: deviceBox.d.type === "wifi" ? (Net.activeWifi ? Net.signalIcon(Net.activeWifi.signalStrength) : "network-wireless")
                                                                : "network-wired-activated"
+                            line: true
                             fallback: "network-wired"
                             implicitSize: 22
                         }
@@ -287,7 +288,7 @@ SettingsPage {
                                 ["DNS", deviceBox.d.dns.join(", ")],
                                 ["Hardware address", deviceBox.d.hw],
                                 ["Device", deviceBox.d.device]
-                            ].filter(r => r[1] !== "").reduce((all, r) => all.concat([{ label: true, text: r[0] + ":" }, { label: false, text: r[1] }]), [])
+                            ].filter(r => r[1] !== "").reduce((all, r) => all.concat([{ label: true, text: r[0] }, { label: false, text: r[1] }]), [])
 
                             delegate: KText {
                                 required property var modelData
@@ -305,6 +306,7 @@ SettingsPage {
 
         // a cable that is plugged in but not connected, or not plugged in
         Note {
+            Layout.leftMargin: 4
             visible: Net.wired !== null && !Net.wiredConnected
             text: Net.wired && Net.wired.hasLink === false ? "Wired: no cable plugged in." : "Wired: not connected."
         }
@@ -339,6 +341,7 @@ SettingsPage {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: "network-wireless"
+                        line: true
                         implicitSize: 20
                     }
 
@@ -428,6 +431,7 @@ SettingsPage {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: "network-vpn"
+                        line: true
                         fallback: "network-wired"
                         implicitSize: 20
                     }

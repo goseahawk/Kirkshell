@@ -3,7 +3,7 @@ import Quickshell
 import qs.common
 import qs.services
 
-// Right-click menu of an app on the panel, like Plasma's
+// Right-click menu of an app on the panel
 PanelPopup {
     id: root
 
@@ -64,7 +64,7 @@ PanelPopup {
         const app = first ? Tasks.appIdOf(first) : "";
         if (Settings.titleBars && app !== "" && app !== "org.quickshell") {
             const has = TitleBars.hasTitleBar(first, app);
-            list.push({ text: "Show Title Bar", icon: "preferences-system-windows", checked: has, run: () => TitleBars.setTitleBar(app, first, !has) });
+            list.push({ text: "Show Title Bar", icon: "window", checked: has, run: () => TitleBars.setTitleBar(app, first, !has) });
         }
 
         if (entry) {

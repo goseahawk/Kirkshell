@@ -1,7 +1,7 @@
 import QtQuick
 
-// A box to choose one of a list of options (Breeze style). Needs the
-// window's DropDownLayer as `popupLayer`.
+// A box to choose one of a list of options, as wide as what it shows. Needs
+// the window's DropDownLayer as `popupLayer`.
 Item {
     id: root
 
@@ -21,8 +21,8 @@ Item {
 
     signal activated(var value)
 
-    implicitWidth: 240
-    implicitHeight: 32
+    implicitWidth: Math.ceil(Math.max(110, Math.min(320, label.x + label.implicitWidth + 36)))
+    implicitHeight: 34
     opacity: enabled ? 1 : 0.5
     activeFocusOnTab: true
 
@@ -34,9 +34,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: mouse.pressed ? Theme.pressed : Theme.button
-        border.width: 1
-        border.color: root.hovered || root.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.15)
+        color: mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control
+        border.width: root.activeFocus ? 2 : 0
+        border.color: Theme.accent
+
+        Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
     }
 
     KIcon {
@@ -51,21 +53,21 @@ Item {
     }
 
     KText {
-        anchors.left: optionIcon.visible ? optionIcon.right : parent.left
-        anchors.leftMargin: optionIcon.visible ? 8 : 10
-        anchors.right: arrow.left
-        anchors.rightMargin: 6
+        id: label
+        x: root.currentIcon !== "" ? 36 : 12
+        width: Math.max(0, arrow.x - 6 - x)
         anchors.verticalCenter: parent.verticalCenter
         text: root.currentText
-        color: Theme.buttonText
+        color: Theme.text
     }
 
     KIcon {
         id: arrow
         anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         name: "arrow-down"
+        line: true
         fallback: "go-down"
         implicitSize: 16
     }

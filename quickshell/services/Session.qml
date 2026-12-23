@@ -46,6 +46,18 @@ Singleton {
         Quickshell.execDetached(["systemctl", "suspend"]);
     }
 
+    // For settings Hyprland reads from settings.json as its own settings
+    // load: load them again, once the file is written
+    function reloadHyprland() {
+        hyprlandReload.restart();
+    }
+
+    Timer {
+        id: hyprlandReload
+        interval: 800
+        onTriggered: Quickshell.execDetached(["hyprctl", "reload"])
+    }
+
     function showLogout(action) {
         if (locked) return;
         Ui.close();

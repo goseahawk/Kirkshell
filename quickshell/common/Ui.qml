@@ -15,6 +15,11 @@ Singleton {
     property real popupX: 0
     // Extra data for the pop-up (for example the task a menu is for)
     property var popupData: null
+    // The pop-up this one was opened from (quick settings), which its back
+    // button goes back to
+    property string popupParent: ""
+    // Notifications are in the clock's pop-up now
+    readonly property var popupAliases: ({ "notifications": "calendar" })
 
     property bool launcherSearch: false
     // The app being dragged out of the launcher (to drop it on the panel)
@@ -29,6 +34,60 @@ Singleton {
     property bool settingsOpen: false
     property string settingsPage: "displays"
 
+    // Kirkshell Settings' pages, in the order and groups of its sidebar: a
+    // line icon for that, a picture for search results, and the words "Find a
+    // setting" (and the launcher's search) look for
+    readonly property var settingsPages: [
+        { id: "displays", group: "devices", name: "Displays", icon: "monitor", picture: "preferences-desktop-display",
+          words: "screens monitors resolution scale refresh rate arrange lid laptop screen turn off mirror rotate" },
+        { id: "sound", group: "devices", name: "Sound", icon: "audio-volume-high", picture: "preferences-desktop-sound",
+          words: "audio volume speakers headphones microphone output input apps" },
+        { id: "network", group: "devices", name: "Network", icon: "network-wireless", picture: "preferences-system-network",
+          words: "wi-fi wifi wireless internet wired ethernet vpn password" },
+        { id: "bluetooth", group: "devices", name: "Bluetooth", icon: "network-bluetooth", picture: "preferences-system-bluetooth",
+          words: "devices pair headphones mouse keyboard" },
+        { id: "printers", group: "devices", name: "Printers", icon: "printer-symbolic", picture: "preferences-devices-printer",
+          words: "print printing cups" },
+        { id: "power", group: "devices", name: "Power", icon: "battery-good-symbolic", picture: "preferences-system-power-management",
+          words: "battery sleep suspend idle lock screen dim power button energy" },
+        { id: "notifications", group: "personal", name: "Notifications", icon: "notifications", picture: "preferences-desktop-notification-bell",
+          words: "do not disturb pop-ups apps" },
+        { id: "appearance", group: "personal", name: "Appearance", icon: "palette-symbolic", picture: "preferences-desktop-theme-global",
+          words: "dark mode light colors accent theme fonts icons pointer cursor transparency blur see-through" },
+        { id: "desktop", group: "personal", name: "Desktop", icon: "viewimage", picture: "preferences-desktop-wallpaper",
+          words: "wallpaper background icons panel height floating clock date seconds show desktop apps in the middle" },
+        { id: "windows", group: "personal", name: "Windows", icon: "window", picture: "preferences-system-windows",
+          words: "title bars tiling floating maximize minimize animation virtual desktops outline border" },
+        { id: "touchpad", group: "input", name: "Touchpad", icon: "input-touchpad", picture: "preferences-desktop-touchpad",
+          words: "trackpad tap to click scrolling natural speed gestures right-click" },
+        { id: "mouse", group: "input", name: "Mouse", icon: "input-mouse", picture: "preferences-desktop-mouse",
+          words: "pointer speed acceleration scrolling buttons left-handed" },
+        { id: "keyboard", group: "input", name: "Keyboard", icon: "input-keyboard", picture: "preferences-desktop-keyboard",
+          words: "layouts languages repeat delay num lock numlock wake usb" },
+        { id: "apps", group: "system", name: "Default Apps", icon: "starred-symbolic", picture: "preferences-desktop-default-applications",
+          words: "default browser web email file manager terminal text editor" },
+        { id: "startup", group: "system", name: "Startup Apps", icon: "media-playback-start", picture: "preferences-system-login",
+          words: "autostart login log in" },
+        { id: "users", group: "system", name: "Users", icon: "system-users", picture: "preferences-system-users",
+          words: "accounts password picture name administrator log in automatically" },
+        { id: "region", group: "system", name: "Region & Language", icon: "languages", picture: "preferences-desktop-locale",
+          words: "language locale formats units" },
+        { id: "datetime", group: "system", name: "Date & Time", icon: "clock", picture: "preferences-system-time",
+          words: "time zone clock 24-hour 12-hour" },
+        { id: "about", group: "system", name: "About", icon: "help-about", picture: "help-about",
+          words: "computer name hostname system information version memory" }
+    ]
+
+    // The pages whose name or words have all the words of a search in them
+    function findSettings(query) {
+        const words = String(query).toLowerCase().split(/\s+/).filter(w => w !== "");
+        if (words.length === 0) return settingsPages;
+        return settingsPages.filter(p => {
+            const hay = (p.name + " " + p.words).toLowerCase();
+            return words.every(w => hay.indexOf(w) >= 0);
+        });
+    }
+
     // Other names people use for the pages
     readonly property var settingsPageNames: ({
         "display": "displays", "screen": "displays", "screens": "displays",
@@ -42,7 +101,7 @@ Singleton {
         "audio": "sound", "volume": "sound", "speakers": "sound", "microphone": "sound",
         "wifi": "network", "wi-fi": "network", "internet": "network", "networks": "network",
         "bt": "bluetooth",
-        "colors": "appearance", "colors": "appearance", "theme": "appearance", "fonts": "appearance",
+        "colors": "appearance", "theme": "appearance", "fonts": "appearance",
         "icons": "appearance", "cursor": "appearance", "look": "appearance",
         "printer": "printers", "printing": "printers", "print": "printers",
         "autostart": "startup", "startup-apps": "startup", "startupapps": "startup",
@@ -75,21 +134,30 @@ Singleton {
         }
     }
 
-    function open(name, screen, x, data) {
+    function open(name, screen, x, data, parent) {
+        name = popupAliases[name] || name;
         popupData = data === undefined ? null : data;
+        popupParent = parent || "";
         popupScreen = screen;
         popupX = x;
         popup = name;
     }
 
     function toggle(name, screen, x, data) {
+        name = popupAliases[name] || name;
         if (popup === name && popupScreen === screen) close();
         else open(name, screen, x, data);
+    }
+
+    // From a pop-up opened from another one: back to that one
+    function back() {
+        if (popupParent !== "") open(popupParent, popupScreen, popupX);
     }
 
     function close() {
         popup = "";
         popupData = null;
+        popupParent = "";
     }
 
     // The screen with keyboard focus (where new pop-ups should appear)
@@ -108,6 +176,7 @@ Singleton {
     function openFromShortcut(name, side) {
         const s = focusedScreen();
         if (!s) return;
+        name = popupAliases[name] || name;
         if (popup === name && popupScreen === s) { close(); return; }
         open(name, s, side === "left" ? 0 : s.width, null);
     }

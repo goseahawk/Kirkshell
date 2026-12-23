@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import qs.common
 import qs.services
 
@@ -61,85 +62,90 @@ SettingsPage {
         return parts[parts.length - 1] || path;
     }
 
-    Form {
-        FormLabel { text: "Wallpaper:" }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 8
+    // The picture shown now (Overview keeps each screen's)
+    readonly property string shownWallpaper: {
+        const all = Overview.wallpapers;
+        for (const s of Quickshell.screens)
+            if (all[s.name]) return all[s.name];
+        return "";
+    }
 
-            KText {
-                Layout.fillWidth: true
-                Layout.topMargin: 6
-                text: Settings.wallpaper === "" ? "The default" : page.fileName(Settings.wallpaper)
-            }
+    Card {
+        SettingRow {
+            title: "Wallpaper"
+            note: page.message !== "" ? page.message
+                : Settings.wallpaper === "" ? "The default" : page.fileName(Settings.wallpaper)
+            noteColor: page.message !== "" ? Theme.negative : Theme.textMuted
 
-            RowLayout {
-                spacing: 8
+            ClippingRectangle {
+                implicitWidth: 90
+                implicitHeight: 56
+                Layout.topMargin: 3
+                Layout.bottomMargin: 3
+                Layout.rightMargin: 6
+                radius: Theme.radius
+                color: Theme.control
 
-                KButton {
-                    text: "Choose a picture…"
-                    icon: "document-open"
-                    enabled: !chooser.running
-                    onClicked: {
-                        page.message = "";
-                        const w = Settings.wallpaper;
-                        chooser.startAt = w !== "" ? w : Quickshell.env("HOME") + "/Pictures";
-                        chooser.running = true;
-                    }
+                Image {
+                    anchors.fill: parent
+                    source: page.shownWallpaper !== "" ? "file://" + page.shownWallpaper : ""
+                    sourceSize: Qt.size(360, 224)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
                 }
+            }
 
-                KButton {
-                    text: "Use the default"
-                    visible: Settings.wallpaper !== ""
-                    onClicked: Settings.wallpaper = ""
+            KButton {
+                text: "Use the Default"
+                visible: Settings.wallpaper !== ""
+                onClicked: Settings.wallpaper = ""
+            }
+
+            KButton {
+                text: "Choose…"
+                enabled: !chooser.running
+                onClicked: {
+                    page.message = "";
+                    const w = Settings.wallpaper;
+                    chooser.startAt = w !== "" ? w : Quickshell.env("HOME") + "/Pictures";
+                    chooser.running = true;
                 }
             }
+        }
+    }
 
-            Note {
-                visible: page.message !== ""
-                text: page.message
+    Section {
+        title: "Desktop icons"
+
+        Card {
+            SwitchRow {
+                title: "Show the files in your Desktop folder"
+                checked: Settings.desktopIcons
+                onToggled: c => Settings.desktopIcons = c
             }
-        }
 
-        FormLabel { text: "Desktop icons:" }
-        SwitchRow {
-            text: "Show the files in your Desktop folder"
-            checked: Settings.desktopIcons
-            onToggled: c => Settings.desktopIcons = c
-        }
+            ChoiceRow {
+                title: "Icon size"
+                visible: Settings.desktopIcons
+                popupLayer: page.popupLayer
+                options: page.sizeOptions
+                value: Settings.desktopIconSize
+                onActivated: v => Settings.desktopIconSize = v
+            }
 
-        FormLabel {
-            text: "Icon size:"
-            visible: Settings.desktopIcons
-        }
-        KComboBox {
-            Layout.preferredWidth: 320
-            visible: Settings.desktopIcons
-            popupLayer: page.popupLayer
-            options: page.sizeOptions
-            value: Settings.desktopIconSize
-            onActivated: v => Settings.desktopIconSize = v
-        }
+            ChoiceRow {
+                title: "Show them on"
+                visible: Settings.desktopIcons && page.screenOptions.length > 2
+                popupLayer: page.popupLayer
+                options: page.screenOptions
+                value: page.screenValue
+                onActivated: v => Settings.desktopIconsScreen = v
+            }
 
-        FormLabel {
-            text: "Show them on:"
-            visible: Settings.desktopIcons && page.screenOptions.length > 2
-        }
-        KComboBox {
-            Layout.preferredWidth: 320
-            visible: Settings.desktopIcons && page.screenOptions.length > 2
-            popupLayer: page.popupLayer
-            options: page.screenOptions
-            value: page.screenValue
-            onActivated: v => Settings.desktopIconsScreen = v
-        }
-
-        FormLabel { text: "Clicking a file:" }
-        ColumnLayout {
-            spacing: 4
-
-            KComboBox {
-                Layout.preferredWidth: 320
+            ChoiceRow {
+                title: "Clicking a file"
+                note: AppLook.qt6ct ? "On the desktop. Dolphin and other KDE apps open files with a double-click when Plasma isn't installed."
+                                    : "On the desktop, in Dolphin and in other KDE apps."
                 popupLayer: page.popupLayer
                 options: [
                     { text: "Selects it (double-click to open it)", value: false },
@@ -148,48 +154,67 @@ SettingsPage {
                 value: Theme.value("KDE", "SingleClick", "false") === "true"
                 onActivated: v => page.setSingleClick(v)
             }
+        }
+    }
 
-            Note {
-                text: AppLook.qt6ct ? "On the desktop. Dolphin and other KDE apps open files with a double-click when Plasma isn't installed."
-                                    : "On the desktop, in Dolphin and in other KDE apps."
+    Section {
+        title: "Panel"
+
+        Card {
+            SwitchRow {
+                title: "Floating panel"
+                note: "A little away from the screen's edge, with rounded corners."
+                checked: Settings.floatingPanel
+                onToggled: c => Settings.floatingPanel = c
+            }
+
+            SliderRow {
+                title: "Height"
+                from: 32
+                to: 72
+                step: 2
+                value: Settings.panelHeight
+                valueText: Math.round(value) + " px"
+                onMoved: v => Settings.panelHeight = Math.round(v)
+            }
+
+            ChoiceRow {
+                title: "Apps"
+                popupLayer: page.popupLayer
+                options: [
+                    { text: "Next to the launcher", value: false },
+                    { text: "In the middle", value: true }
+                ]
+                value: Settings.centerApps
+                onActivated: v => Settings.centerApps = v
+            }
+
+            SwitchRow {
+                title: "Show desktop button"
+                note: "At the right end of the panel. Meta+D shows the desktop too."
+                checked: Settings.showDesktopButton
+                onToggled: c => Settings.showDesktopButton = c
             }
         }
+    }
 
-        FormLabel { text: "Panel:" }
-        SwitchRow {
-            text: "Floating (a little away from the screen edge)"
-            checked: Settings.floatingPanel
-            onToggled: c => Settings.floatingPanel = c
+    Section {
+        title: "Clock"
+
+        Card {
+            SwitchRow {
+                title: "Show the date"
+                checked: Settings.showDate
+                onToggled: c => Settings.showDate = c
+            }
+
+            SwitchRow {
+                title: "Show seconds"
+                note: "For a 12- or 24-hour clock, see Date & Time."
+                checked: Settings.showSeconds
+                onToggled: c => Settings.showSeconds = c
+            }
         }
-
-        FormLabel { text: "Panel height:" }
-        SliderRow {
-            from: 32
-            to: 72
-            step: 2
-            value: Settings.panelHeight
-            valueText: Math.round(value) + " px"
-            lowText: "Thinner"
-            highText: "Thicker"
-            onMoved: v => Settings.panelHeight = Math.round(v)
-        }
-
-        FormLabel { text: "Clock:" }
-        SwitchRow {
-            text: "Show the date"
-            checked: Settings.showDate
-            onToggled: c => Settings.showDate = c
-        }
-
-        FormLabel {}
-        SwitchRow {
-            text: "Show seconds"
-            checked: Settings.showSeconds
-            onToggled: c => Settings.showSeconds = c
-        }
-
-        FormLabel {}
-        Note { text: "A 12- or 24-hour clock: Date & Time." }
     }
 
     // A file chooser in its own window: KDE's if kdialog is installed

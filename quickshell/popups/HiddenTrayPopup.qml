@@ -10,7 +10,8 @@ PanelPopup {
 
     popupName: "tray-hidden"
     popupWidth: 300
-    popupHeight: Math.min(420, col.implicitHeight + 20)
+    popupHeight: Math.min(420, col.implicitHeight + 32)
+    radius: Theme.hugeRadius
 
     function trayId(item) {
         return item.id || item.title || "";
@@ -35,7 +36,7 @@ PanelPopup {
 
     Flickable {
         anchors.fill: parent
-        anchors.margins: 10
+        anchors.margins: 16
         contentHeight: col.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -45,11 +46,7 @@ PanelPopup {
             width: parent.width
             spacing: 2
 
-            KText {
-                text: "Hidden Icons"
-                font.weight: Font.DemiBold
-                Layout.margins: 4
-            }
+            PopupHeader { title: "Hidden icons" }
 
             Repeater {
                 model: root.items
@@ -67,9 +64,8 @@ PanelPopup {
                         Layout.fillWidth: true
                     }
 
-                    IconButton {
+                    RoundButton {
                         icon: "window-pin"
-                        iconSize: 16
                         tooltip: "Always show on the panel"
                         onClicked: root.toggleShown(line.modelData)
                     }

@@ -61,19 +61,20 @@ Item {
         else manager.hoverEnd(root);
     }
 
-    // Background: hovered, active or asking for attention
+    // Background: a lit tile for the app you are using; a soft one when
+    // hovered, or when the app asks for attention
     Rectangle {
         id: background
         anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.radius
+        anchors.topMargin: 5
+        anchors.bottomMargin: 5
+        anchors.leftMargin: 1
+        anchors.rightMargin: 1
+        radius: Theme.radius + 1
         color: root.urgent ? Theme.alpha(Theme.neutral, 0.35)
-             : mouse.pressed ? Theme.pressed
-             : root.active ? Theme.alpha(Theme.text, root.hovered ? 0.16 : 0.12)
-             : root.hovered ? Theme.hover : "transparent"
-        border.width: root.active ? 1 : 0
-        border.color: Theme.alpha(Theme.text, 0.10)
+             : mouse.pressed ? Theme.alpha(Theme.text, 0.18)
+             : root.active ? Theme.alpha(Theme.text, root.hovered ? 0.16 : 0.11)
+             : root.hovered ? Theme.alpha(Theme.text, 0.08) : "transparent"
 
         Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 
@@ -93,28 +94,40 @@ Item {
         anchors.verticalCenterOffset: -1
         name: Tasks.iconOf(root.group)
         fallback: "application-x-executable"
-        implicitSize: Math.round(root.panel.thickness * 0.6)
+        implicitSize: Math.round(root.panel.thickness * 0.56)
         opacity: root.allMinimized ? 0.6 : 1
         scale: root.dragged ? 1.1 : mouse.pressed ? 0.92 : 1
         Behavior on scale { NumberAnimation { duration: 80 } }
     }
 
-    // Open-window marks along the bottom edge: one per window, up to three
+    // Under the icon: an accent line for the app you are using, a dot for
+    // each of the other apps' windows (up to three)
+    Rectangle {
+        visible: root.active
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
+        width: 16
+        height: 3
+        radius: 1.5
+        color: Theme.accent
+    }
+
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 2
         spacing: 3
-        visible: root.running
+        visible: root.running && !root.active
 
         Repeater {
             model: Math.min(3, root.windows.length)
 
             Rectangle {
-                width: root.windows.length === 1 ? Math.round(root.width * 0.4) : Math.round(root.width * 0.16)
-                height: 3
-                radius: 1.5
-                color: root.active ? Theme.accent : Theme.alpha(Theme.text, root.allMinimized ? 0.35 : 0.6)
+                width: 4
+                height: 4
+                radius: 2
+                color: Theme.alpha(Theme.text, root.allMinimized ? 0.35 : 0.65)
             }
         }
     }

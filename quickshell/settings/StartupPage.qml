@@ -101,45 +101,48 @@ SettingsPage {
         visible: Autostart.loaded
         title: "Add an app"
 
-        RowLayout {
-            spacing: 8
+        Card {
+            SettingRow {
+                title: "Another app"
+                note: "Changes take effect the next time you log in."
 
-            KComboBox {
-                id: chooser
-                Layout.preferredWidth: 360
-                popupLayer: page.popupLayer
-                value: page.picked
-                options: {
-                    const there = Autostart.entries.filter(e => e.on).map(e => e.id);
-                    const list = [{ text: "Choose an app…", value: "" }];
-                    for (const e of Apps.all) {
-                        const file = Apps.fileOf(e);
-                        if (file === "" || there.indexOf(file.split("/").pop()) >= 0) continue;
-                        list.push({ text: e.name, value: file, icon: e.icon, keywords: e.genericName || "" });
+                KComboBox {
+                    popupLayer: page.popupLayer
+                    value: page.picked
+                    options: {
+                        const there = Autostart.entries.filter(e => e.on).map(e => e.id);
+                        const list = [{ text: "Choose an app…", value: "" }];
+                        for (const e of Apps.all) {
+                            const file = Apps.fileOf(e);
+                            if (file === "" || there.indexOf(file.split("/").pop()) >= 0) continue;
+                            list.push({ text: e.name, value: file, icon: e.icon, keywords: e.genericName || "" });
+                        }
+                        return list;
                     }
-                    return list;
+                    onActivated: v => page.picked = v
                 }
-                onActivated: v => page.picked = v
-            }
-            KButton {
-                text: "Add"
-                icon: "list-add"
-                enabled: page.picked !== "" && !Autostart.busy
-                onClicked: {
-                    Autostart.add(page.picked);
-                    page.picked = "";
+                KButton {
+                    text: "Add"
+                    primary: page.picked !== ""
+                    enabled: page.picked !== "" && !Autostart.busy
+                    onClicked: {
+                        Autostart.add(page.picked);
+                        page.picked = "";
+                    }
                 }
             }
         }
     }
 
     Note {
+        Layout.leftMargin: 4
         visible: Autostart.error !== ""
         text: Autostart.error
         color: Theme.negative
     }
 
     Note {
-        text: "Changes take effect the next time you log in. Apps that stay in the tray often have a setting of their own for starting at login too."
+        Layout.leftMargin: 4
+        text: "Apps that stay in the tray often have a setting of their own for starting at login too."
     }
 }

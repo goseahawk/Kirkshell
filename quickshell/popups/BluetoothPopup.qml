@@ -4,16 +4,21 @@ import Quickshell
 import Quickshell.Bluetooth
 import qs.common
 
-// Bluetooth on/off and your devices, like Plasma's Bluetooth widget
+// Bluetooth on/off and your devices: click one to connect or disconnect it
 PanelPopup {
     id: root
 
     popupName: "bluetooth"
     popupWidth: 380
-    popupHeight: 440
+    // (with room for new devices while looking for them, so the rows stay
+    // where they are as some are found)
+    popupHeight: !on ? col.implicitHeight + 32
+                     : Math.min(460, Math.max(searching ? 360 : 0, col.implicitHeight + Math.max(1, devices.length) * 54 + 30))
+    radius: Theme.hugeRadius
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter !== null && adapter.enabled
+    readonly property bool searching: on && adapter.discovering
     readonly property var devices: {
         const list = Bluetooth.devices.values.filter(d => d.paired || d.connected || (adapter && adapter.discovering && d.name));
         list.sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || (a.name || "").localeCompare(b.name || ""));
@@ -23,8 +28,9 @@ PanelPopup {
     onShownChanged: if (!shown && adapter && adapter.discovering) adapter.discovering = false
 
     ColumnLayout {
+        id: col
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: 16
         spacing: 6
 
         PopupHeader {
@@ -35,10 +41,9 @@ PanelPopup {
                 checked: root.on
                 onToggled: on => { if (root.adapter) root.adapter.enabled = on; }
             }
-            IconButton {
+            RoundButton {
                 icon: "configure"
-                iconSize: 16
-                tooltip: "Bluetooth Settings…"
+                tooltip: "Bluetooth Settings"
                 onClicked: { Ui.close(); Ui.openSettings("bluetooth"); }
             }
         }
@@ -48,7 +53,8 @@ PanelPopup {
             text: "No Bluetooth adapter found"
             color: Theme.textMuted
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 20
+            Layout.topMargin: 14
+            Layout.bottomMargin: 14
         }
 
         KText {
@@ -56,7 +62,8 @@ PanelPopup {
             text: "Bluetooth is off"
             color: Theme.textMuted
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 20
+            Layout.topMargin: 14
+            Layout.bottomMargin: 14
         }
 
         ListView {
@@ -68,6 +75,17 @@ PanelPopup {
             spacing: 2
             model: root.devices
             boundsBehavior: Flickable.StopAtBounds
+
+            footer: KText {
+                readonly property bool nothingYet: root.searching && root.devices.every(d => d.paired || d.connected)
+                visible: nothingYet
+                width: list.width
+                height: nothingYet ? Math.max(60, list.height - root.devices.length * 54) : 0
+                text: "Put the device in pairing mode,\nand it will show up here."
+                color: Theme.textMuted
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
 
             delegate: Item {
                 id: row
@@ -96,8 +114,7 @@ PanelPopup {
                     }
                 }
 
-                // Newly paired devices are trusted and connected, like
-                // Plasma's pairing wizard does
+                // Newly paired devices are trusted and connected
                 Connections {
                     target: row.modelData
                     function onPairedChanged() {
@@ -115,6 +132,7 @@ PanelPopup {
 
                     KIcon {
                         name: row.modelData.icon || "preferences-system-bluetooth"
+                        line: true
                         fallback: "preferences-system-bluetooth"
                         implicitSize: 24
                     }
@@ -143,27 +161,19 @@ PanelPopup {
 
             KText {
                 anchors.centerIn: parent
-                visible: list.count === 0
+                visible: list.count === 0 && !root.searching
                 text: "No devices"
                 color: Theme.textMuted
             }
         }
 
-        Item {
-            visible: !list.visible
-            Layout.fillHeight: true
-        }
-
-        RowLayout {
+        PillButton {
             visible: root.on
-            Layout.fillWidth: true
-
-            Item { Layout.fillWidth: true }
-            KButton {
-                text: root.adapter && root.adapter.discovering ? "Searching…" : "Add New Device…"
-                icon: "list-add"
-                onClicked: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
-            }
+            Layout.topMargin: 4
+            Layout.alignment: Qt.AlignRight
+            text: root.searching ? "Stop Looking" : "Add Device…"
+            icon: root.searching ? "process-stop" : "list-add"
+            onClicked: root.adapter.discovering = !root.searching
         }
     }
 }

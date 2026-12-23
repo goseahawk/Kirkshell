@@ -2,19 +2,23 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs.common
 import qs.services
 
-// One monitor's lock screen, in the Kirkus login screen style: ink
-// background, the bird faintly in the middle, a round password box.
+// One monitor's lock screen: a big, light clock over the wallpaper, blurred,
+// and your picture (or the Kirkus bird) and name over a round password box.
+// Light words on a dark picture, in light mode too.
 WlSessionLockSurface {
     id: root
 
     required property var lock
 
-    readonly property color muted: "#8f8b83"
-    readonly property color placeholderColor: "#77736b"
+    readonly property color dimmed: "#d9d4cb"
     readonly property color errorColor: "#ff8a80"
+    readonly property int clockSize: Math.max(96, Math.min(200, Math.round(height * 0.15)))
+    // (big clocks leave AM and PM out)
+    readonly property string clockFormat: Settings.timeFormat(false).replace(/[\s\u00a0\u202f]*a(p\b|\b)[\s\u00a0\u202f]*/i, "")
 
     color: Theme.ink
 
@@ -31,39 +35,109 @@ WlSessionLockSurface {
         Component.onCompleted: opacity = 1
         Behavior on opacity { NumberAnimation { duration: 250 } }
 
-        // Date and time at the top
-        Text {
+        Backdrop {
+            anchors.fill: parent
+            screenName: root.screen ? root.screen.name : ""
+        }
+
+        // Typing anywhere goes to the password box
+        MouseArea {
+            anchors.fill: parent
+            onClicked: input.forceActiveFocus()
+        }
+
+        // The time and date
+        Column {
+            id: top
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 28
-            text: Qt.formatDate(clock.date, "dddd, MMMM d") + "     " + Qt.formatTime(clock.date, Settings.timeFormat(false))
-            color: root.muted
-            font.family: Theme.brandFont
-            font.pixelSize: 15
+            y: Math.round(parent.height * 0.145)
+            spacing: 4
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: root.clockSize
+                verticalAlignment: Text.AlignVCenter
+                text: Qt.formatTime(clock.date, root.clockFormat)
+                color: Theme.bone
+                font.family: Theme.brandFont
+                font.pixelSize: root.clockSize
+                font.weight: Font.Light
+                // (the font's shapes for big sizes)
+                font.variableAxes: ({ "opsz": 40, "wght": 300 })
+                font.letterSpacing: -root.clockSize * 0.022
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Settings.dateText(clock.date, "dddd, MMMM d")
+                color: root.dimmed
+                font.family: Theme.brandFont
+                font.pixelSize: Math.min(34, Math.round(root.clockSize * 0.19))
+            }
         }
 
         ColumnLayout {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: -20
-            spacing: 26
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(top.y + top.height + 32, Math.round(parent.height * 0.52))
+            spacing: 14
 
-            KIcon {
+            // Your picture, or the bird
+            Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                name: "kirkus-mark"
-                implicitSize: 150
-                opacity: 0.3
+                implicitWidth: 96
+                implicitHeight: 96
+                radius: 48
+                color: Theme.alpha(Theme.bone, 0.1)
+                border.width: 1
+                border.color: Theme.alpha(Theme.bone, 0.12)
+
+                KIcon {
+                    anchors.centerIn: parent
+                    visible: picture.status !== Image.Ready
+                    name: "kirkus-mark"
+                    fallback: "user-identity"
+                    implicitSize: 64
+                }
+                ClippingRectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: width / 2
+                    color: "transparent"
+                    visible: picture.status === Image.Ready
+
+                    Image {
+                        id: picture
+                        anchors.fill: parent
+                        source: User.avatarUrl
+                        sourceSize: Qt.size(256, 256)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                }
+            }
+
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: 480
+                text: User.name
+                color: Theme.bone
+                font.family: Theme.fontFamily
+                font.pixelSize: 24
+                font.weight: Font.Medium
+                elide: Text.ElideRight
             }
 
             // Password box with the round arrow button
             Rectangle {
                 id: pill
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 280
-                implicitHeight: 42
-                radius: 21
-                color: "#1f2025"
+                Layout.topMargin: 6
+                implicitWidth: 360
+                implicitHeight: 52
+                radius: 26
+                color: Theme.alpha(Theme.bone, 0.1)
                 border.width: 1
-                border.color: input.activeFocus ? Theme.marigold : "#2e2f35"
+                border.color: root.lock.error !== "" ? root.errorColor : Theme.alpha(Theme.bone, input.activeFocus ? 0.26 : 0.14)
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 transform: Translate { id: shake }
 
@@ -85,17 +159,17 @@ WlSessionLockSurface {
                     id: input
                     anchors.left: parent.left
                     anchors.right: go.left
-                    anchors.leftMargin: 18
-                    anchors.rightMargin: 8
+                    anchors.leftMargin: 22
+                    anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     focus: true
                     echoMode: TextInput.Password
                     passwordCharacter: "•"
                     color: Theme.bone
-                    selectionColor: Theme.marigold
-                    selectedTextColor: Theme.ink
-                    font.family: Theme.brandFont
-                    font.pixelSize: 15
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.accentText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 18
                     clip: true
                     enabled: !root.lock.busy
                     text: root.lock.password
@@ -110,10 +184,9 @@ WlSessionLockSurface {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
                         visible: input.text === ""
-                        text: "Password for " + User.name
-                        color: root.placeholderColor
+                        text: "Password"
+                        color: Theme.alpha(Theme.bone, 0.72)
                         font: input.font
-                        elide: Text.ElideRight
                     }
                 }
 
@@ -126,85 +199,205 @@ WlSessionLockSurface {
                 Rectangle {
                     id: go
                     anchors.right: parent.right
-                    anchors.rightMargin: 5
+                    anchors.rightMargin: 6
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 32
-                    height: 32
-                    radius: 16
-                    color: goMouse.pressed ? Qt.darker(Theme.marigold, 1.15) : Theme.marigold
+                    width: 40
+                    height: 40
+                    radius: 20
+                    color: goMouse.pressed ? Qt.darker(Theme.accent, 1.15) : goMouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
                     opacity: root.lock.busy ? 0.6 : 1
 
-                    Text {
+                    LineIcon {
                         anchors.centerIn: parent
-                        text: "→"
-                        color: Theme.ink
-                        font.family: Theme.brandFont
-                        font.pixelSize: 17
-                        font.weight: Font.Bold
+                        name: "arrow"
+                        size: 20
+                        thickness: 2.4
+                        color: Theme.accentText
                     }
 
                     MouseArea {
                         id: goMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: root.lock.submit()
                     }
                 }
             }
 
             // Messages under the box
-            Item {
+            Message {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 360
-                implicitHeight: 20
+                opacity: text !== "" ? 1 : 0
+                text: root.lock.error !== "" ? root.lock.error
+                    : root.lock.capsLock ? "Caps Lock is on" : ""
+                textColor: root.lock.error !== "" ? root.errorColor : root.dimmed
+            }
+        }
 
-                Text {
+        // The keyboard layout (click for the next one) and the battery
+        Row {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 40
+            spacing: 10
+
+            Pill {
+                visible: Keyboard.activeLayouts.length > 1
+                width: layoutName.implicitWidth + 28
+
+                Words {
+                    id: layoutName
                     anchors.centerIn: parent
-                    text: root.lock.error !== "" ? root.lock.error
-                        : root.lock.capsLock ? "Caps Lock is on" : ""
-                    color: root.lock.error !== "" ? root.errorColor : root.muted
-                    font.family: Theme.brandFont
-                    font.pixelSize: 13
+                    text: Keyboard.activeLabel
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Keyboard.next()
+                }
+            }
+            Pill {
+                visible: Power.hasBattery
+                width: battery.implicitWidth + 28
+
+                Row {
+                    id: battery
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    // (drawn here: the icon theme's is dark in light mode)
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 25
+                        height: 12
+
+                        Rectangle {
+                            width: 22
+                            height: 12
+                            radius: 3.5
+                            color: "transparent"
+                            border.width: 1.4
+                            border.color: root.dimmed
+
+                            Rectangle {
+                                x: 3
+                                y: 3
+                                width: Math.max(2, 16 * Power.percent / 100)
+                                height: 6
+                                radius: 1.5
+                                color: Power.low ? root.errorColor : root.dimmed
+                            }
+                        }
+                        Rectangle {
+                            x: 23
+                            y: 4
+                            width: 2
+                            height: 4
+                            radius: 1
+                            color: root.dimmed
+                        }
+                    }
+                    Words {
+                        text: Power.percent + "%" + (Power.charging ? ", charging" : "")
+                    }
                 }
             }
         }
 
-        // Sleep, restart and shut down along the bottom
+        // Sleep, restart and shut down. The last two would close everything
+        // without saving, so they ask for a second click.
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
+            id: powerButtons
+            anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 26
-            spacing: 34
+            anchors.margins: 40
+            spacing: 12
+
+            property string asked: ""
+
+            Timer {
+                id: askedTimer
+                interval: 4000
+                onTriggered: powerButtons.asked = ""
+            }
 
             Repeater {
                 model: [
-                    { text: "Sleep", cmd: ["systemctl", "suspend"] },
-                    { text: "Restart", cmd: ["systemctl", "reboot"] },
-                    { text: "Shut Down", cmd: ["systemctl", "poweroff"] }
+                    { icon: "sleep", text: "Sleep", cmd: ["systemctl", "suspend"] },
+                    { icon: "restart", text: "Restart", again: "Click again to restart", cmd: ["systemctl", "reboot"] },
+                    { icon: "shutdown", text: "Shut Down", again: "Click again to shut down", cmd: ["systemctl", "poweroff"] }
                 ]
 
-                Text {
+                Rectangle {
+                    id: button
                     required property var modelData
-                    text: modelData.text
-                    color: barMouse.containsMouse ? Theme.bone : root.muted
-                    font.family: Theme.brandFont
-                    font.pixelSize: 13
+                    readonly property bool asked: powerButtons.asked === modelData.icon
+                    width: 52
+                    height: 52
+                    radius: 26
+                    color: asked ? Theme.accent : Theme.alpha(Theme.bone, buttonMouse.pressed ? 0.24 : buttonMouse.containsMouse ? 0.17 : 0.1)
+                    Behavior on color { ColorAnimation { duration: 120 } }
 
+                    LineIcon {
+                        anchors.centerIn: parent
+                        name: button.modelData.icon
+                        size: 22
+                        color: button.asked ? Theme.accentText : Theme.bone
+                    }
                     MouseArea {
-                        id: barMouse
+                        id: buttonMouse
                         anchors.fill: parent
-                        anchors.margins: -8
                         hoverEnabled: true
-                        onClicked: Quickshell.execDetached(parent.modelData.cmd)
+                        onClicked: {
+                            if (button.modelData.again && !button.asked) {
+                                powerButtons.asked = button.modelData.icon;
+                                askedTimer.restart();
+                                return;
+                            }
+                            powerButtons.asked = "";
+                            Quickshell.execDetached(button.modelData.cmd);
+                        }
+                    }
+                    // (its right end stays on the screen)
+                    Message {
+                        anchors.bottom: parent.top
+                        anchors.bottomMargin: 10
+                        x: Math.min((parent.width - width) / 2, powerButtons.width - button.x - width)
+                        visible: button.asked || (buttonMouse.containsMouse && powerButtons.asked === "")
+                        text: button.asked ? button.modelData.again : button.modelData.text
                     }
                 }
             }
         }
     }
 
-    // Typing anywhere goes to the password box
-    MouseArea {
-        anchors.fill: parent
-        z: -1
-        onClicked: input.forceActiveFocus()
+    component Words: Text {
+        color: "#d9d4cb"
+        font.family: Theme.fontFamily
+        font.pixelSize: 16
+        font.weight: Font.Medium
+    }
+
+    component Pill: Rectangle {
+        height: 36
+        radius: 18
+        color: Theme.alpha(Theme.bone, 0.08)
+    }
+
+    // Words on a dark pill, to be read on any picture
+    component Message: Rectangle {
+        property alias text: words.text
+        property alias textColor: words.color
+        implicitWidth: words.implicitWidth + 28
+        implicitHeight: 32
+        radius: 16
+        color: Theme.alpha(Theme.ink, 0.6)
+
+        Text {
+            id: words
+            anchors.centerIn: parent
+            color: Theme.bone
+            font.family: Theme.fontFamily
+            font.pixelSize: 15
+        }
     }
 }

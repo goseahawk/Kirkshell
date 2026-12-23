@@ -1,16 +1,19 @@
 import QtQuick
 import Quickshell
 import qs.common
+import qs.services
 
-// Digital clock with the date below it; click for the calendar
+// The clock, on one line with the date. A dot in the accent color says
+// there are notifications you haven't seen; a crossed-out bell, that Do Not
+// Disturb is on. Click for the calendar and your notifications.
 Item {
     id: root
 
     required property var panel
     readonly property bool open: Ui.popup === "calendar" && Ui.popupScreen === panel.screen
-    readonly property bool twoLines: Settings.showDate && panel.thickness >= 36
+    readonly property bool unseen: Notifs.unread > 0 && !Notifs.dnd
 
-    implicitWidth: Math.max(time.implicitWidth, date.visible ? date.implicitWidth : 0) + 16
+    implicitWidth: line.implicitWidth + 24
     implicitHeight: panel.thickness
 
     SystemClock {
@@ -22,33 +25,47 @@ Item {
 
     HoverRect {
         anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
+        anchors.topMargin: 7
+        anchors.bottomMargin: 7
         hovered: mouse.containsMouse
         pressed: mouse.pressed
         checked: root.open
     }
 
-    Column {
+    Row {
+        id: line
         anchors.centerIn: parent
-        spacing: -2
+        spacing: 8
 
-        KText {
-            id: time
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(clock.date, root.timeFormat)
-            font.pointSize: root.twoLines ? Theme.fontSize : Theme.fontSize + 1
-            font.features: { "tnum": 1 }
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.unseen
+            width: 7
+            height: 7
+            radius: 3.5
+            color: Theme.accent
+        }
+
+        KIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Notifs.dnd
+            name: "notifications-disabled"
+            line: true
+            implicitSize: 16
         }
 
         KText {
-            id: date
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.twoLines
-            text: Qt.formatDate(clock.date, Qt.locale().dateFormat(Locale.ShortFormat))
-            font.pointSize: Theme.smallFontSize
-            color: Theme.text
-            opacity: 0.85
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Settings.showDate
+            text: Settings.dateText(clock.date, "ddd MMM d")
+            color: Theme.textMuted
+        }
+
+        KText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Qt.formatTime(clock.date, root.timeFormat)
+            font.weight: Font.Medium
+            font.features: { "tnum": 1 }
         }
     }
 
@@ -62,7 +79,9 @@ Item {
     Tooltip {
         target: root
         show: mouse.containsMouse && !root.open
-        text: Qt.formatDate(clock.date, "dddd")
-        subtext: Qt.formatDate(clock.date, Qt.locale().dateFormat(Locale.LongFormat))
+        text: Qt.locale().toString(clock.date, Qt.locale().dateFormat(Locale.LongFormat))
+        subtext: Notifs.dnd ? "Do Not Disturb is on"
+                 : Notifs.unread === 1 ? "1 new notification"
+                 : Notifs.unread > 1 ? Notifs.unread + " new notifications" : ""
     }
 }

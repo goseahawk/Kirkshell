@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 
@@ -8,11 +9,22 @@ IconImage {
 
     property string name: ""
     property string fallback: ""
+    // A line icon, drawn in the color of text (apps' icons are not)
+    property bool line: false
 
     implicitSize: 22
     asynchronous: true
+    // (no blink when it is drawn again)
+    backer.retainWhileLoading: true
+
+    // Just switched between light and dark, and still in the old color
+    layer.enabled: line && Theme.iconsBehind
+    layer.effect: MultiEffect { brightness: Theme.dark ? 1 : -1 }
+
     source: {
-        const n = name || "";
+        let n = name || "";
+        // (an app's tray icon is an address with the icon's name in it)
+        if (n.startsWith("image://icon/") && !n.includes("?")) n = n.slice(13);
         if (n.startsWith("/")) return "file://" + n;
         if (n.startsWith("file:") || n.startsWith("image:") || n.startsWith("qrc:") || n.startsWith("http"))
             return n;

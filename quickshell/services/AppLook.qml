@@ -145,6 +145,6 @@ Singleton {
     Timer {
         id: redraw
         interval: 4000
-        onTriggered: Theme.iconRevision++
+        onTriggered: Theme.redrawIcons()
     }
 }

@@ -46,11 +46,16 @@ Item {
         root.current = current;
         root.pickFn = pick;
         const p = box.mapToItem(root, 0, 0);
-        const w = Math.max(box.width, 160);
+        // as wide as its longest line; at the box's right end when the box
+        // is on the right
+        let widest = 0;
+        for (const o of options) widest = Math.max(widest, metrics.advanceWidth(o.text) + (o.icon ? 26 : 0));
+        const w = Math.min(root.width - 16, Math.max(box.width, 160, Math.min(440, Math.ceil(widest) + 52)));
         const h = Math.min(options.length * 32 + 8 + (searching ? 42 : 0), root.height - 16);
+        const right = p.x + box.width / 2 > root.width / 2;
         frame.width = w;
         frame.height = h;
-        frame.x = Math.max(8, Math.min(root.width - w - 8, p.x));
+        frame.x = Math.max(8, Math.min(root.width - w - 8, right ? p.x + box.width - w : p.x));
         // below the box if there is room, else above it, else where it fits
         let y = p.y + box.height + 2;
         if (y + h > root.height - 8) {
@@ -80,6 +85,12 @@ Item {
         if (pickFn) pickFn(o.value);
     }
 
+    FontMetrics {
+        id: metrics
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSize
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
@@ -89,7 +100,8 @@ Item {
 
     Frame {
         id: frame
-        radius: Theme.radius + 2
+        radius: Theme.cardRadius
+        color: Theme.card
 
         KTextField {
             id: search
@@ -175,6 +187,7 @@ Item {
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     name: "checkmark"
+                    line: true
                     fallback: "dialog-ok"
                     implicitSize: 16
                 }

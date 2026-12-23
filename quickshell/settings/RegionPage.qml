@@ -13,99 +13,73 @@ SettingsPage {
 
     onShown: Languages.load()
 
-    Form {
-        FormLabel { text: "Language:" }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            KComboBox {
-                Layout.preferredWidth: 420
-                popupLayer: page.popupLayer
-                enabled: Languages.loaded && !Languages.busy
-                value: Languages.currentLanguage
-                options: {
-                    // (one entry for each language and country; the value
-                    // is what LANGUAGE takes, de_DE)
-                    const seen = {};
-                    const list = [];
-                    for (const l of Languages.locales) {
-                        if (seen[l.qt] || l.name.indexOf("@") > 0) continue;
-                        seen[l.qt] = true;
-                        list.push({ text: l.text, value: l.qt, keywords: l.keywords });
-                    }
-                    const now = Languages.currentLanguage;
-                    if (now !== "" && !seen[now]) list.unshift({ text: Languages.textOf(now), value: now });
-                    return list;
+    Card {
+        ChoiceRow {
+            title: "Language"
+            note: "Apps show their words in it where they have them, else in English."
+            popupLayer: page.popupLayer
+            enabled: Languages.loaded && !Languages.busy
+            value: Languages.currentLanguage
+            options: {
+                // (one entry for each language and country; the value
+                // is what LANGUAGE takes, de_DE)
+                const seen = {};
+                const list = [];
+                for (const l of Languages.locales) {
+                    if (seen[l.qt] || l.name.indexOf("@") > 0) continue;
+                    seen[l.qt] = true;
+                    list.push({ text: l.text, value: l.qt, keywords: l.keywords });
                 }
-                onActivated: v => {
-                    if (v !== Languages.currentLanguage) Languages.setLanguage(v);
-                }
+                const now = Languages.currentLanguage;
+                if (now !== "" && !seen[now]) list.unshift({ text: Languages.textOf(now), value: now });
+                return list;
             }
-            Note { text: "Apps show their words in it where they have them, else in English." }
-        }
-
-        FormLabel { text: "Formats:" }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            KComboBox {
-                Layout.preferredWidth: 420
-                popupLayer: page.popupLayer
-                enabled: Languages.loaded && !Languages.busy
-                value: {
-                    const l = Languages.find(Languages.currentFormats);
-                    return l ? l.name : Languages.currentFormats;
-                }
-                options: {
-                    const list = Languages.locales.map(l => ({ text: l.text, value: l.name, keywords: l.keywords }));
-                    const now = Languages.currentFormats;
-                    if (now !== "" && !Languages.find(now)) list.unshift({ text: Languages.textOf(now), value: now });
-                    return list;
-                }
-                onActivated: v => {
-                    if (Languages.norm(v) !== Languages.norm(Languages.currentFormats)) Languages.setFormats(v);
-                }
-            }
-            Note {
-                visible: Languages.currentFormats !== ""
-                text: Languages.sample(Languages.currentFormats)
-            }
-            Note {
-                visible: Languages.busy
-                text: "Adding it to the computer…"
+            onActivated: v => {
+                if (v !== Languages.currentLanguage) Languages.setLanguage(v);
             }
         }
 
-        Note {
-            Layout.columnSpan: 2
-            visible: Languages.error !== ""
-            text: Languages.error
-            color: Theme.negative
+        ChoiceRow {
+            title: "Formats"
+            note: Languages.busy ? "Adding it to the computer…"
+                : Languages.currentFormats !== "" ? Languages.sample(Languages.currentFormats) : ""
+            popupLayer: page.popupLayer
+            enabled: Languages.loaded && !Languages.busy
+            value: {
+                const l = Languages.find(Languages.currentFormats);
+                return l ? l.name : Languages.currentFormats;
+            }
+            options: {
+                const list = Languages.locales.map(l => ({ text: l.text, value: l.name, keywords: l.keywords }));
+                const now = Languages.currentFormats;
+                if (now !== "" && !Languages.find(now)) list.unshift({ text: Languages.textOf(now), value: now });
+                return list;
+            }
+            onActivated: v => {
+                if (Languages.norm(v) !== Languages.norm(Languages.currentFormats)) Languages.setFormats(v);
+            }
         }
 
-        RowLayout {
-            Layout.columnSpan: 2
-            Layout.topMargin: 6
+        SettingRow {
             visible: Languages.changed
-            spacing: 12
+            note: "Apps use these from the next time you log in."
 
-            Note {
-                Layout.fillWidth: false
-                text: "Apps use these from the next time you log in."
-            }
             KButton {
                 text: "Log Out…"
-                icon: "system-log-out"
                 onClicked: Session.showLogout("logout")
             }
         }
+    }
 
-        Note {
-            Layout.columnSpan: 2
-            Layout.topMargin: 6
-            text: "A format the computer doesn't have yet is added to it first, which asks for an administrator's password. The time can also be 12- or 24-hour whatever the format: see Date & Time."
-        }
+    Note {
+        Layout.leftMargin: 4
+        visible: Languages.error !== ""
+        text: Languages.error
+        color: Theme.negative
+    }
+
+    Note {
+        Layout.leftMargin: 4
+        text: "A format the computer doesn't have yet is added to it first, which asks for an administrator's password. The time can also be 12- or 24-hour whatever the format: see Date & Time."
     }
 }

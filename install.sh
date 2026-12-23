@@ -342,6 +342,7 @@ theme() {
         get_theme || return 0
     fi
     apply_theme
+    get_clock_font
     get_font && apply_font
 }
 
@@ -384,27 +385,47 @@ get_theme() {
     rm -rf "$tmp"
 }
 
-# Google Sans, Kirkshell's font: from Google Fonts (it is free, under the Open
-# Font License, but not an Arch package), into ~/.local/share/fonts
-GOOGLE_SANS_URL=https://raw.githubusercontent.com/google/fonts/main/ofl/googlesans
+# Kirkshell's fonts: Google Sans, and DM Sans for the lock screen's clock (its
+# light weight, which Kirkus's own copy doesn't have). Both come from Google
+# Fonts (they are free, under the Open Font License, but not Arch packages)
+# and go into ~/.local/share/fonts
+GOOGLE_FONTS_URL=https://raw.githubusercontent.com/google/fonts/main/ofl
 have_google_sans() { fc-list : family 2>/dev/null | grep -c '^Google Sans\(,\|$\)' >/dev/null; }
-get_font() {
-    local dir=$DATA_HOME/fonts/google-sans name url
-    if [ -s "$dir/GoogleSans[GRAD,opsz,wght].ttf" ] || have_google_sans; then
-        return 0
-    fi
-    step "Getting the Google Sans font"
+
+# fetch_font FROM FOLDER FILE...: get these files of a font, and its license
+fetch_font() {
+    local from=$GOOGLE_FONTS_URL/$1 dir=$DATA_HOME/fonts/$2 name url
+    shift 2
     mkdir -p "$dir"
-    for name in 'GoogleSans[GRAD,opsz,wght].ttf' 'GoogleSans-Italic[GRAD,opsz,wght].ttf' OFL.txt; do
+    for name in "$@" OFL.txt; do
         url=${name//[/%5B}; url=${url//]/%5D}; url=${url//,/%2C}
-        if ! curl -fsSL --retry 2 -o "$dir/$name.part" "$GOOGLE_SANS_URL/$url" || [ ! -s "$dir/$name.part" ]; then
-            warn "Could not download the Google Sans font; run the update later to try again."
+        if ! curl -fsSL --retry 2 -o "$dir/$name.part" "$from/$url" || [ ! -s "$dir/$name.part" ]; then
             return 1
         fi
         mv -f "$dir/$name.part" "$dir/$name"
     done
-    fc-cache -f "$dir" >/dev/null 2>&1
+    # (all of the fonts folder: a folder added in the same second as the last
+    # look at it would never be noticed)
+    fc-cache -f "$DATA_HOME/fonts" >/dev/null 2>&1
     return 0
+}
+
+get_font() {
+    if [ -s "$DATA_HOME/fonts/google-sans/GoogleSans[GRAD,opsz,wght].ttf" ] || have_google_sans; then
+        return 0
+    fi
+    step "Getting the Google Sans font"
+    if ! fetch_font googlesans google-sans 'GoogleSans[GRAD,opsz,wght].ttf' 'GoogleSans-Italic[GRAD,opsz,wght].ttf'; then
+        warn "Could not download the Google Sans font; run the update later to try again."
+        return 1
+    fi
+}
+
+get_clock_font() {
+    if [ -s "$DATA_HOME/fonts/dm-sans/DMSans[opsz,wght].ttf" ]; then return 0; fi
+    step "Getting the lock screen's font (DM Sans)"
+    fetch_font dmsans dm-sans 'DMSans[opsz,wght].ttf' ||
+        warn "Could not download the DM Sans font for the lock screen's clock; run the update later to try again."
 }
 
 # Google Sans for apps and the desktop, where the font is still KDE's

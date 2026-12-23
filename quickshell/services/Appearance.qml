@@ -310,7 +310,8 @@ Singleton {
     Timer {
         id: redraw
         interval: 400
-        onTriggered: Theme.iconRevision++
+        // (with qt6ct, AppLook knows when)
+        onTriggered: if (!AppLook.qt6ct) Theme.redrawIcons()
     }
 
     // The mouse pointer: Hyprland's at once; apps started from now on

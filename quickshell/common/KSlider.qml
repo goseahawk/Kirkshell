@@ -1,7 +1,7 @@
 import QtQuick
 
-// A horizontal slider from 0 to 1 (Breeze style: a groove filled with the
-// accent color and a round handle)
+// A horizontal slider: a slim track filled with the accent color, and a
+// round knob
 Item {
     id: root
 
@@ -17,6 +17,8 @@ Item {
 
     implicitWidth: 200
     implicitHeight: 24
+    opacity: enabled ? 1 : 0.5
+    activeFocusOnTab: true
 
     readonly property real fraction: Math.max(0, Math.min(1, (value - from) / (to - from)))
 
@@ -27,32 +29,38 @@ Item {
         root.moved(Math.max(from, Math.min(to, v)));
     }
 
+    function nudge(d) {
+        root.moved(Math.max(root.from, Math.min(root.to, root.value + d)));
+    }
+
     Rectangle {
         id: groove
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: 6
-        radius: 3
-        color: Theme.alpha(Theme.text, 0.15)
+        height: 4
+        radius: 2
+        color: Theme.alpha(Theme.text, 0.16)
 
         Rectangle {
             width: handle.x + handle.width / 2
             height: parent.height
-            radius: 3
+            radius: 2
             color: root.muted ? Theme.textMuted : Theme.accent
         }
     }
 
     Rectangle {
         id: handle
+        readonly property bool big: mouse.containsMouse || mouse.pressed || root.activeFocus
         anchors.verticalCenter: parent.verticalCenter
         x: root.fraction * (root.width - width)
-        width: 18
-        height: 18
-        radius: 9
-        color: Theme.button
-        border.width: 1
-        border.color: mouse.containsMouse || mouse.pressed ? Theme.accent : Theme.alpha(Theme.text, 0.3)
+        width: big ? 18 : 16
+        height: width
+        radius: width / 2
+        color: Theme.white
+        border.width: root.activeFocus ? 2 : 1
+        border.color: root.activeFocus ? Theme.accent : Theme.alpha(Theme.black, 0.18)
+        Behavior on width { NumberAnimation { duration: Theme.shortAnim } }
     }
 
     MouseArea {
@@ -60,11 +68,11 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         preventStealing: true
-        onPressed: m => root.setFromX(m.x)
+        onPressed: m => { root.forceActiveFocus(); root.setFromX(m.x); }
         onPositionChanged: m => { if (pressed) root.setFromX(m.x); }
-        onWheel: w => {
-            const d = w.angleDelta.y > 0 ? root.step : -root.step;
-            root.moved(Math.max(root.from, Math.min(root.to, root.value + d)));
-        }
+        onWheel: w => root.nudge(w.angleDelta.y > 0 ? root.step : -root.step)
     }
+
+    Keys.onLeftPressed: nudge(-step)
+    Keys.onRightPressed: nudge(step)
 }

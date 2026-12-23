@@ -1,4 +1,4 @@
--- Kirkshell: Hyprland and Quickshell, set up to work like Plasma.
+-- Kirkshell: a desktop built on Hyprland and Quickshell.
 --
 -- This file is replaced when Kirkshell updates. Put your own settings in
 -- ~/.config/kirkshell/hyprland.lua instead: it is loaded last, so anything

@@ -5,13 +5,15 @@ import Quickshell.Widgets
 import qs.common
 import qs.services
 
-// Media player controls, like Plasma's media player widget
+// What is playing: its cover, title and artist, how far it is, and the
+// buttons. With more than one player open, choose one at the top.
 PanelPopup {
     id: root
 
     popupName: "media"
-    popupWidth: 380
-    popupHeight: 420
+    popupWidth: 320
+    popupHeight: player !== null ? col.implicitHeight + 40 : 100
+    radius: Theme.hugeRadius
 
     readonly property var player: Media.player
 
@@ -32,23 +34,23 @@ PanelPopup {
     }
 
     ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 14
-        spacing: 10
+        id: col
+        x: 20
+        y: 20
+        width: parent.width - 40
+        spacing: 14
         visible: root.player !== null
 
-        // Player choice when there are several
-        RowLayout {
+        Flow {
             visible: Media.players.length > 1
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 6
 
             Repeater {
                 model: Media.players
-                IconButton {
+                PillButton {
                     required property var modelData
                     text: modelData.identity
-                    iconSize: 16
                     checked: modelData === root.player
                     onClicked: Media.chosen = modelData
                 }
@@ -57,10 +59,10 @@ PanelPopup {
 
         ClippingRectangle {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 200
-            implicitHeight: 200
+            implicitWidth: 240
+            implicitHeight: 240
             radius: Theme.bigRadius
-            color: Theme.viewAlt
+            color: Theme.alpha(Theme.text, 0.06)
 
             Image {
                 id: art
@@ -68,7 +70,7 @@ PanelPopup {
                 source: root.player ? root.player.trackArtUrl : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize: Qt.size(400, 400)
+                sourceSize: Qt.size(480, 480)
             }
 
             KIcon {
@@ -99,12 +101,11 @@ PanelPopup {
             }
         }
 
-        RowLayout {
+        ColumnLayout {
             visible: root.player !== null && root.player.lengthSupported && root.player.length > 0
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 0
 
-            KText { text: root.time(root.player ? root.player.position : 0); color: Theme.textMuted; font.pointSize: Theme.smallFontSize }
             KSlider {
                 Layout.fillWidth: true
                 from: 0
@@ -113,42 +114,70 @@ PanelPopup {
                 value: root.player ? root.player.position : 0
                 onMoved: v => { if (root.player && root.player.canSeek) root.player.position = v; }
             }
-            KText { text: root.time(root.player ? root.player.length : 0); color: Theme.textMuted; font.pointSize: Theme.smallFontSize }
+            RowLayout {
+                Layout.fillWidth: true
+
+                Time { text: root.time(root.player ? root.player.position : 0) }
+                Item { Layout.fillWidth: true }
+                Time { text: root.time(root.player ? root.player.length : 0) }
+            }
         }
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 12
+            spacing: 14
 
-            IconButton {
+            RoundButton {
+                size: 44
+                iconSize: 20
                 icon: "media-skip-backward"
-                iconSize: 22
+                tooltip: "Previous"
                 enabled: root.player !== null && root.player.canGoPrevious
-                opacity: enabled ? 1 : 0.4
                 onClicked: Media.previous()
             }
-            IconButton {
-                icon: Media.playing ? "media-playback-pause" : "media-playback-start"
-                iconSize: 32
-                flat: false
-                onClicked: Media.playPause()
+
+            Rectangle {
+                implicitWidth: 56
+                implicitHeight: 56
+                radius: 28
+                color: playMouse.pressed ? Qt.darker(Theme.accent, 1.1) : playMouse.containsMouse ? Qt.lighter(Theme.accent, 1.07) : Theme.accent
+                Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
+
+                TintIcon {
+                    anchors.centerIn: parent
+                    size: 26
+                    name: Media.playing ? "media-playback-pause" : "media-playback-start"
+                    color: Theme.accentText
+                }
+                MouseArea {
+                    id: playMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: Media.playPause()
+                }
             }
-            IconButton {
+
+            RoundButton {
+                size: 44
+                iconSize: 20
                 icon: "media-skip-forward"
-                iconSize: 22
+                tooltip: "Next"
                 enabled: root.player !== null && root.player.canGoNext
-                opacity: enabled ? 1 : 0.4
                 onClicked: Media.next()
             }
         }
-
-        Item { Layout.fillHeight: true }
     }
 
     KText {
         anchors.centerIn: parent
         visible: root.player === null
-        text: "No media playing"
+        text: "Nothing is playing"
         color: Theme.textMuted
+    }
+
+    component Time: KText {
+        color: Theme.textMuted
+        font.pointSize: Theme.smallFontSize
+        font.features: { "tnum": 1 }
     }
 }

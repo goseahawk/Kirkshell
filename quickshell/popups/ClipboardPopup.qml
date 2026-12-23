@@ -4,15 +4,15 @@ import Quickshell
 import qs.common
 import qs.services
 
-// Clipboard history, like Plasma's clipboard widget: click an entry to
-// copy it again.
+// Clipboard history: click an entry to copy it again.
 PanelPopup {
     id: root
 
     popupName: "clipboard"
     wantsKeyboard: true
     popupWidth: 400
-    popupHeight: 480
+    popupHeight: Math.min(500, 126 + Math.max(1, Clipboard.entries.length) * 42)
+    radius: Theme.hugeRadius
 
     property string filter: ""
     readonly property var entries: {
@@ -35,16 +35,15 @@ PanelPopup {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
-        spacing: 8
+        anchors.margins: 16
+        spacing: 10
 
         PopupHeader {
             title: "Clipboard"
-            IconButton {
-                icon: "edit-clear-history"
-                iconSize: 16
-                tooltip: "Clear History"
+
+            TextButton {
                 visible: Clipboard.entries.length > 0
+                text: "Clear all"
                 onClicked: Clipboard.clear()
             }
         }
@@ -52,6 +51,8 @@ PanelPopup {
         KTextField {
             id: search
             Layout.fillWidth: true
+            implicitHeight: 38
+            radius: 19
             icon: "search"
             placeholder: "Search…"
             onTextChanged: { root.filter = text; list.currentIndex = 0; }
@@ -105,8 +106,8 @@ PanelPopup {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 4
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 8
                     spacing: 8
 
                     KIcon {
@@ -118,11 +119,12 @@ PanelPopup {
                         text: row.modelData.image ? "Image" : row.modelData.text.replace(/\s+/g, " ").trim()
                         Layout.fillWidth: true
                     }
-                    IconButton {
+                    RoundButton {
                         visible: row.selected
-                        icon: "edit-delete"
-                        iconSize: 16
-                        tooltip: "Remove from history"
+                        size: 26
+                        iconSize: 12
+                        icon: "window-close"
+                        tooltip: "Remove"
                         onClicked: Clipboard.remove(row.modelData)
                     }
                 }

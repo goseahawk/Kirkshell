@@ -102,13 +102,24 @@ instead.
 
 ## What you get
 
-- A panel at the bottom with the application launcher, virtual desktops
-  (once you add more than one),
-  your pinned and open apps with window previews, the system tray
-  (clipboard, network, Bluetooth, volume, battery and brightness, media,
-  notifications, and your apps' icons, older apps' too), a clock with a
-  calendar, and "Show Desktop". Drag the apps on the panel to change their
-  order, and drag an app from the launcher to the panel to pin it.
+- A see-through panel at the bottom with the application launcher, virtual
+  desktops (once you add more than one), your pinned and open apps with
+  window previews, the tray (your apps' icons, older apps' too, what is
+  playing, the keyboard layout and the clipboard), quick settings and the
+  clock. Drag the apps on the panel to change their order, and drag an app
+  from the launcher to the panel to pin it.
+- Quick settings: click the button with the network, sound and battery icons
+  to turn Wi-Fi, Bluetooth, Do Not Disturb and dark mode on or off, set the
+  volume and the brightness, see which screens are on, lock the screen or
+  shut down. The arrows open the full lists of networks, Bluetooth devices
+  and sound outputs. Scroll on the button to change the volume, or
+  middle-click it to mute.
+- A launcher that starts with search: type to find apps, Kirkshell Settings
+  pages, files and folders, to do sums, or to open a web address. Under the
+  search box are your favorite apps, and the files you opened last or your
+  folders. **All apps** lists every app, by category.
+- Click the clock for the calendar and your notifications. A dot next to the
+  time says there are new ones.
 - Windows float, with title bars to minimize, maximize and
   close them; the close button is in your accent color. Double-click a title
   bar to maximize. A minimized window goes into its icon on the panel, and
@@ -146,9 +157,14 @@ instead.
   It stays awake, also once the screens turn off when you leave it alone.
 - A key press on a USB keyboard wakes the computer from sleep, even with the
   lid closed, on a Mac with Kirkus too.
-- Notifications, volume and brightness pop-ups, a lock screen, a log out
-  screen, Alt+Tab, and the password prompt for when an app needs an
-  administrator's permission, all in the Kirkus style.
+- A lock screen with a big clock over your wallpaper, blurred, and your
+  picture (choose one in Kirkshell Settings > **Users**; without one, it is
+  the Kirkus bird). Its buttons for restarting and shutting down ask for a
+  second click, because apps can't ask you to save there.
+- A log out screen, notifications, volume and brightness pop-ups, Alt+Tab,
+  and the password prompt for when an app needs an administrator's
+  permission, all in one style: rounded, in light or dark, with the accent
+  color you choose.
 - KDE and other Qt apps use your colors, icons and fonts.
 - Your keyboard layouts, colors, fonts, icons, pointer, mouse and touchpad
   settings and default apps stay as you had them, and so does your
@@ -161,8 +177,9 @@ switches KDE apps to the Kirkus theme (the old settings are kept in
 alone. The font is Google Sans: the installer downloads it from Google
 Fonts (it is free, but not an Arch package) and uses it wherever the font is
 still KDE's default, Noto Sans; a font you picked yourself is kept. Pick
-another any time in Kirkshell Settings > Appearance. To skip the theme and
-the font, install with
+another any time in Kirkshell Settings > Appearance. The lock screen's clock
+uses DM Sans, which comes the same way. To skip the theme and the fonts,
+install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
 ## Keyboard shortcuts
@@ -178,7 +195,7 @@ Meta is the Windows key (the Command key on a Mac).
 | Ctrl+Esc | System Monitor |
 | Meta+. | Emoji selector (comes with Plasma) |
 | Meta+V | Clipboard history |
-| Meta+N | Notifications |
+| Meta+N | Calendar and notifications |
 | Meta+L | Lock the screen |
 | Ctrl+Alt+Delete or the power button | Log out, restart or shut down (the power button can do something else: Kirkshell Settings > Power) |
 | Alt+Tab, Alt+Shift+Tab | Switch windows |
@@ -236,7 +253,9 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Notifications**: do not disturb, how long pop-ups stay, which corner they
   go in, and which apps pop up.
 - **Appearance**: light or dark mode, the accent color, fonts, icons and the
-  mouse pointer. Apps use them too.
+  mouse pointer. Apps use them too. **Reduce transparency** makes the panel
+  and pop-ups solid, with no blur behind them: easier to read, and easier on
+  an older computer.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
   its own settings: choose one under **Device**. Changes apply straight away.
@@ -253,11 +272,14 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   keyboards wake it, and nothing else on USB. If your computer wakes up by
   itself right after going to sleep, turn this off.
 - **Desktop**: the wallpaper, the desktop icons (on or off, their size, and
-  which screen they are on), whether one click opens a file, the panel and
-  its clock.
+  which screen they are on), whether one click opens a file, the panel (its
+  height, whether it floats, the apps next to the launcher or in the middle,
+  and a button that shows the desktop) and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
-  keep a gap round them, the minimize animation, title bars, and the number
-  of virtual desktops (one at first; with more, the panel shows them).
+  keep a gap round them, the minimize animation, whether the window you are
+  using has an outline in the accent color or a faint one, title bars, and
+  the number of virtual desktops (one at first; with more, the panel shows
+  them).
   To give an app a title bar it doesn't ask for, or take one away,
   right-click the app on the panel and click **Show Title Bar**. The page
   lists the apps you changed; click one to go back to what it asks for.
@@ -358,8 +380,12 @@ You can also change them there; changes apply straight away:
 | Setting | What it does |
 | --- | --- |
 | `desktops` | Number of virtual desktops (1) |
-| `panelHeight` | Panel height in pixels (44) |
+| `panelHeight` | Panel height in pixels (48) |
 | `floatingPanel` | `true` for a panel with a gap around it, `false` for one at the edge |
+| `centerApps` | `true` puts the apps in the middle of the panel instead of next to the launcher (`false`) |
+| `showDesktopButton` | `true` puts a button that shows the desktop at the right end of the panel (`false`) |
+| `reduceTransparency` | `true` makes the panel and pop-ups solid, with no blur behind them (`false`). Run `kirkshell reload` after changing it |
+| `accentBorder` | `true` outlines the window you are using in the accent color instead of a faint line (`false`). Run `kirkshell reload` after changing it |
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |
 | `showDate`, `showSeconds` | What the clock shows |
 | `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the default |
@@ -413,8 +439,17 @@ closed. Make it again the same way and copy your changes over.
 ## If something goes wrong
 
 - The panel is gone: run `kirkshell restart`.
-- The font isn't Google Sans: run `kirkshell update` (it is downloaded then,
-  if that failed before), or pick it in Kirkshell Settings > Appearance.
+- The launcher or quick settings open slowly, or moving windows isn't
+  smooth: turn on **Reduce transparency** in Kirkshell Settings >
+  **Appearance**. The blur behind them is the part of the look that an older
+  computer's graphics have the most work with.
+- The panel's bell, network, volume and battery icons are gone: they are now
+  in two places. Your notifications are behind the clock, the rest behind
+  the button next to it. The button that shows the desktop is off unless you
+  turn it on in Kirkshell Settings > **Desktop**; Meta+D does the same.
+- The font isn't Google Sans, or the lock screen's clock isn't thin: run
+  `kirkshell update` (the fonts are downloaded then, if that failed before).
+  Fonts for everything else are in Kirkshell Settings > **Appearance**.
 - An older app's icon is missing from the tray: run `kirkshell tray build`
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
@@ -502,49 +537,54 @@ Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
 Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
 with Plasma and after removing it as described above, the settings checked by
 Hyprland itself, the title bars and the part for apps' own title bars and
-buttons built for Hyprland 0.57.2, a new build of that part replacing
-the old one (with a pretend compiler), both built ahead for a new Hyprland
-while the old one still runs and moved in at the next login (the real ones,
-and with a pretend Hyprland, pacman, git and compiler: waiting for pacman to
-finish, the network coming up late, a failed build tried again), the Settings
-page while they are being set up, maximizing (apps' own buttons too, with
-pretend apps), the maximize and restore buttons of Chromium 159 (and double
-clicks on its tabs bar) and an Electron 44 app with a pretend Hyprland,
-which title bar Firefox 161, Chromium 159 (with its own title bar and with
-the system one), Konsole, Kate, System Settings and foot ask for in a test
-session (Chromium, Firefox and Konsole as X11 apps too),
-quick tiling, the lid,
-screens and sleep with a pretend Hyprland, lid and battery, logging out with
-the lid closed (with a pretend lid, monitors and login screen), the idle
-settings
-read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
-color schemes put in place the same way as Plasma's own tool does it,
-Dolphin's colors and icons in light and dark mode without Plasma,
-Google Sans downloaded and set as the font by the installer (and a font
-picked by hand kept), the helper for changes to the whole computer on a
-pretend system (languages, automatic login, setting up printing, passwords
-and new accounts) and for real in the test system (adding languages), the
-password prompt each of its changes asks for, the accounts read from and
-changed through AccountsService (a name and a picture), print jobs and test
-pages with CUPS 2.4 and a pretend printer on the network, and the
-panel, launcher, pop-ups, lock screen, log out screen, desktop icons, drag and
+buttons built for Hyprland 0.57.2, a new build of that part replacing the old
+one (with a pretend compiler), both built ahead for a new Hyprland while the
+old one still runs and moved in at the next login (the real ones, and with a
+pretend Hyprland, pacman, git and compiler: waiting for pacman to finish, the
+network coming up late, a failed build tried again), the Settings page while
+they are being set up, maximizing (apps' own buttons too, with pretend apps),
+the maximize and restore buttons of Chromium 159 (and double clicks on its
+tabs bar) and an Electron 44 app with a pretend Hyprland, which title bar
+Firefox 161, Chromium 159 (with its own title bar and with the system one),
+Konsole, Kate, System Settings and foot ask for in a test session (Chromium,
+Firefox and Konsole as X11 apps too), quick tiling, the lid, screens and sleep
+with a pretend Hyprland, lid and battery, logging out with the lid closed
+(with a pretend lid, monitors and login screen), the idle settings read by
+hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them, color
+schemes put in place the same way as Plasma's own tool does it, Dolphin's
+colors and icons in light and dark mode without Plasma, Google Sans downloaded
+and set as the font by the installer (and a font picked by hand kept), DM Sans
+downloaded for the lock screen's clock (and the installer going on without
+it), the helper for changes to the whole computer on a pretend system
+(languages, automatic login, setting up printing, passwords and new accounts)
+and for real in the test system (adding languages), the password prompt each
+of its changes asks for, the accounts read from and changed through
+AccountsService (a name and a picture), print jobs and test pages with CUPS
+2.4 and a pretend printer on the network, and the panel, launcher, quick
+settings, the other pop-ups, notifications, lock screen and log out screen in
+light and dark mode and with Reduce transparency, desktop icons, drag and
 drop, the password prompt (with a pretend request), older apps' tray icons and
 Kirkshell Settings in a test session with pretend screens, touchpads, mice,
-keyboards and Bluetooth devices (startup apps turned off and removed for
-real there), the window overview in that session (opening
-and closing, following a pretend swipe, a quick flick, the pointer, clicks;
-pretend windows, so no pictures of them), and waking up with a USB keyboard
-on the USB devices of a pretend MacBook Air. It has not yet been run on a real computer
-(the Meta key, title bars on windows and which apps get one, the title bars
-made again by themselves after a real Hyprland update, apps minimizing and maximizing
-themselves, the border round Chrome and other apps that draw their own
-buttons, an update loading the new part for apps' own title bars and buttons without
-logging out, clicking a window behind a maximized one, the minimize animation,
-older apps' tray icons, the window overview with a real touchpad and the
-pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and
-staying awake with it closed (also while logging out), waking up
-with a keyboard, a real password request, real screens and touchpads
-included, and from Kirkshell Settings: setting the time zone and the time,
-changing a password, adding and removing accounts, automatic login, setting
-up printing, adding a printer, a real printer, and the computer's name), so
-please report what you find.
+keyboards, networks, Bluetooth devices, speakers, tray icons and a pretend
+music player (startup apps turned off and removed for real there; that session
+can't blur what is behind the panel and pop-ups),
+the window overview in that session (opening and closing, following a pretend
+swipe, a quick flick, the pointer, clicks; pretend windows, so no pictures of
+them), and waking up with a USB keyboard on the USB devices of a pretend
+MacBook Air.
+
+Not yet checked on a real computer: the blur behind the panel, pop-ups and the
+log out screen, and how fast they open on a 2015 MacBook Air, windows' rounded
+corners, shadows and outline, title bars on windows and which apps get one,
+the title bars made again by themselves after a real Hyprland update, apps
+minimizing and maximizing themselves, the border round Chrome and other apps
+that draw their own buttons, an update loading the new part for apps' own
+title bars and buttons without logging out, clicking a window behind a
+maximized one, the minimize animation, older apps' tray icons, the window
+overview with a real touchpad and the pictures of real windows, how smooth it
+is on a 2015 MacBook Air, the lid and staying awake with it closed (also while
+logging out), waking up with a keyboard, a real password request, real screens
+and touchpads included, and from Kirkshell Settings: setting the time zone and
+the time, changing a password, adding and removing accounts, automatic login,
+setting up printing, adding a printer, a real printer, and the computer's
+name. Please report what you find.

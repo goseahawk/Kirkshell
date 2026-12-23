@@ -5,15 +5,16 @@ import Quickshell.Networking
 import qs.common
 import qs.services
 
-// Networks: Wi-Fi on/off and the networks around you, like Plasma's
-// network widget. Click a network to connect.
+// Networks: Wi-Fi on/off and the networks around you. Click a network to
+// connect.
 PanelPopup {
     id: root
 
     popupName: "network"
     wantsKeyboard: true
     popupWidth: 400
-    popupHeight: 520
+    popupHeight: list.visible ? Math.max(340, Math.min(540, col.implicitHeight + list.contentHeight + 32)) : col.implicitHeight + 32
+    radius: Theme.hugeRadius
 
     // The network whose details (connect button, password) are open
     property var expanded: null
@@ -25,8 +26,9 @@ PanelPopup {
     onShownChanged: if (!shown && Net.wifi) Net.wifi.scannerEnabled = false
 
     ColumnLayout {
+        id: col
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: 16
         spacing: 6
 
         PopupHeader {
@@ -37,10 +39,9 @@ PanelPopup {
                 checked: Networking.wifiEnabled
                 onToggled: on => Networking.wifiEnabled = on
             }
-            IconButton {
+            RoundButton {
                 icon: "configure"
-                iconSize: 16
-                tooltip: "Network Settings…"
+                tooltip: "Network Settings"
                 onClicked: { Ui.close(); Ui.openSettings("network"); }
             }
         }
@@ -63,6 +64,7 @@ PanelPopup {
 
                 KIcon {
                     name: Net.wiredConnected ? "network-wired-activated" : "network-wired-disconnected"
+                    line: true
                     fallback: "network-wired"
                     implicitSize: 22
                 }
@@ -90,7 +92,8 @@ PanelPopup {
             text: "NetworkManager is not running"
             color: Theme.textMuted
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 20
+            Layout.topMargin: 14
+            Layout.bottomMargin: 14
         }
 
         KText {
@@ -98,7 +101,8 @@ PanelPopup {
             text: Networking.wifiHardwareEnabled ? "Wi-Fi is off" : "Wi-Fi is switched off on this computer"
             color: Theme.textMuted
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 20
+            Layout.topMargin: 14
+            Layout.bottomMargin: 14
         }
 
         ListView {
@@ -118,11 +122,6 @@ PanelPopup {
                 open: root.expanded === modelData
                 onRequestOpen: o => root.expanded = o ? modelData : null
             }
-        }
-
-        Item {
-            visible: !list.visible
-            Layout.fillHeight: true
         }
     }
 }

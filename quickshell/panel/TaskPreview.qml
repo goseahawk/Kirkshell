@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.common
 import qs.services
 
-// Window previews shown when hovering a task, like Plasma's task tooltips:
-// a live thumbnail of each window, click one to switch to it.
+// Shown with the mouse on an app on the panel: a live picture of each of
+// its windows (click one to switch to it), or what the app is
 PopupWindow {
     id: root
 
@@ -41,10 +41,9 @@ PopupWindow {
     anchor.item: shownButton
     anchor.edges: Edges.Top
     anchor.gravity: Edges.Top
-    anchor.margins.top: -4
 
-    implicitWidth: card.implicitWidth + 24
-    implicitHeight: card.implicitHeight + 24
+    implicitWidth: card.implicitWidth + 32
+    implicitHeight: card.implicitHeight + 32
 
     HoverHandler {
         onHoveredChanged: root.manager.previewHovered = hovered
@@ -52,14 +51,14 @@ PopupWindow {
 
     Frame {
         anchors.fill: card
-        shadow: true
-        color: Theme.alpha(Theme.window, 0.97)
+        color: Theme.glassSurface
     }
 
     ColumnLayout {
         id: card
-        x: 12
-        y: 12
+        // (room for the shadow)
+        x: 16
+        y: 16
         spacing: 6
 
         // Pinned app that is not running: its name and what it is
@@ -135,6 +134,7 @@ PopupWindow {
                             KIcon {
                                 anchors.centerIn: parent
                                 name: "window-close"
+                                line: true
                                 implicitSize: 14
                                 visible: thumb.hovered
                             }

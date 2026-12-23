@@ -2,28 +2,37 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.common
+import qs.services
+import qs.notifications
 
-// The digital clock's pop-up: today's date and a month calendar
+// The clock's pop-up: today's date, the month, and the notifications you
+// have not closed yet, with Do Not Disturb under them
 PanelPopup {
     id: root
 
     popupName: "calendar"
-    popupWidth: 360
-    popupHeight: 400
+    popupWidth: 380
+    // as tall as its notifications need, up to a point
+    popupHeight: Math.round(Math.min(top.implicitHeight + notes.wanted + 78, 720, (targetScreen ? targetScreen.height : 900) - Settings.panelHeight - 40))
+    radius: Theme.hugeRadius
 
-    property date shown_: new Date()
-    readonly property int year: shown_.getFullYear()
-    readonly property int month: shown_.getMonth()
+    property date month_: new Date()
+    readonly property int year: month_.getFullYear()
+    readonly property int month: month_.getMonth()
+    readonly property bool thisMonth: year === clock.date.getFullYear() && month === clock.date.getMonth()
 
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
     }
 
-    onOpened: shown_ = new Date()
+    onOpened: {
+        month_ = new Date();
+        Notifs.markRead();
+    }
 
     function shiftMonth(n) {
-        shown_ = new Date(year, month + n, 1);
+        month_ = new Date(year, month + n, 1);
     }
 
     // The 42 days shown, starting on the locale's first day of the week
@@ -40,59 +49,68 @@ PanelPopup {
         return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
     }
 
+    // The long date, without the day of the week (that is above it)
+    readonly property string dateText: {
+        const f = Qt.locale().dateFormat(Locale.LongFormat).replace(/d{3,4}/, "").replace(/^[\s,،、.]+|[\s,،、]+$/g, "");
+        return Qt.locale().toString(clock.date, f);
+    }
+
     ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 12
-        spacing: 8
+        id: top
+        x: 16
+        y: 16
+        width: root.popupWidth - 32
+        spacing: 0
 
-        ColumnLayout {
-            spacing: 0
-            Layout.fillWidth: true
-
-            KText {
-                text: Qt.formatDate(clock.date, "dddd")
-                font.pointSize: Theme.fontSize + 6
-                font.weight: Font.DemiBold
-                Layout.fillWidth: true
-            }
-            KText {
-                text: Qt.formatDate(clock.date, Qt.locale().dateFormat(Locale.LongFormat))
-                color: Theme.textMuted
-                Layout.fillWidth: true
-            }
+        KText {
+            Layout.leftMargin: 4
+            text: Qt.locale().toString(clock.date, "dddd")
+            font.pointSize: Theme.fontSize + 6.5
+            font.weight: Font.DemiBold
+        }
+        KText {
+            Layout.leftMargin: 4
+            text: root.dateText
+            color: Theme.textMuted
         }
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 4
+            Layout.leftMargin: 4
+            Layout.topMargin: 12
+            spacing: 6
 
             KText {
-                text: Qt.locale().standaloneMonthName(root.month) + " " + root.year
-                font.weight: Font.DemiBold
                 Layout.fillWidth: true
+                text: Qt.locale().standaloneMonthName(root.month) + " " + root.year
+                font.weight: Font.Medium
             }
-            IconButton { icon: "go-previous"; iconSize: 16; tooltip: "Previous month"; onClicked: root.shiftMonth(-1) }
-            IconButton { icon: "go-jump-today"; fallbackIcon: "view-calendar"; iconSize: 16; tooltip: "Today"; onClicked: root.shown_ = new Date() }
-            IconButton { icon: "go-next"; iconSize: 16; tooltip: "Next month"; onClicked: root.shiftMonth(1) }
+            PillButton {
+                visible: !root.thisMonth
+                text: "Today"
+                onClicked: root.month_ = new Date()
+            }
+            RoundButton { icon: "go-previous"; tooltip: "Previous month"; onClicked: root.shiftMonth(-1) }
+            RoundButton { icon: "go-next"; tooltip: "Next month"; onClicked: root.shiftMonth(1) }
         }
 
-        GridLayout {
-            columns: 7
-            rowSpacing: 2
-            columnSpacing: 2
+        Grid {
+            id: grid
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.topMargin: 6
+            columns: 7
 
             Repeater {
                 model: 7
                 KText {
                     required property int index
-                    text: Qt.locale().dayName((Qt.locale().firstDayOfWeek + index) % 7, Locale.ShortFormat)
-                    color: Theme.textMuted
-                    font.pointSize: Theme.smallFontSize
+                    width: grid.width / 7
+                    height: 22
+                    text: Qt.locale().dayName((Qt.locale().firstDayOfWeek + index) % 7, Locale.NarrowFormat)
+                    color: Theme.textDim
+                    font.pointSize: Math.max(7, Theme.smallFontSize - 0.5)
+                    font.weight: Font.Medium
                     horizontalAlignment: Text.AlignHCenter
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
                 }
             }
 
@@ -105,39 +123,125 @@ PanelPopup {
                     readonly property bool today: root.sameDay(modelData, clock.date)
                     readonly property bool inMonth: modelData.getMonth() === root.month
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 1
+                    width: grid.width / 7
+                    height: 34
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: Math.min(parent.width, parent.height) - 2
-                        height: width
+                        width: 31
+                        height: 31
                         radius: width / 2
-                        color: day.today ? Theme.accent : dayMouse.containsMouse ? Theme.hover : "transparent"
+                        color: Theme.accent
+                        visible: day.today
                     }
 
                     KText {
                         anchors.centerIn: parent
                         text: day.modelData.getDate()
-                        color: day.today ? Theme.accentText : Theme.text
-                        opacity: day.inMonth ? 1 : 0.4
-                        font.weight: day.today ? Font.Bold : Font.Normal
-                    }
-
-                    MouseArea {
-                        id: dayMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
+                        color: day.today ? Theme.accentText : day.inMonth ? Theme.text : Theme.textDim
+                        opacity: day.inMonth || day.today ? 1 : 0.7
+                        font.weight: day.today ? Font.DemiBold : Font.Normal
+                        font.features: { "tnum": 1 }
                     }
                 }
             }
         }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: 12
+            Layout.preferredHeight: 1
+            color: Theme.edge
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            Layout.topMargin: 8
+            Layout.preferredHeight: 26
+            spacing: 6
+
+            KText {
+                Layout.fillWidth: true
+                text: "Notifications"
+                color: Theme.textMuted
+                font.weight: Font.DemiBold
+            }
+            TextButton {
+                visible: Notifs.count > 0
+                text: "Clear all"
+                onClicked: Notifs.clearAll()
+            }
+        }
     }
 
-    // Scroll to change month
+    // The notifications, newest first
+    ListView {
+        id: notes
+
+        readonly property int wanted: count > 0 ? contentHeight : 44
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        anchors.top: top.bottom
+        anchors.topMargin: 8
+        anchors.bottom: bottom.top
+        anchors.bottomMargin: 6
+        clip: true
+        spacing: 8
+        model: Notifs.entries
+        boundsBehavior: Flickable.StopAtBounds
+
+        delegate: NotificationCard {
+            required property var modelData
+            entry: modelData
+            width: notes.width
+            inHistory: true
+        }
+
+        KText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 10
+            visible: notes.count === 0
+            text: "Nothing new"
+            color: Theme.textDim
+        }
+    }
+
+    RowLayout {
+        id: bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 20
+        anchors.rightMargin: 20
+        anchors.bottomMargin: 8
+        height: 40
+        spacing: 12
+
+        KText {
+            Layout.fillWidth: true
+            text: "Do Not Disturb"
+            font.weight: Font.Medium
+        }
+        RoundButton {
+            icon: "configure"
+            tooltip: "Notification Settings"
+            fill: 0
+            onClicked: { Ui.close(); Ui.openSettings("notifications"); }
+        }
+        KSwitch {
+            checked: Notifs.dnd
+            onToggled: on => Notifs.setDnd(on)
+        }
+    }
+
+    // Scroll over the month to change it
     WheelHandler {
+        target: null
+        parent: grid
         onWheel: event => root.shiftMonth(event.angleDelta.y > 0 ? -1 : 1)
     }
 }

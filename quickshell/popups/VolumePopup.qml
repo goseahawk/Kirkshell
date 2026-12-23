@@ -5,17 +5,19 @@ import Quickshell.Services.Pipewire
 import qs.common
 import qs.services
 
-// Audio volume: speakers, microphone and apps, like Plasma's volume widget
+// Sound: the speakers, microphones and apps, each with its volume. Click a
+// device to use it.
 PanelPopup {
     id: root
 
     popupName: "volume"
-    popupWidth: 400
-    popupHeight: Math.min(560, col.implicitHeight + 24)
+    popupWidth: 380
+    popupHeight: Math.min(600, col.implicitHeight + 32)
+    radius: Theme.hugeRadius
 
     Flickable {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: 16
         contentHeight: col.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -23,48 +25,48 @@ PanelPopup {
         ColumnLayout {
             id: col
             width: parent.width
-            spacing: 6
+            spacing: 8
 
             PopupHeader {
-                title: "Audio Volume"
-                IconButton {
+                title: "Sound"
+
+                RoundButton {
                     icon: "configure"
-                    iconSize: 16
-                    tooltip: "Sound Settings…"
+                    tooltip: "Sound Settings"
                     onClicked: { Ui.close(); Ui.openSettings("sound"); }
                 }
             }
 
-            SectionTitle { text: "Playback Devices" }
+            SectionTitle { text: "Playback"; visible: Audio.sinks.length > 0 }
 
             Repeater {
                 model: Audio.sinks
-                DeviceRow {
+                VolumeCard {
                     required property var modelData
                     node: modelData
-                    isDefault: modelData === Audio.sink
-                    onMakeDefault: Pipewire.preferredDefaultAudioSink = modelData
+                    chosen: modelData === Audio.sink
+                    onChoose: Pipewire.preferredDefaultAudioSink = modelData
                 }
             }
 
-            SectionTitle { text: "Recording Devices"; visible: Audio.sources.length > 0 }
+            SectionTitle { text: "Recording"; visible: Audio.sources.length > 0 }
 
             Repeater {
                 model: Audio.sources
-                DeviceRow {
+                VolumeCard {
                     required property var modelData
                     node: modelData
                     mic: true
-                    isDefault: modelData === Audio.source
-                    onMakeDefault: Pipewire.preferredDefaultAudioSource = modelData
+                    chosen: modelData === Audio.source
+                    onChoose: Pipewire.preferredDefaultAudioSource = modelData
                 }
             }
 
-            SectionTitle { text: "Applications"; visible: Audio.streams.length > 0 }
+            SectionTitle { text: "Apps"; visible: Audio.streams.length > 0 }
 
             Repeater {
                 model: Audio.streams
-                DeviceRow {
+                VolumeCard {
                     required property var modelData
                     node: modelData
                     stream: true
@@ -73,112 +75,122 @@ PanelPopup {
 
             KText {
                 visible: !Audio.ready
-                text: "No audio devices found"
+                text: "No sound devices found"
                 color: Theme.textMuted
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 20
+                Layout.topMargin: 12
+                Layout.bottomMargin: 12
             }
         }
     }
 
     component SectionTitle: KText {
         color: Theme.textMuted
+        font.pointSize: Theme.smallFontSize
         font.weight: Font.DemiBold
-        Layout.topMargin: 6
+        Layout.topMargin: 4
         Layout.leftMargin: 4
     }
 
-    // A device or app with its volume slider
-    component DeviceRow: ColumnLayout {
+    // A device (chosen or not) or an app, with its volume
+    component VolumeCard: Rectangle {
         id: row
 
         property var node: null
         property bool mic: false
         property bool stream: false
-        property bool isDefault: false
+        property bool chosen: false
         readonly property var audio: node ? node.audio : null
         readonly property real volume: audio ? audio.volume : 0
         readonly property bool muted: audio ? audio.muted : false
 
-        signal makeDefault
+        signal choose
 
         Layout.fillWidth: true
-        spacing: 0
+        implicitHeight: 74
+        radius: Theme.cardRadius
+        color: Theme.alpha(Theme.text, cardMouse.containsMouse && !chosen ? 0.1 : 0.055)
+        Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+        MouseArea {
+            id: cardMouse
+            anchors.fill: parent
+            enabled: !row.stream
+            hoverEnabled: true
+            onClicked: row.choose()
+        }
 
-            // Choose the default device, like the radio buttons in Plasma
+        Rectangle {
+            x: 14
+            y: 13
+            width: 16
+            height: 16
+            radius: 8
+            visible: !row.stream
+            color: "transparent"
+            border.width: 2
+            border.color: row.chosen ? Theme.accent : Theme.alpha(Theme.text, 0.4)
+
             Rectangle {
-                visible: !row.stream
-                implicitWidth: 16
-                implicitHeight: 16
-                radius: 8
-                color: "transparent"
-                border.width: 2
-                border.color: row.isDefault ? Theme.accent : Theme.alpha(Theme.text, 0.4)
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 8
-                    height: 8
-                    radius: 4
-                    color: Theme.accent
-                    visible: row.isDefault
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    onClicked: row.makeDefault()
-                }
-            }
-
-            KIcon {
-                visible: row.stream
-                name: row.stream ? Audio.streamIcon(row.node) : ""
-                fallback: "audio-volume-high"
-                implicitSize: 16
-            }
-
-            KText {
-                text: row.stream ? Audio.streamName(row.node) : Audio.nameOf(row.node)
-                Layout.fillWidth: true
-                font.weight: row.isDefault ? Font.DemiBold : Font.Normal
+                anchors.centerIn: parent
+                width: 8
+                height: 8
+                radius: 4
+                color: Theme.accent
+                visible: row.chosen
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
+        KIcon {
+            x: 13
+            y: 12
+            visible: row.stream
+            name: row.stream ? Audio.streamIcon(row.node) : ""
+            fallback: "audio-volume-high"
+            implicitSize: 18
+        }
 
-            IconButton {
-                icon: row.mic ? Audio.micIcon(row.volume, row.muted) : Audio.volumeIcon(row.volume, row.muted)
-                iconSize: 18
-                tooltip: row.muted ? "Unmute" : "Mute"
-                onClicked: if (row.audio) row.audio.muted = !row.audio.muted
-            }
+        KText {
+            x: 40
+            y: 21 - height / 2
+            width: parent.width - x - 14
+            text: row.stream ? Audio.streamName(row.node) : Audio.nameOf(row.node)
+            font.weight: row.chosen ? Font.DemiBold : Font.Normal
+        }
 
-            KSlider {
-                Layout.fillWidth: true
-                value: row.volume
-                muted: row.muted
-                to: 1.0
-                step: 0.01
-                onMoved: v => {
-                    if (!row.audio) return;
-                    row.audio.muted = false;
-                    row.audio.volume = v;
-                }
-            }
+        IconButton {
+            x: 22 - width / 2
+            y: 50 - height / 2
+            icon: row.mic ? Audio.micIcon(row.volume, row.muted) : Audio.volumeIcon(row.volume, row.muted)
+            iconSize: 18
+            tooltip: row.muted ? "Unmute" : "Mute"
+            onClicked: if (row.audio) row.audio.muted = !row.audio.muted
+        }
 
-            KText {
-                text: Math.round(row.volume * 100) + "%"
-                horizontalAlignment: Text.AlignRight
-                Layout.preferredWidth: 40
-                color: row.muted ? Theme.textMuted : Theme.text
+        KSlider {
+            x: 40
+            y: 50 - height / 2
+            width: percent.x - x - 6
+            value: row.volume
+            muted: row.muted
+            to: 1.0
+            step: 0.01
+            onMoved: v => {
+                if (!row.audio) return;
+                row.audio.muted = false;
+                row.audio.volume = v;
             }
+        }
+
+        KText {
+            id: percent
+            x: parent.width - width - 14
+            y: 50 - height / 2
+            width: 40
+            text: row.muted ? "Muted" : Math.round(row.volume * 100) + "%"
+            horizontalAlignment: Text.AlignRight
+            color: Theme.textMuted
+            font.features: { "tnum": 1 }
         }
     }
 }

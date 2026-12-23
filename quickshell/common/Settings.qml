@@ -22,6 +22,16 @@ Singleton {
     property alias desktops: adapter.desktops
     property alias panelHeight: adapter.panelHeight
     property alias floatingPanel: adapter.floatingPanel
+    // The panel's apps in the middle (instead of next to the launcher), and
+    // a show desktop button at its right end (Meta+D does the same)
+    property alias centerApps: adapter.centerApps
+    property alias showDesktopButton: adapter.showDesktopButton
+    // A solid panel, pop-ups and menus, with no blur behind them (Hyprland
+    // reads it too: it turns blur off)
+    property alias reduceTransparency: adapter.reduceTransparency
+    // Windows outlined in the accent color instead of a faint line (read by
+    // Hyprland)
+    property alias accentBorder: adapter.accentBorder
     // Clock: "" follows your language, "24h" or "12h" to choose
     property alias clockFormat: adapter.clockFormat
     // The clock's time format (for Qt.formatTime), with seconds or not
@@ -32,6 +42,13 @@ Singleton {
         else f = Qt.locale().timeFormat(Locale.ShortFormat);
         if (seconds && f.indexOf(":ss") < 0) f = f.replace(/mm/, "mm:ss");
         return f;
+    }
+    // A date in your language ("ddd MMM d", say), the day before the month
+    // where that is usual
+    function dateText(date, format) {
+        const l = Qt.locale();
+        const dayFirst = !/^[^d]*M/.test(l.dateFormat(Locale.ShortFormat));
+        return l.toString(date, dayFirst ? format.replace(/(M+) d/, "d $1") : format);
     }
     property alias showDate: adapter.showDate
     property alias showSeconds: adapter.showSeconds
@@ -91,11 +108,17 @@ Singleton {
     // 2. One virtual desktop instead of four, unless you chose another number
     //    (4 was the default, so it is taken as not chosen). Hyprland makes
     //    the same change as it reads the settings (hypr/kirkshell/session.lua).
+    // 3. The new look's taller panel (48 pixels) instead of the old default
+    //    of 44, again unless you chose another height.
     function upgrade() {
         if (adapter.settingsVersion < 1) upgradeTo1();
         if (adapter.settingsVersion < 2) {
             if (adapter.desktops === 4) adapter.desktops = 1;
             adapter.settingsVersion = 2;
+        }
+        if (adapter.settingsVersion < 3) {
+            if (adapter.panelHeight === 44) adapter.panelHeight = 48;
+            adapter.settingsVersion = 3;
         }
     }
 
@@ -131,7 +154,7 @@ Singleton {
         onLoaded: root.upgrade()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
-                adapter.settingsVersion = 2;
+                adapter.settingsVersion = 3;
                 Quickshell.execDetached(["mkdir", "-p", root.dir]);
                 saveLater.restart();
             }
@@ -144,8 +167,12 @@ Singleton {
             property list<string> favorites: ["preferred://browser", "kirkshell-settings.desktop", "preferred://filemanager", "org.kde.konsole.desktop", "org.kde.discover.desktop", "org.kde.kate.desktop"]
             property var launchCounts: ({})
             property int desktops: 1
-            property int panelHeight: 44
+            property int panelHeight: 48
             property bool floatingPanel: true
+            property bool centerApps: false
+            property bool showDesktopButton: false
+            property bool reduceTransparency: false
+            property bool accentBorder: false
             property string clockFormat: ""
             property bool showDate: true
             property bool showSeconds: false
