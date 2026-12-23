@@ -166,6 +166,10 @@ instead.
   and the password prompt for when an app needs an administrator's
   permission, all in one style: rounded, in light or dark, with the accent
   color you choose.
+- Words that are easy to read, in light and dark mode and with any accent
+  color: on buttons, in lists, on pop-ups over a bright window, and under the
+  desktop icons on a bright wallpaper. Where the accent color is behind white
+  words, it is a little deeper.
 - KDE and other Qt apps use your colors, icons and fonts.
 - Your keyboard layouts, colors, fonts, icons, pointer, mouse and touchpad
   settings and default apps stay as you had them, and so does your
@@ -446,6 +450,9 @@ closed. Make it again the same way and copy your changes over.
   smooth: turn on **Reduce transparency** in Kirkshell Settings >
   **Appearance**. The blur behind them is the part of the look that an older
   computer's graphics have the most work with.
+- Something is hard to read: turn on **Reduce transparency**, so that nothing
+  shows through the panel and pop-ups, or choose a bigger font size, both in
+  Kirkshell Settings > **Appearance**.
 - The panel's bell, network, volume and battery icons are gone: they are now
   in two places. Your notifications are behind the clock, the rest behind
   the button next to it. The button that shows the desktop is off unless you
@@ -568,8 +575,11 @@ read from and changed through
 AccountsService (a name and a picture), print jobs and test pages with CUPS
 2.4 and a pretend printer on the network, and the panel, launcher, quick
 settings, the other pop-ups, notifications, lock screen and log out screen in
-light and dark mode and with Reduce transparency, desktop icons, drag and
-drop, the password prompt (with a pretend request), older apps' tray icons and
+light and dark mode and with Reduce transparency, how well every word on them
+and in Kirkshell Settings can be read (a contrast of at least 4.5 to 1, with
+five accent colors, worked out for a white or a black window behind the
+pop-ups, and on a very bright wallpaper), desktop icons, drag and drop, the
+password prompt (with a pretend request), older apps' tray icons and
 Kirkshell Settings in a test session with pretend screens, touchpads, mice,
 keyboards, networks, Bluetooth devices, speakers, tray icons and a pretend
 music player (startup apps turned off and removed for real there; that session
@@ -580,7 +590,8 @@ them), and waking up with a USB keyboard on the USB devices of a pretend
 MacBook Air.
 
 Not yet checked on a real computer: the blur behind the panel, pop-ups and the
-log out screen, and how fast they open on a 2015 MacBook Air, windows' rounded
+log out screen (darker than what is behind it in dark mode, to keep words easy
+to read), and how fast they open on a 2015 MacBook Air, windows' rounded
 corners, shadows and outline, title bars on windows and which apps get one,
 the title bars made again by themselves after a real Hyprland update, apps
 minimizing and maximizing themselves, the border round Chrome and other apps

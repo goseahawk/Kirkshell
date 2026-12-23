@@ -118,9 +118,8 @@ Item {
                     KText {
                         text: entry.modelData.text || ""
                         Layout.fillWidth: true
-                        opacity: entry.usable || entry.isHeader ? 1 : 0.5
                         font.weight: entry.isHeader ? Font.DemiBold : Font.Normal
-                        color: entry.isHeader ? Theme.textMuted : Theme.text
+                        color: entry.usable ? Theme.text : Theme.textMuted
                     }
 
                     // Check mark for options that are on

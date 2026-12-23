@@ -337,6 +337,21 @@ local accent_color = "rgb(" .. require("kirkshell.kde").colors().accent .. ")"
 check(config_value("decoration.rounding") == 12, "round corners")
 check(config_value("decoration.blur.enabled") == true, "blur behind the panel and pop-ups")
 check(config_value("general.col.active_border") ~= accent_color, "a faint outline round windows")
+check(config_value("decoration.blur.brightness") == 0.5, "dark mode: what is behind the panel is dimmed")
+write(env.XDG_CONFIG_HOME .. "/kdeglobals", [[
+[Colors:Selection]
+BackgroundNormal=117,87,181
+
+[Colors:Window]
+BackgroundNormal=243,239,230
+
+[General]
+AccentColor=155,110,243
+]])
+load_config({})
+check(config_value("decoration.blur.brightness") == 1.0, "light mode: it is not")
+check(config_value("group.groupbar.col.active") == "rgb(7557b5)", "grouped windows: the color KDE puts behind selected words")
+os.remove(env.XDG_CONFIG_HOME .. "/kdeglobals")
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json", '{ "reduceTransparency": true, "accentBorder": true }')
 load_config({})
 check(config_value("decoration.blur.enabled") == false, "Reduce transparency: no blur")

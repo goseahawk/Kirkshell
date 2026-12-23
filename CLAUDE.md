@@ -28,7 +28,8 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `notifications/`, `osd/`, `popups/`, `auth/` (admin password prompt).
 - `quickshell/common/`: what the look is made of. `Theme.qml` works out every
   color, corner radius and duration (`surface` and `glassSurface` for what
-  floats over the desktop; `page`, `card` and `control` in Settings). A
+  floats over the desktop; `page`, `card` and `control` in Settings), and
+  `contrast.js` makes the ones for words, and behind them, easy to read. A
   pop-up is a `PanelPopup` with a `PopupHeader`; buttons are `KButton`,
   `RoundButton`, `PillButton`, `TextButton`, `IconButton`. `KIcon` shows an
   icon of the icon theme (`line: true` for the shell's own, `TintIcon` for
@@ -96,7 +97,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   takes, not internals.
 - Colors come from `Theme` (only what sits on the wallpaper, such as the lock
   screen and the desktop icons' names, has its own). Text needs a contrast of
-  4.5 to 1: words in the accent color use `Theme.accentWords`.
+  4.5 to 1, also in a lit row on a pop-up with a white window behind it. So
+  words in the accent color use `Theme.accentWords`; behind words (they are in
+  `Theme.accentText`) goes `Theme.accentFill`, not `Theme.accent`; gray words
+  are `Theme.textMuted`, never text made see-through, and what can't be used
+  gets gray words instead of being faded.
   Look at every change in light and dark mode, with a pale accent color and
   with Reduce transparency too.
 - README: update it with each user-visible change, including "If something
@@ -121,6 +126,7 @@ bash tests/admin-test.sh
 bash tests/colors-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -289,6 +295,10 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   folder.
 - Hyprland blurs what is behind a layer's own popups (the window previews
   over the panel) only with `blur_popups`.
+- Hyprland's blur keeps the brightness of what is behind it, for every layer
+  the same (`decoration.blur.brightness`, 1.0 unless set): a white window
+  turned a dark pop-up so light that gray words on it had a contrast of 3 to
+  1. In dark mode it is 0.5 (`look.lua`), and `contrast.js` counts on that.
 - In the test session, Qt's software renderer draws no ClippingRectangle
   content (round pictures look empty); run it with `GL=1`.
 - Arch's Qt logs to the journal when stderr is not a terminal; set
