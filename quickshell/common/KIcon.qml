@@ -26,7 +26,7 @@ IconImage {
         // (an app's tray icon is an address with the icon's name in it)
         if (n.startsWith("image://icon/") && !n.includes("?")) n = n.slice(13);
         if (n.startsWith("/")) return "file://" + n;
-        if (n.startsWith("file:") || n.startsWith("image:") || n.startsWith("qrc:") || n.startsWith("http"))
+        if (n.startsWith("file:") || n.startsWith("image:") || n.startsWith("data:") || n.startsWith("qrc:") || n.startsWith("http"))
             return n;
         // A new address once the icon theme or colors change, so the icon
         // is drawn again. (Quickshell looks in "path" only for an icon the

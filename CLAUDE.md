@@ -34,6 +34,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   icon of the icon theme (`line: true` for the shell's own, `TintIcon` for
   one on the accent color); the lock and log out screens, dark in light mode
   too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
+  `BirdIcon` is the Kirkus bird, light or dark to suit what it is on: the
+  theme installs only a light one, and doesn't allow copies of its artwork,
+  so the installed picture is colored as it is shown.
 - `quickshell/popups/QuickSettings.qml` opens from the panel's one status
   button (`panel/StatusButton.qml`), and its arrows open the full pop-ups,
   with a way back (`Ui.popupParent`). Notifications are in the clock's
