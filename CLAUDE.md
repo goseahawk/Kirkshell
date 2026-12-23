@@ -48,6 +48,14 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `systemd/kirkshell-xembed-tray.service`.
 - `share/kirkshell-keyboard-wake`: system-sleep hook letting USB keyboards
   wake the Mac with the lid closed.
+- `share/kirkshell-admin` (installed as `/usr/local/lib/kirkshell/kirkshell-admin`)
+  and `share/org.kirkshell.admin.policy`: the root helper Kirkshell Settings
+  runs with pkexec for the system changes no D-Bus service makes (languages
+  in `/etc/locale.gen`, SDDM automatic login, installing CUPS, passwords, new
+  accounts). One polkit action per command; it checks everything it is given.
+  The rest goes through the system's own services: AccountsService (busctl),
+  timedated, hostnamed, CUPS (lpadmin), with Kirkshell's own password prompt
+  (`quickshell/auth/`).
 - `bin/kirkshell-lid`, run by `systemd/kirkshell-lid.service`: holds logind
   off the lid while a monitor is in use, and through log out until the login
   screen has a monitor on.
@@ -72,13 +80,15 @@ From the repository folder:
 
 ```bash
 bash -n install.sh bin/*
-shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-keyboard-wake
+shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-keyboard-wake share/kirkshell-admin
 lua tests/config-test.lua
 bash tests/keyboard-wake-test.sh
 bash tests/idle-test.sh
 bash tests/titlebars-test.sh
 bash tests/lid-test.sh
+bash tests/admin-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -196,6 +206,33 @@ bars, the minimize animation and the lid can only be checked on real hardware.
 - A window picture (ScreencopyView of a toplevel) is the window's content
   only: no title bar, border, shadow or rounded corners. It takes a frame or
   two to arrive.
+- pkexec runs a program under the first polkit action whose `exec.path`
+  matches it, and one without `exec.argv1` matches any command: every
+  action for the helper names its command (`exec.argv1`), so "your own
+  password" can ask for your password (auth_self) and the rest for an
+  administrator's.
+- AccountsService lets you change your own name and picture without a
+  password, but your own password needs an administrator's (Arch's
+  defaults), so passwords go through the helper and chpasswd instead.
+  `ListCachedUsers` lists accounts made with useradd too; `IconFile` names
+  `~/.face` even when there is none.
+- Quickshell has a `Region` type (window masks): a singleton of that name
+  breaks every `mask: Region {}`. QML inline components can't see the
+  file's ids; give them what they need as properties and signals.
+- CUPS's command line tools (lpstat, lpadmin, lpoptions) are in `cups`, not
+  `libcups`; each lpstat or lpoptions call waits about a second for printers
+  on the network. Members of wheel can use lpadmin and cupsenable without a
+  password; others get "Forbidden".
+- systemd starts XDG autostart entries (`xdg-desktop-autostart.target`),
+  skips ones with `X-systemd-skip=true` or `X-GNOME-Autostart-Phase`, and
+  checks OnlyShowIn/NotShowIn as each starts, against `XDG_CURRENT_DESKTOP`
+  (Hyprland): KDE-only entries don't run in Kirkshell.
+- After the time zone changes, QML's clocks keep the old one until
+  `Date.timeZoneUpdated()` is called. Languages are named in
+  `/usr/share/i18n/SUPPORTED` ("de_DE.UTF-8 UTF-8", "sr_RS@latin UTF-8");
+  `locale -a` writes them "de_DE.utf8".
+- In the test session, Qt's software renderer draws no ClippingRectangle
+  content (round pictures look empty); run it with `GL=1`.
 - Arch's Qt logs to the journal when stderr is not a terminal; set
   `QT_FORCE_STDERR_LOGGING=1` to see `console.warn` in tests. In a container,
   run a copy of `sway` (the installed one has file capabilities, which the

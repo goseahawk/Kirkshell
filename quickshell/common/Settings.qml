@@ -24,6 +24,15 @@ Singleton {
     property alias floatingPanel: adapter.floatingPanel
     // Clock: "" follows your language, "24h" or "12h" to choose
     property alias clockFormat: adapter.clockFormat
+    // The clock's time format (for Qt.formatTime), with seconds or not
+    function timeFormat(seconds) {
+        let f;
+        if (clockFormat === "24h") f = "HH:mm";
+        else if (clockFormat === "12h") f = "h:mm AP";
+        else f = Qt.locale().timeFormat(Locale.ShortFormat);
+        if (seconds && f.indexOf(":ss") < 0) f = f.replace(/mm/, "mm:ss");
+        return f;
+    }
     property alias showDate: adapter.showDate
     property alias showSeconds: adapter.showSeconds
     // Picture behind the windows; empty for the Kirkus wallpaper

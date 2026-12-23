@@ -65,7 +65,8 @@ If you only use Kirkshell, you can remove Plasma:
    ```
 
    Before it removes anything, pacman lists what goes: Plasma, KWin, Plasma's
-   pages in System Settings and the like. Kirkshell's packages and your login
+   pages in System Settings and the like (Kirkshell Settings has its own
+   pages for what they did). Kirkshell's packages and your login
    screen stay. If an app you use is on the list, answer no, keep it with
    `sudo pacman -D --asexplicit spectacle` (with its name in place of
    spectacle) and run the line again. If your login screen is Plasma Login
@@ -135,9 +136,11 @@ instead.
   shows the windows of its own desktop. Swiping sideways still switches
   desktops.
 - Icons on the desktop for the files in your Desktop folder.
-- Kirkshell Settings, for your screens, sound, network, Bluetooth, power,
-  notifications, colors, fonts, icons, touchpad, mouse, keyboard, wallpaper,
-  desktop icons, panel, windows and default apps.
+- Kirkshell Settings, for your screens, sound, network, Bluetooth, printers,
+  power, notifications, colors, fonts, icons, touchpad, mouse, keyboard,
+  wallpaper, desktop icons, panel, windows, default apps, startup apps,
+  accounts, language, the date and time, and the computer's name: you don't
+  need Plasma's System Settings.
 - Closing the laptop lid with a monitor plugged in turns the laptop screen off
   and keeps the monitor on, so you can use the laptop like a desktop computer.
   It stays awake, also once the screens turn off when you leave it alone.
@@ -220,6 +223,13 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   a VPN or a fixed IP address.
 - **Bluetooth**: Bluetooth on or off, your devices (connect, disconnect,
   forget) and **Add a device** to pair a new one.
+- **Printers**: printers on your network and USB printers show up by
+  themselves. Click one to make it the default, print a test page, resume it
+  when it has stopped, add one found on the network for good, or remove it.
+  **Printing now** lists print jobs, to cancel them. On a computer without
+  printing, **Set Up Printing** installs it (CUPS) and turns it on. An older
+  printer that needs a driver: **Other Printers…** opens the printing
+  system's own page in your browser.
 - **Power**: when the screen dims, locks and turns off, and when the computer
   sleeps, on battery and plugged in; what the power button does; the power
   profile; and the low battery warning.
@@ -255,14 +265,32 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   files, pictures, music, videos, PDFs and archives, and your terminal.
   **Other…** at the end of a list offers every app. Meta+E and Ctrl+Alt+T
   follow them, and apps that run in a terminal open in the one you chose.
+- **Startup Apps**: the apps that start by themselves when you log in. Turn
+  one off or on, add an app, or remove one you added. Changes apply from
+  your next login.
+- **Users**: your name, picture and password, and whether you are logged in
+  automatically when the computer starts (with the SDDM login screen). Below, the other accounts: their password,
+  whether they are an administrator (who may change the computer's settings),
+  and removing them, with or without their files. **Add Account…** adds one.
+- **Region & Language**: the language apps show their words in, and the
+  formats for dates, times, numbers and money (with an example). A
+  format the computer doesn't have yet is added to it first. Apps use them
+  from your next login.
+- **Date & Time**: the time zone, setting the time from the internet or by
+  hand, and a 12- or 24-hour clock (on the panel and the lock screen).
+- **About**: the computer's name (what other devices on your network see),
+  its maker and model, processor, memory, graphics and disk, and the versions
+  of Arch, Kirkshell, Hyprland and Quickshell. **Copy Details** copies it all,
+  for asking for help.
 
-If Plasma's System Settings is installed, it is at the bottom of the list,
-for printers, users, the date and time and the rest. Its Display, Touchpad
-and Mouse pages only work in Plasma.
+Changes to the whole computer (adding a language, the time zone, someone
+else's account, setting up printing and so on) ask for an administrator's
+password. Your own password asks for your current one.
 
 `kirkshell settings sound` opens a page straight away (`displays`, `sound`,
-`network`, `bluetooth`, `power`, `notifications`, `appearance`, `touchpad`,
-`mouse`, `keyboard`, `desktop`, `windows` or `apps`).
+`network`, `bluetooth`, `printers`, `power`, `notifications`, `appearance`,
+`touchpad`, `mouse`, `keyboard`, `desktop`, `windows`, `apps`, `startup`,
+`users`, `region`, `datetime` or `about`).
 
 ### Screens
 
@@ -356,6 +384,18 @@ You can also change them there; changes apply straight away:
 | `powerButton` | What the power button does: `"logout"` (the log out screen), `"sleep"`, `"lock"`, `"shutdown"` or `"nothing"` |
 | `lowBattery` | A warning when the battery is down to this many percent (10). 0: no warning |
 
+Some pages keep their settings where other desktops and apps read them
+too:
+
+| Page | Kept in |
+| --- | --- |
+| Region & Language | `~/.config/plasma-localerc` (`LANG` under `[Formats]`, `LANGUAGE` under `[Translations]`), read by Kirkshell as you log in |
+| Startup Apps | `~/.config/autostart` (an app turned off there has `Hidden=true`) |
+| Users | AccountsService (your name and picture), and for automatic login `/etc/sddm.conf.d/kirkshell-autologin.conf` |
+| Printers | The printing system (CUPS); your default printer in `~/.cups/lpoptions` |
+| Date & Time | The computer's time zone and clock (`timedatectl`) |
+| About | The computer's name (`hostnamectl`) |
+
 Your own Hyprland settings and shortcuts go in
 `~/.config/kirkshell/hyprland.lua`. It has examples, and updates never change
 it. After editing it, run `kirkshell reload`.
@@ -439,6 +479,21 @@ closed. Make it again the same way and copy your changes over.
   Meta+W. If Meta+W works, run `kirkshell check` and read what it says; if
   neither works, run `kirkshell restart`. Windows that show only their app's
   icon instead of what is in them: report which apps they are.
+- A change in Kirkshell Settings that needs an administrator's password
+  says "Kirkshell's helper is missing": run `kirkshell update`. It installs
+  the helper (`/usr/local/lib/kirkshell/kirkshell-admin`) and the rules for
+  its password prompts.
+- No printers show up: check that the printer is on and on the same network
+  (or plugged in with USB), then wait a minute. `lpstat -l -e` lists the
+  printers the computer can see. A printer that is listed but won't add may
+  need a driver: use **Other Printers…** on the Printers page.
+- Apps still use the old language or formats after you changed them: log
+  out and in again. `locale` shows what apps get.
+- The Users page has no switch for logging in automatically: it is there
+  with the SDDM login screen only.
+- After changing your password, apps ask for your old one to open saved
+  passwords (KDE Wallet): type the old one there, or change the wallet's
+  password in KDE Wallet Manager.
 - To see what the panel reported: `journalctl --user -u kirkshell-shell`.
 
 ## Tested
@@ -466,11 +521,17 @@ read by hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them,
 color schemes put in place the same way as Plasma's own tool does it,
 Dolphin's colors and icons in light and dark mode without Plasma,
 Google Sans downloaded and set as the font by the installer (and a font
-picked by hand kept), and the
+picked by hand kept), the helper for changes to the whole computer on a
+pretend system (languages, automatic login, setting up printing, passwords
+and new accounts) and for real in the test system (adding languages), the
+password prompt each of its changes asks for, the accounts read from and
+changed through AccountsService (a name and a picture), print jobs and test
+pages with CUPS 2.4 and a pretend printer on the network, and the
 panel, launcher, pop-ups, lock screen, log out screen, desktop icons, drag and
 drop, the password prompt (with a pretend request), older apps' tray icons and
 Kirkshell Settings in a test session with pretend screens, touchpads, mice,
-keyboards and Bluetooth devices, the window overview in that session (opening
+keyboards and Bluetooth devices (startup apps turned off and removed for
+real there), the window overview in that session (opening
 and closing, following a pretend swipe, a quick flick, the pointer, clicks;
 pretend windows, so no pictures of them), and waking up with a USB keyboard
 on the USB devices of a pretend MacBook Air. It has not yet been run on a real computer
@@ -483,4 +544,7 @@ older apps' tray icons, the window overview with a real touchpad and the
 pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and
 staying awake with it closed (also while logging out), waking up
 with a keyboard, a real password request, real screens and touchpads
-included), so please report what you find.
+included, and from Kirkshell Settings: setting the time zone and the time,
+changing a password, adding and removing accounts, automatic login, setting
+up printing, adding a printer, a real printer, and the computer's name), so
+please report what you find.

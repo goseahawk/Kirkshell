@@ -43,13 +43,20 @@ Singleton {
         "wifi": "network", "wi-fi": "network", "internet": "network", "networks": "network",
         "bt": "bluetooth",
         "colors": "appearance", "colors": "appearance", "theme": "appearance", "fonts": "appearance",
-        "icons": "appearance", "cursor": "appearance", "look": "appearance"
+        "icons": "appearance", "cursor": "appearance", "look": "appearance",
+        "printer": "printers", "printing": "printers", "print": "printers",
+        "autostart": "startup", "startup-apps": "startup", "startupapps": "startup",
+        "user": "users", "account": "users", "accounts": "users", "password": "users",
+        "language": "region", "languages": "region", "locale": "region", "formats": "region",
+        "date": "datetime", "time": "datetime", "date-time": "datetime", "clock": "datetime",
+        "timezone": "datetime", "time-zone": "datetime",
+        "info": "about", "computer": "about", "system": "about", "hostname": "about"
     })
 
     // Open Kirkshell Settings (at a page: displays, sound, network,
-    // bluetooth, power, notifications, appearance, desktop, windows,
-    // touchpad, mouse, keyboard, apps), or bring it to the front if it is
-    // open.
+    // bluetooth, printers, power, notifications, appearance, touchpad,
+    // mouse, keyboard, desktop, windows, apps, startup, users, region,
+    // datetime, about), or bring it to the front if it is open.
     function openSettings(page) {
         if (page) {
             const name = String(page).toLowerCase();

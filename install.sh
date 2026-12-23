@@ -19,16 +19,15 @@ PACKAGES=(
     'hyprland>=0.57' 'quickshell>=0.3' hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     wl-clipboard cliphist grim slurp brightnessctl libnotify qt6-wayland qt6-imageformats qt6ct
     xdg-user-dirs xdg-utils git polkit kwallet-pam kded kconfig kde-cli-tools kde-gtk-config bluedevil
-    dolphin konsole breeze breeze-icons breeze-gtk noto-fonts ttf-hack upower kdialog nano
+    dolphin konsole breeze breeze-icons breeze-gtk noto-fonts ttf-hack upower kdialog nano accountsservice
     gcc make pkgconf    # to build title bars, minimizing and older apps' tray icons here
 )
 # Kept when they're already there: what Kirkshell's menus and login use (Wi-Fi,
-# Bluetooth, sound, power modes, the login screen), System Monitor
+# Bluetooth, sound, power modes, the login screen, printing), System Monitor
 # (Ctrl+Esc), emoji, and what KDE apps use from Plasma's packages (more
-# picture formats, remote files in other apps, the look of some apps,
-# printers)
+# picture formats, remote files in other apps, the look of some apps)
 KEEP=(networkmanager bluez bluez-utils pipewire pipewire-pulse wireplumber power-profiles-daemon sddm
-    plasma-systemmonitor noto-fonts-emoji kimageformats kio-fuse qqc2-desktop-style print-manager)
+    cups ipp-usb plasma-systemmonitor noto-fonts-emoji kimageformats kio-fuse qqc2-desktop-style)
 
 usage() {
     cat <<'EOF'
@@ -237,6 +236,10 @@ configure() {
     system_file "$DEST/share/kirkshell.desktop" /usr/share/wayland-sessions/kirkshell.desktop 644 "add Kirkshell to the login screen"
     # A USB keyboard wakes the computer from sleep (on a Mac too)
     system_file "$DEST/share/kirkshell-keyboard-wake" /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake 755 "let a USB keyboard wake the computer"
+    # What Kirkshell Settings changes for the whole computer (languages,
+    # automatic login, printing), after asking for an administrator's password
+    system_file "$DEST/share/kirkshell-admin" /usr/local/lib/kirkshell/kirkshell-admin 755 "let Kirkshell Settings change the computer's settings"
+    system_file "$DEST/share/org.kirkshell.admin.policy" /usr/share/polkit-1/actions/org.kirkshell.admin.policy 644 "let Kirkshell Settings change the computer's settings"
 
     theme
     titlebars
@@ -558,14 +561,17 @@ uninstall() {
     fi
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ] ||
-        [ -e /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ]; then
+        [ -e /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ] || [ -e /usr/local/lib/kirkshell ] ||
+        [ -e /usr/share/polkit-1/actions/org.kirkshell.admin.policy ]; then
         sudo_note "remove Kirkshell from the login screen"
         if [ -n "$(others_using)" ]; then
             info "Other accounts on this computer use Kirkshell too, so it stays on the login screen."
         else
             sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session \
-                /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ||
+                /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake /usr/local/lib/kirkshell/kirkshell-admin \
+                /usr/share/polkit-1/actions/org.kirkshell.admin.policy ||
                 warn "Could not remove the login screen entry (/usr/share/wayland-sessions/kirkshell.desktop)."
+            sudo rmdir /usr/local/lib/kirkshell 2>/dev/null
         fi
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi

@@ -12,6 +12,9 @@ Singleton {
     readonly property string home: Quickshell.env("HOME") || ""
     property string fullName: ""
     property string avatar: ""
+    // (changes when the picture is changed, so pictures shown are read again)
+    property int avatarVersion: 0
+    readonly property string avatarUrl: avatar !== "" ? "file://" + avatar + "?v=" + avatarVersion : ""
     readonly property string name: fullName !== "" ? fullName : login
     property var dirs: ({})
     // (dirs has been read)
@@ -43,10 +46,18 @@ Singleton {
         else Quickshell.execDetached(["xdg-open", url]);
     }
 
+    // read the name and picture again (Settings > Users changed them)
+    function reload() {
+        reader.running = true;
+    }
+
     Process {
+        id: reader
         running: true
+        // (the picture: AccountsService's first, as KDE apps and the login
+        // screen look for it)
         command: ["sh", "-c", `
-            for f in "$HOME/.face.icon" "$HOME/.face" "/var/lib/AccountsService/icons/$USER"; do
+            for f in "/var/lib/AccountsService/icons/$USER" "$HOME/.face.icon" "$HOME/.face"; do
                 if [ -r "$f" ] && [ -s "$f" ]; then printf 'avatar\\t%s\\n' "$f"; break; fi
             done
             printf 'name\\t%s\\n' "$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
@@ -56,12 +67,15 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const dirs = {};
+                let avatar = "";
                 for (const line of text.split("\n")) {
                     const f = line.split("\t");
-                    if (f[0] === "avatar") root.avatar = f[1];
+                    if (f[0] === "avatar") avatar = f[1];
                     else if (f[0] === "name") root.fullName = (f[1] || "").trim();
                     else if (f[0] === "dir" && f[2]) dirs[f[1]] = f[2];
                 }
+                root.avatar = avatar;
+                root.avatarVersion++;
                 root.dirs = dirs;
                 root.dirsLoaded = true;
             }

@@ -3,17 +3,16 @@ import QtQuick.Layouts
 import Quickshell
 import qs.common
 
-// Kirkshell Settings: screens, sound, network, Bluetooth, power,
-// notifications, appearance, the desktop and panel, windows, touchpad,
-// mouse, keyboard and default apps. If Plasma's System Settings is
-// installed, it is a click away at the bottom of the list, for the rest.
+// Kirkshell Settings: everything there is to set, from the screens to the
+// people who use the computer (one page each, in the order of `pages` and
+// of the StackLayout below).
 FloatingWindow {
     id: win
 
     title: "Kirkshell Settings"
     color: Theme.window
     implicitWidth: 960
-    implicitHeight: 720
+    implicitHeight: 760
     minimumSize: Qt.size(760, 560)
 
     readonly property var pages: [
@@ -21,6 +20,7 @@ FloatingWindow {
         { id: "sound", name: "Sound", icon: "audio-volume-high" },
         { id: "network", name: "Network", icon: "preferences-system-network" },
         { id: "bluetooth", name: "Bluetooth", icon: "preferences-system-bluetooth" },
+        { id: "printers", name: "Printers", icon: "preferences-devices-printer" },
         { id: "power", name: "Power", icon: "preferences-system-power-management" },
         { id: "notifications", name: "Notifications", icon: "preferences-desktop-notification-bell" },
         { id: "appearance", name: "Appearance", icon: "preferences-desktop-theme-global" },
@@ -29,7 +29,12 @@ FloatingWindow {
         { id: "keyboard", name: "Keyboard", icon: "input-keyboard" },
         { id: "desktop", name: "Desktop", icon: "preferences-desktop-wallpaper" },
         { id: "windows", name: "Windows", icon: "preferences-system-windows" },
-        { id: "apps", name: "Default Apps", icon: "preferences-desktop-default-applications" }
+        { id: "apps", name: "Default Apps", icon: "preferences-desktop-default-applications" },
+        { id: "startup", name: "Startup Apps", icon: "preferences-system-login" },
+        { id: "users", name: "Users", icon: "preferences-system-users" },
+        { id: "region", name: "Region & Language", icon: "preferences-desktop-locale" },
+        { id: "datetime", name: "Date & Time", icon: "preferences-system-time" },
+        { id: "about", name: "About", icon: "help-about" }
     ]
     readonly property int current: Math.max(0, pages.findIndex(p => p.id === Ui.settingsPage))
 
@@ -70,10 +75,11 @@ FloatingWindow {
                     }
 
                     ListView {
+                        id: sidebar
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        spacing: 2
+                        spacing: 1
                         boundsBehavior: Flickable.StopAtBounds
                         model: win.pages
                         currentIndex: win.current
@@ -85,7 +91,7 @@ FloatingWindow {
                             required property int index
 
                             width: ListView.view.width
-                            implicitHeight: 36
+                            implicitHeight: 34
 
                             HoverRect {
                                 anchors.fill: parent
@@ -120,58 +126,6 @@ FloatingWindow {
                             }
                         }
                     }
-
-                    // System Settings, for everything else (when installed)
-                    Item {
-                        visible: DesktopEntries.byId("systemsettings") !== null
-                        Layout.fillWidth: true
-                        implicitHeight: moreCol.implicitHeight + 16
-
-                        HoverRect {
-                            anchors.fill: parent
-                            hovered: moreMouse.containsMouse
-                            pressed: moreMouse.pressed
-                        }
-
-                        KIcon {
-                            id: moreIcon
-                            anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "systemsettings"
-                            fallback: "preferences-system"
-                            implicitSize: 22
-                        }
-
-                        Column {
-                            id: moreCol
-                            anchors.left: moreIcon.right
-                            anchors.leftMargin: 10
-                            anchors.right: parent.right
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            KText {
-                                width: parent.width
-                                text: "System Settings"
-                            }
-                            KText {
-                                width: parent.width
-                                text: "Printers, users, date and time, and more"
-                                color: Theme.textMuted
-                                font.pointSize: Theme.smallFontSize
-                                wrapMode: Text.WordWrap
-                                elide: Text.ElideNone
-                            }
-                        }
-
-                        MouseArea {
-                            id: moreMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: Quickshell.execDetached(["systemsettings"])
-                        }
-                    }
                 }
             }
 
@@ -198,6 +152,9 @@ FloatingWindow {
                     popupLayer: dropLayer
                 }
                 BluetoothPage {
+                    popupLayer: dropLayer
+                }
+                PrintersPage {
                     popupLayer: dropLayer
                 }
                 PowerPage {
@@ -227,6 +184,21 @@ FloatingWindow {
                     popupLayer: dropLayer
                 }
                 DefaultAppsPage {
+                    popupLayer: dropLayer
+                }
+                StartupPage {
+                    popupLayer: dropLayer
+                }
+                UsersPage {
+                    popupLayer: dropLayer
+                }
+                RegionPage {
+                    popupLayer: dropLayer
+                }
+                DateTimePage {
+                    popupLayer: dropLayer
+                }
+                AboutPage {
                     popupLayer: dropLayer
                 }
             }

@@ -274,7 +274,7 @@ PanelPopup {
                     Image {
                         id: avatar
                         anchors.fill: parent
-                        source: User.avatar !== "" ? "file://" + User.avatar : ""
+                        source: User.avatarUrl
                         fillMode: Image.PreserveAspectCrop
                         sourceSize: Qt.size(72, 72)
                         asynchronous: true

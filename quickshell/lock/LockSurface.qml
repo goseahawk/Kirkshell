@@ -36,7 +36,7 @@ WlSessionLockSurface {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 28
-            text: Qt.formatDate(clock.date, "dddd, MMMM d") + "     " + Qt.formatTime(clock.date, Qt.locale().timeFormat(Locale.ShortFormat))
+            text: Qt.formatDate(clock.date, "dddd, MMMM d") + "     " + Qt.formatTime(clock.date, Settings.timeFormat(false))
             color: root.muted
             font.family: Theme.brandFont
             font.pixelSize: 15

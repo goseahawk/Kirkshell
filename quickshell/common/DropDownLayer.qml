@@ -6,10 +6,23 @@ Item {
     id: root
 
     property bool shown: false
-    // [{ text, value, icon (optional) }]
+    // [{ text, value, icon (optional), keywords (optional, also searched) }]
     property var options: []
     property var current
     property var pickFn: null
+    // Long lists (time zones, languages) get a box to type in, to find what
+    // you're after
+    property bool searching: false
+    property string query: ""
+    readonly property var shownOptions: {
+        const words = query.toLowerCase().split(/\s+/).filter(w => w !== "");
+        if (!searching || words.length === 0) return options;
+        return options.filter(o => {
+            const text = (o.text + " " + (o.keywords || "")).toLowerCase();
+            return words.every(w => text.includes(w));
+        });
+    }
+    onShownOptionsChanged: if (searching && query !== "") list.currentIndex = shownOptions.length > 0 ? 0 : -1
 
     anchors.fill: parent
     visible: shown
@@ -26,12 +39,15 @@ Item {
     }
 
     function open(box, options, current, pick) {
+        root.searching = options.length > 15;
+        root.query = "";
+        search.text = "";
         root.options = options;
         root.current = current;
         root.pickFn = pick;
         const p = box.mapToItem(root, 0, 0);
         const w = Math.max(box.width, 160);
-        const h = Math.min(options.length * 32 + 8, root.height - 16);
+        const h = Math.min(options.length * 32 + 8 + (searching ? 42 : 0), root.height - 16);
         frame.width = w;
         frame.height = h;
         frame.x = Math.max(8, Math.min(root.width - w - 8, p.x));
@@ -49,7 +65,8 @@ Item {
         list.currentIndex = i;
         if (i >= 0) list.positionViewAtIndex(i, ListView.Center);
         else list.positionViewAtBeginning();
-        list.forceActiveFocus();
+        if (searching) search.forceFocus();
+        else list.forceActiveFocus();
     }
 
     function close() {
@@ -57,7 +74,7 @@ Item {
     }
 
     function pick(i) {
-        const o = options[i];
+        const o = shownOptions[i];
         if (!o) return;
         close();
         if (pickFn) pickFn(o.value);
@@ -74,12 +91,47 @@ Item {
         id: frame
         radius: Theme.radius + 2
 
+        KTextField {
+            id: search
+            visible: root.searching
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 4
+            icon: "search"
+            placeholder: "Search…"
+            onTextChanged: root.query = text
+            onAccepted: root.pick(list.currentIndex >= 0 ? list.currentIndex : 0)
+            onKeyPressed: event => {
+                if (event.key === Qt.Key_Down) {
+                    list.incrementCurrentIndex();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Up) {
+                    list.decrementCurrentIndex();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Escape) {
+                    root.close();
+                    event.accepted = true;
+                }
+            }
+        }
+
+        KText {
+            visible: root.searching && root.shownOptions.length === 0
+            anchors.top: search.bottom
+            anchors.topMargin: 12
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Nothing found"
+            color: Theme.textMuted
+        }
+
         ListView {
             id: list
             anchors.fill: parent
             anchors.margins: 4
+            anchors.topMargin: root.searching ? search.height + 8 : 4
             clip: true
-            model: root.options
+            model: root.shownOptions
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
             highlightMoveDuration: 0
@@ -146,7 +198,7 @@ Item {
             visible: list.contentHeight > list.height
             anchors.right: parent.right
             anchors.rightMargin: 2
-            y: 4 + (list.height - height) * (list.contentY / Math.max(1, list.contentHeight - list.height))
+            y: list.y + (list.height - height) * (list.contentY / Math.max(1, list.contentHeight - list.height))
             width: 3
             height: Math.max(24, list.height * list.height / Math.max(1, list.contentHeight))
             radius: 1.5

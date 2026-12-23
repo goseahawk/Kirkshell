@@ -18,14 +18,7 @@ Item {
         precision: Settings.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    readonly property string timeFormat: {
-        let f;
-        if (Settings.clockFormat === "24h") f = "HH:mm";
-        else if (Settings.clockFormat === "12h") f = "h:mm AP";
-        else f = Qt.locale().timeFormat(Locale.ShortFormat);
-        if (Settings.showSeconds && f.indexOf(":ss") < 0) f = f.replace(/mm/, "mm:ss");
-        return f;
-    }
+    readonly property string timeFormat: Settings.timeFormat(Settings.showSeconds)
 
     HoverRect {
         anchors.fill: parent

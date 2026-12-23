@@ -175,19 +175,6 @@ SettingsPage {
         }
 
         FormLabel { text: "Clock:" }
-        KComboBox {
-            Layout.preferredWidth: 320
-            popupLayer: page.popupLayer
-            options: [
-                { text: "As your language shows the time", value: "" },
-                { text: "24-hour (13:45)", value: "24h" },
-                { text: "12-hour (1:45 PM)", value: "12h" }
-            ]
-            value: Settings.clockFormat
-            onActivated: v => Settings.clockFormat = v
-        }
-
-        FormLabel {}
         SwitchRow {
             text: "Show the date"
             checked: Settings.showDate
@@ -200,6 +187,9 @@ SettingsPage {
             checked: Settings.showSeconds
             onToggled: c => Settings.showSeconds = c
         }
+
+        FormLabel {}
+        Note { text: "A 12- or 24-hour clock: Date & Time." }
     }
 
     // A file chooser in its own window: KDE's if kdialog is installed
