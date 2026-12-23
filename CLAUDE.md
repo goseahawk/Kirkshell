@@ -32,9 +32,10 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `contrast.js` makes the ones for words, and behind them, easy to read. A
   pop-up is a `PanelPopup` with a `PopupHeader`; buttons are `KButton`,
   `RoundButton`, `PillButton`, `TextButton`, `IconButton`. `KIcon` shows an
-  icon of the icon theme (`line: true` for the shell's own, `TintIcon` for
-  one on the accent color); the lock and log out screens, dark in light mode
-  too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
+  icon of the icon theme, found by `Icons.qml` (`line: true` for the shell's
+  own, `TintIcon` for one on the accent color; menus take line icons, unless
+  an entry has `appIcon: true`); the lock and log out screens, dark in light
+  mode too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
   `BirdIcon` is the Kirkus bird, light or dark to suit what it is on, with
   its head in the accent color: the theme installs only a light one with an
   orange head, and doesn't allow copies of its artwork, so the installed
@@ -67,6 +68,18 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   StatusNotifierItem tray. Built on the user's machine by
   `bin/kirkshell-xembed-tray` (rebuilt when the source changes) and run by
   `systemd/kirkshell-xembed-tray.service`.
+- `bin/kirkshell-icons`, `quickshell/services/IconTheme.qml`: the default
+  icons are Conflux, by MoshiurRahmanAdib (GPL-3.0,
+  https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme). They are never in
+  this repo: the script downloads them (one commit, `COMMIT`, that was tried
+  with Kirkshell) to `~/.local/share/icons/Conflux-Kirkshell`, with their
+  license and credits, and makes an icon theme for each accent color and mode
+  (`Conflux-Kirkshell-Dark-9b6ef3`) with folders in that color and Breeze's
+  icons for the rest. `IconTheme.qml` switches to the right one when the
+  colors change. The installer uses Conflux once in place of Breeze's and
+  Kirkus's icons (`icons` in `install.sh`). If what the script makes changes,
+  raise `RECIPE`; a line icon the shell uses that Conflux has as a picture
+  goes in `OWN`.
 - `share/kirkshell-colors.qml`: puts a color scheme with an accent color into
   kdeglobals for the installer, with the code Kirkshell Settings uses
   (`quickshell/services/kconfig.js`). The default look is dark with a purple
@@ -93,6 +106,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   stored in `~/.config/kirkshell/settings.json`, and is listed in the README.
 - Only official Arch packages. Things that must match the user's Hyprland
   (plugins, the tray bridge) are compiled on their machine with gcc.
+- Conflux's author is named wherever the icons are (README's Credits, the
+  Appearance and About pages, `KIRKSHELL.txt` next to the icons), and what
+  Kirkshell changes about them too.
 - US spelling ("color"). Plain wording in the UI and README: steps the user
   takes, not internals.
 - Colors come from `Theme` (only what sits on the wallpaper, such as the lock
@@ -124,6 +140,7 @@ bash tests/titlebars-test.sh
 bash tests/lid-test.sh
 bash tests/admin-test.sh
 bash tests/colors-test.sh
+bash tests/icons-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
@@ -280,6 +297,28 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   again later (`Theme.iconRevision`). An app started before the folder
   `~/.config/qt6ct` is there never sees it, so `bin/kirkshell-start` makes
   one naming the icon theme (the shell had no icons in a first session).
+- Icon themes, as each kind of app reads them: KDE's apps go theme by theme,
+  and within one shorten a name it doesn't have at each "-" ("folder" for
+  "folder-new") before they ask the next, so a theme can't leave the rest to
+  `Inherits`. Of a theme's folders, KDE takes the first that fits in the order
+  of the lists, Qt the first by name (its sections, sorted), GTK the closest
+  `Size` (a folder of just that size first, then plain ones before
+  `Type=Scalable`), and KDE looks first in folders with the screen's `Scale`.
+  So each name should be in one place only: Breeze's folders are linked
+  without the names Conflux has.
+- Apps look at their icons again only when the icon theme's name changes: one
+  theme for each color. Without Plasma, KDE's apps have the name from qt6ct,
+  3 seconds after `qt6ct.conf` changes, so they are told (`iconChanged`) after
+  4. An open Dolphin still keeps the folders it has drawn.
+- KDE's apps recolor SVGs with `ColorScheme-...` classes only if the theme has
+  `FollowsColorScheme=true`; others show them as they are, so dark mode needs
+  `breeze-dark`.
+- Qt's SVGs have no clip paths (masks work), and a gradient that points to
+  another with `xlink:href` gets that one's colors instead of its own.
+- Finding an icon takes Qt about a millisecond, and the shell stands still
+  meanwhile: `Theme.redrawIcons` is only for when the icons really change.
+- git asks for a password for a GitHub repository that is gone: anything that
+  downloads sets `GIT_TERMINAL_PROMPT=0` and `GIT_ASKPASS=true`.
 - MultiEffect colorizes before it changes the brightness, so it can't paint
   an icon in a color: `TintIcon` uses the icon as a mask instead
   (`maskThresholdMin: 0.5`, `maskSpreadAtMin: 1` for soft edges).

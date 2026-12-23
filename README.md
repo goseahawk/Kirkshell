@@ -1,7 +1,10 @@
 # Kirkshell
 
 A desktop built on Hyprland and Quickshell, in the
-[Kirkus](https://github.com/goseahawk/kirkus) style.
+[Kirkus](https://github.com/goseahawk/kirkus) style, with the
+[Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme) icons by
+[MoshiurRahmanAdib](https://github.com/MoshiurRahmanAdib) (see
+[Credits](#credits)).
 
 It uses KDE apps: Dolphin, Konsole, Kate and the rest. It doesn't need
 Plasma; if Plasma is installed, Kirkshell leaves it as it is, and you choose
@@ -50,7 +53,10 @@ Log out of Kirkshell, log in on a [text console](#text-console), then run:
 kirkshell uninstall
 ```
 
-Your settings, the Kirkus theme and the packages stay.
+Your settings, the Kirkus theme, the Conflux icons and the packages stay. To
+remove the icons too, first pick others in the settings of the desktop you
+use now, then delete the folders whose names start with `Conflux-Kirkshell`
+in `~/.local/share/icons`.
 
 ## Without Plasma
 
@@ -77,8 +83,8 @@ If you only use Kirkshell, you can remove Plasma:
 Without Plasma:
 
 - Qt and KDE apps get your colors, fonts and icons from Kirkshell Settings
-  through qt6ct. A KDE app that is open takes new colors once you open it
-  again.
+  through qt6ct. A KDE app that is open takes new colors, and folders in a
+  new accent color, once you open it again.
 - Open and Save windows are GTK's.
 - Dolphin and other KDE apps open files with a double-click, even if you
   chose one click.
@@ -148,6 +154,11 @@ instead.
   shows the windows of its own desktop. Swiping sideways still switches
   desktops.
 - Icons on the desktop for the files in your Desktop folder.
+- The [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme)
+  icons, by MoshiurRahmanAdib, for apps, files and folders: on the panel, in
+  the launcher, on the desktop and in your apps. Folders are in your accent
+  color and change with it, and so do the icons of file managers such as
+  Dolphin. Buttons and menus have line icons (KDE's Breeze).
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, printers,
   power, notifications, colors, fonts, icons, touchpad, mouse, keyboard,
   wallpaper, desktop icons, panel, windows, default apps, startup apps,
@@ -176,17 +187,26 @@ instead.
   wallpaper until you choose another. Kirkus's touchpad settings carry over
   too (physical clicks ignored, tap to click).
 
-Kirkshell starts out dark, with a purple accent color. If your colors and
-icons are still KDE's default Breeze, the installer switches KDE apps to the
-Kirkus theme too (the old settings are kept in `~/.local/state/kirkshell`). A
+Kirkshell starts out dark, with a purple accent color. If your colors are
+still KDE's default Breeze, the installer switches KDE apps to the Kirkus
+theme's too (the old settings are kept in `~/.local/state/kirkshell`). A
 color scheme or an accent color you picked yourself is left alone. (Kirkshell
 used to start out orange: if you never picked an accent color, updating
-changes it to purple, once.) The font is Google Sans: the installer downloads
-it from Google Fonts (it is free, but not an Arch package) and uses it
-wherever the font is still KDE's default, Noto Sans; a font you picked
-yourself is kept. Choose light mode, another accent color or another font any
-time in Kirkshell Settings > **Appearance**. The lock screen's clock uses DM
-Sans, which comes the same way. To skip the theme and the fonts, install with
+changes it to purple, once.)
+
+The icons are Conflux. The installer downloads them from their author's page
+on GitHub (about 5 MB) and uses them, once, in place of KDE's Breeze icons
+and the Kirkus theme's, which Kirkshell had before. Icons you picked yourself
+are kept, and so are all icons if you use a color scheme of your own.
+
+The font is Google Sans: the installer downloads it from Google Fonts (it is
+free, but not an Arch package) and uses it wherever the font is still KDE's
+default, Noto Sans; a font you picked yourself is kept. The lock screen's
+clock uses DM Sans, which comes the same way.
+
+Choose light mode, another accent color, other icons or another font any time
+in Kirkshell Settings > **Appearance**. To skip the theme, the icons and the
+fonts, install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
 ## Keyboard shortcuts
@@ -260,7 +280,9 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Notifications**: do not disturb, how long pop-ups stay, which corner they
   go in, and which apps pop up.
 - **Appearance**: light or dark mode and the accent color (dark and purple to
-  start with), fonts, icons and the mouse pointer. Apps use them too.
+  start with), fonts, icons and the mouse pointer. Apps use them too. Next to
+  Conflux, whose folders are in the accent color, **Icons** lists the other
+  icon themes on your computer.
   **Reduce transparency** makes the panel and pop-ups solid, with no blur
   behind them: easier to read, and easier on an older computer.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
@@ -460,6 +482,15 @@ closed. Make it again the same way and copy your changes over.
 - The font isn't Google Sans, or the lock screen's clock isn't thin: run
   `kirkshell update` (the fonts are downloaded then, if that failed before).
   Fonts for everything else are in Kirkshell Settings > **Appearance**.
+- The icons aren't Conflux, or folders aren't in your accent color: run
+  `kirkshell update`, or pick **Conflux** in Kirkshell Settings >
+  **Appearance** > **Icons**. Both download the icons if that failed before.
+- Folders in an open app keep their old color after you picked another accent
+  color: close the app and open it again.
+- An icon looks wrong, or you like others better: pick other icons in the
+  same place, such as KDE's Breeze. Please report icons that look wrong here,
+  not to Conflux's author: Kirkshell changes a few things about them (see
+  [Credits](#credits)).
 - An older app's icon is missing from the tray: run `kirkshell tray build`
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
@@ -562,7 +593,13 @@ with a pretend Hyprland, lid and battery, logging out with the lid closed
 (with a pretend lid, monitors and login screen), the idle settings read by
 hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them, color
 schemes put in place the same way as Plasma's own tool does it, Dolphin's
-colors and icons in light and dark mode without Plasma, a first session
+colors and icons in light and dark mode without Plasma, the Conflux icons
+(downloaded from their author's page by the installer and by an update, also
+after a download that stopped halfway, with no connection, and with a server
+that doesn't answer; icons picked by hand kept; how KDE's, other Qt, GTK 3
+and GTK 4 apps find every icon in Conflux and Breeze, at each size; folders in
+a new accent color on the desktop, on the panel and in Dolphin, with the part
+of Plasma that sets the look of Qt apps and without it), a first session
 without Plasma (with the installer's colors and with none set), the purple
 accent color set by the installer and by an update (and one picked by hand
 kept), Google Sans downloaded and set as the font by the installer (and a font
@@ -589,10 +626,11 @@ swipe, a quick flick, the pointer, clicks; pretend windows, so no pictures of
 them), and waking up with a USB keyboard on the USB devices of a pretend
 MacBook Air.
 
-Not yet checked on a real computer: the blur behind the panel, pop-ups and the
-log out screen (darker than what is behind it in dark mode, to keep words easy
-to read), and how fast they open on a 2015 MacBook Air, windows' rounded
-corners, shadows and outline, title bars on windows and which apps get one,
+Not yet checked on a real computer: the Conflux icons with all the apps you
+may have, the blur behind the panel, pop-ups and the log out screen (darker
+than what is behind it in dark mode, to keep words easy to read), and how fast
+they open on a 2015 MacBook Air, windows' rounded corners, shadows and
+outline, title bars on windows and which apps get one,
 the title bars made again by themselves after a real Hyprland update, apps
 minimizing and maximizing themselves, the border round Chrome and other apps
 that draw their own buttons, an update loading the new part for apps' own
@@ -605,3 +643,44 @@ and touchpads included, and from Kirkshell Settings: setting the time zone and
 the time, changing a password, adding and removing accounts, automatic login,
 setting up printing, adding a printer, a real printer, and the computer's
 name. Please report what you find.
+
+## Credits
+
+**The icons are [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme),
+by [MoshiurRahmanAdib](https://github.com/MoshiurRahmanAdib)**, under the
+[GNU GPL 3.0](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme/blob/main/LICENSE).
+Some are original, some are based on apps' official logos, and some are taken
+and changed from other icon themes: WhiteSur, McMuse, Kora, MoreWaita,
+MacTahoe, Papirus, Cutefish, Deepin, Stylish Icon Theme, Plane, Fluent, Win11
+Icon Theme and Mojave CT. Conflux's
+[CREDITS.md](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme/blob/main/CREDITS.md)
+says which came from where, with links. Logos and product names belong to
+their owners.
+
+The icons are not in this repository. The installer downloads them from their
+author's page and puts them in `~/.local/share/icons/Conflux-Kirkshell`, with
+their license and credits. There Kirkshell changes a few things, which its
+author has no part in:
+
+- Folders and the icons of file managers are drawn in your accent color.
+- A few folders still have an older drawing in Conflux. They get its newer
+  one, so that all folders look alike.
+- A few files are written differently, so that KDE and other Qt apps draw
+  them right.
+- Conflux doesn't support KDE apps yet. In Kirkshell's copy, KDE's Breeze
+  icons are there for everything Conflux has no icon for, and for buttons,
+  menus and star ratings.
+- Some apps' icons are there under more names.
+
+Kirkshell also uses:
+
+- [Kirkus](https://github.com/goseahawk/kirkus): the style, the colors, the
+  wallpaper and the bird.
+- [Breeze](https://invent.kde.org/frameworks/breeze-icons), by KDE, under the
+  GNU LGPL: the line icons, and the icons that Conflux doesn't have.
+- [Google Sans](https://fonts.google.com/specimen/Google+Sans) and
+  [DM Sans](https://fonts.google.com/specimen/DM+Sans), under the SIL Open
+  Font License: the fonts.
+- [Hyprland](https://hypr.land), with the title bars of
+  [hyprland-plugins](https://github.com/hyprwm/hyprland-plugins), and
+  [Quickshell](https://quickshell.org): what Kirkshell is built on.

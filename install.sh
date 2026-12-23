@@ -342,6 +342,7 @@ theme() {
         get_theme || return 0
     fi
     apply_theme
+    icons
     get_clock_font
     get_font && apply_font
 }
@@ -544,9 +545,11 @@ apply_theme() {
     fi
     touch "$STATE/accent-set"
 
+    # (until Conflux is there: see icons)
     case $(kreadconfig6 --file kdeglobals --group Icons --key Theme) in
         ""|breeze|breeze-dark)
-            if [ -d "$DATA_HOME/icons/kirkus" ] || [ -d /usr/share/icons/kirkus ]; then
+            if [ ! -e "$STATE/icons-set" ] &&
+                { [ -d "$DATA_HOME/icons/kirkus" ] || [ -d /usr/share/icons/kirkus ]; }; then
                 backup kdeglobals
                 kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify kirkus
                 changed="$changed icons"
@@ -561,13 +564,9 @@ apply_theme() {
     fi
 
     if [ -n "$changed" ]; then
-        # tell running KDE apps: colors, then icons (the theme's name first,
-        # then once for each kind of icon, as System Settings does)
+        # tell running KDE apps
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null
-        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:4 int32:0 2>/dev/null
-        for f in 0 1 2 3 4 5; do
-            dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$f" 2>/dev/null
-        done
+        tell_icons
         if [ "$changed" = accent ]; then
             info "The accent color is purple now, Kirkshell's default. Pick another any time in Kirkshell Settings > Appearance."
         else
@@ -576,6 +575,69 @@ apply_theme() {
         [ -n "$BACKUP" ] && info "Your earlier settings are kept in $BACKUP"
     fi
     return 0
+}
+
+# Tell running KDE apps to load the icon theme: its name first, then once for
+# each kind of icon, as System Settings does
+tell_icons() {
+    local i
+    dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:4 int32:0 2>/dev/null
+    for i in 0 1 2 3 4 5; do
+        dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$i" 2>/dev/null
+    done
+}
+
+# Kirkshell's icons: Conflux, by MoshiurRahmanAdib, from its own place on
+# GitHub, with folders in the accent color (bin/kirkshell-icons). Used instead
+# of KDE's and Kirkus's, which came with Kirkshell before. That is done once:
+# after it, they only stay up to date, and only while they are in use.
+icons() {
+    local tool=$DEST/bin/kirkshell-icons own name windows accent conf=$CONFIG_HOME/qt6ct/qt6ct.conf
+    command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null || return 0
+    own=$(kreadconfig6 --file kdeglobals --group Icons --key Theme)
+    [ -n "$own" ] || own=$(ini_value "$CONFIG_HOME/kdedefaults/kdeglobals" Icons Theme)
+    case $own in
+        Conflux-Kirkshell-*) ;;
+        ""|breeze|breeze-dark|kirkus|kirkus-light|Conflux*)
+            if [ -e "$STATE/icons-set" ]; then return 0; fi
+            case $(kreadconfig6 --file kdeglobals --group General --key ColorScheme) in
+                ""|Kirkus*|Breeze*) ;;
+                *) return 0 ;;   # a look of your own (see apply_theme)
+            esac ;;
+        *)
+            # picked by hand
+            if [ ! -e "$STATE/icons-set" ]; then
+                mkdir -p "$STATE" && touch "$STATE/icons-set"
+                info "Kept your icons ($own). Kirkshell's are Conflux now: see Kirkshell Settings > Appearance."
+            fi
+            return 0 ;;
+    esac
+    [ -e "$DATA_HOME/icons/Conflux-Kirkshell" ] || step "Getting the Conflux icons"
+    windows=$(kreadconfig6 --file kdeglobals --group Colors:Window --key BackgroundNormal)
+    accent=$(kreadconfig6 --file kdeglobals --group General --key AccentColor)
+    [ -n "$accent" ] || accent=$(kreadconfig6 --file kdeglobals --group Colors:Selection --key BackgroundNormal)
+    if ! "$tool" get; then
+        warn "Could not download the Conflux icons; run the update later to try again."
+        return 1
+    fi
+    if ! name=$("$tool" theme "${windows:-dark}" "${accent:-$ACCENT}" 2>/dev/null); then
+        warn "Could not set up the Conflux icons; run the update later to try again."
+        return 1
+    fi
+    mkdir -p "$STATE" && touch "$STATE/icons-set"
+    [ "$name" != "$own" ] || return 0
+    backup kdeglobals
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify -- "$name"
+    # Without Plasma, apps take its name from qt6ct, 3 seconds after this
+    # file changes
+    if grep -qs '^icon_theme=' "$conf"; then
+        sed -i --follow-symlinks "s/^icon_theme=.*/icon_theme=$name/" "$conf"
+        if kirkshell_running; then sleep 4; fi
+    fi
+    tell_icons
+    case $own in Conflux-Kirkshell-*) return 0 ;; esac
+    info "The icons are Conflux now, by MoshiurRahmanAdib, with folders in your accent color."
+    info "Pick others any time in Kirkshell Settings > Appearance."
 }
 
 # ---------------------------------------------------------------- remove
@@ -630,12 +692,12 @@ uninstall() {
         fi
     fi
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
-    rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/kdeglobals"
+    rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/icons-set" "$STATE/kdeglobals"
     # the window title bars, what they were built from, and the tray part
     rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins" "$STATE/xembed-tray"
     echo
     step "Kirkshell is removed."
-    info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files and the packages."
+    info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files, the Conflux icons and the packages."
     if [ -d "$STATE" ] && [ -n "$(ls -A "$STATE" 2>/dev/null)" ]; then
         info "Copies of the KDE settings Kirkshell changed are in $STATE"
     fi
