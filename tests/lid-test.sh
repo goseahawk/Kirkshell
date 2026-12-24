@@ -42,6 +42,7 @@ cat >"$tmp/bin/loginctl" <<'EOF'
 #!/bin/bash
 [ "$*" = "show-seat seat0 --property=ActiveSession --value" ] || exit 1
 cat "$PRETEND/session"
+touch "$PRETEND/session-read"
 EOF
 # systemctl: the computer's state ("stopping": shutting down) in $PRETEND/system
 cat >"$tmp/bin/systemctl" <<'EOF'
@@ -84,13 +85,18 @@ monitor() {
 session() { echo "$1" >"$PRETEND/session"; }
 
 # start [WAIT]: run it (waiting at most WAIT seconds once told to stop) until
-# it holds the lid
+# it holds the lid and knows which session is Kirkshell's
 start() {
-    rm -f "$PRETEND/lid" "$PRETEND/holder"
+    local i
+    rm -f "$PRETEND/lid" "$PRETEND/holder" "$PRETEND/session-read"
     KIRKSHELL_LID_WAIT=${1:-10} "$here/bin/kirkshell-lid" >"$tmp/said" 2>&1 &
     pid=$!
     pids+=("$pid")
     waitfor held 3
+    for ((i = 0; i < 60; i++)); do
+        [ -e "$PRETEND/session-read" ] && return 0
+        sleep 0.05
+    done
 }
 waitfor() {   # waitfor held|free SECONDS: until the lid is held or free
     local i
