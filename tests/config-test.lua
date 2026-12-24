@@ -1262,6 +1262,9 @@ do
     local limits = {}
     local taken = {}
     local unmanaged = {} -- X11 menus, tooltips and overlays
+    -- apps that leave room round their window for a shadow, so they always
+    -- hear that it is maximized (the plugin sees to that)
+    local roomy = { ["0xf1"] = true }
     local plugin = {
         set_maximized = function(address, on) told[address] = on end,
         size_limits = function(address)
@@ -1270,6 +1273,7 @@ do
         end,
         take_maximize_requests = function(address) taken[address] = true end,
         managed = function(address) return not unmanaged[address] end,
+        leaves_room = function(address) return roomy[address] == true end,
         title_bars = function() end,
     }
     local kate = window("0xa1", "org.kde.kate", { monitor = mon })
@@ -1298,13 +1302,14 @@ do
           "maximize: tagged, with where it was")
     check(kirkshell.is_maximized(kate), "maximize: the window counts as maximized")
     check(events("kirkshell-maximized,0xa1,1")[1] ~= nil, "maximize: the panel is told (for its menu)")
-    check(told["0xa1"] == nil, "a Wayland app is not told (Hyprland says it always is)")
+    check(told["0xa1"] == true, "the app is told so")
     local f = kirkshell.frame_of(kate)
     check(f.top == 35 and f.side == 1 and f.radius == 12, "a maximized window keeps its frame and round corners")
     H.dispatched = {}
     kirkshell.toggle_maximize("0xa1")
     check(box(kate) == "100,120 800x600" and #kate.tags == 0, "maximize again: back where it was (" .. box(kate) .. ")")
     check(events("kirkshell-maximized,0xa1,0")[1] ~= nil, "restore: the panel is told")
+    check(told["0xa1"] == false, "restore: and so is the app")
     check(not kirkshell.is_maximized(kate), "restore: not maximized")
 
     -- Meta+F (and Meta+PageUp) do the same as the button
@@ -1322,16 +1327,21 @@ do
     check(box(fox) == "9,9 1422x838", "an app's own maximize button maximizes it (no title bar: up to the gap) (" .. box(fox) .. ")")
     kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "100,120 800x600" and untagged(fox), "and again restores it")
-    -- a Wayland app asking to be maximized (its button asks to restore, as
-    -- it is told it always is maximized): maximized, and it stays so if it
-    -- asks again
+    -- such an app asking to be maximized (its button asks to restore, as it
+    -- always hears it is maximized): maximized, and it stays so if it asks
+    -- again
     kirkshell.app_maximize("0xf1", true, false)
     check(box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"), "an app asking to be maximized is maximized")
     kirkshell.app_maximize("0xf1", true, false)
     check(box(fox) == "9,9 1422x838" and tagged(fox, "kirkshell-maximized"), "asking again: stays maximized")
     kirkshell.app_maximize("0xf1", nil, false)
     check(box(fox) == "100,120 800x600" and untagged(fox), "and a click on its button restores it")
-    check(told["0xf1"] == nil, "a Wayland app is never told")
+
+    -- an app that hears whether it is maximized says what it wants
+    kirkshell.app_maximize("0xa1", true, false)
+    check(box(kate) == "9,43 1422x804" and told["0xa1"] == true, "a Wayland app asking to be maximized is maximized")
+    kirkshell.app_maximize("0xa1", false, false)
+    check(box(kate) == "100,120 800x600" and #kate.tags == 0 and told["0xa1"] == false, "and asking to restore restores it")
 
     -- an app that doesn't take exactly the size it is given (Chrome) still
     -- counts as maximized, so its button restores it
@@ -1446,6 +1456,18 @@ do
     kirkshell.app_maximize("0xb1", true, true)
     check(tagged(old, "kirkshell-maximized"), "an app opening maximized is maximized")
     kirkshell.toggle_maximize("0xb1")
+    -- a Wayland app too, and it goes back to the size it opened with
+    kirkshell.app_maximize("0xa1", true, true)
+    check(box(kate) == "9,43 1422x804" and record(kate) == "kirkshell-maximized:100,120,800,600,9,43,1422,804",
+          "a Wayland app opening maximized is maximized (" .. tostring(record(kate)) .. ")")
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "100,120 800x600", "and goes back to the size it opened with")
+    -- unless that is tiny (Konsole, if it has only been maximized so far)
+    kate.at, kate.size = { x = 606, y = 378 }, { x = 228, y = 100 }
+    kirkshell.app_maximize("0xa1", true, true)
+    kirkshell.toggle_maximize("0xa1")
+    check(box(kate) == "240,142 960x570", "or to the middle of the screen, if that is tiny (" .. box(kate) .. ")")
+    kate.at, kate.size = { x = 100, y = 120 }, { x = 800, y = 600 }
 
     -- a window the app won't let be bigger than 500 x 400: as big as it may,
     -- in the middle
@@ -1609,6 +1631,134 @@ do
                                                      size = { x = 1422, y = 804 },
                                                      tags = { "kirkshell-maximized", "kirkshell-maximized:100,120,800,600,9,43,1422,804" } })
     local windows_before = state.windows
+
+    -- Apps that always hear they are maximized (Chrome, Firefox) can't tell
+    -- how big their window is: Kirkshell keeps it. (They ask to be maximized
+    -- as they open, if they were open before.)
+    local kept_file = env.XDG_STATE_HOME .. "/kirkshell/window-sizes.json"
+    write(kept_file, "not what it should be")
+    load_config(state)
+    local json = require("kirkshell.json")
+    local function kept(class)
+        local t = json.read(kept_file)
+        local c = type(t) == "table" and t[class]
+        return c and string.format("%dx%d%s%s", c.w, c.h, c.maximized and " maximized" or "", c.reopened and "" or " (first)") or "nothing"
+    end
+    local next_address = 0x1000
+    -- opens a window, as Hyprland would (in the middle); "asks": it was open before
+    local function open(class, w, h, asks, extra)
+        next_address = next_address + 1
+        local address = string.format("0x%x", next_address)
+        local win = window(address, class, { monitor = mon, at = { x = (1440 - w) // 2, y = (900 - h) // 2 }, size = { x = w, y = h },
+                                             tags = { "kirkshell-no-title-bar" }, focus_history_id = 0 })
+        for k, v in pairs(extra or {}) do win[k] = v end
+        roomy[address] = not win.xwayland and class ~= "org.kde.konsole"
+        for _, other in ipairs(state.windows) do
+            if other.focus_history_id then other.focus_history_id = other.focus_history_id + 1 end
+        end
+        table.insert(state.windows, win)
+        fire("window.open", win)
+        if asks then kirkshell.app_maximize(address, nil, true) end
+        return win
+    end
+    local function close(win)
+        fire("window.close", win)
+        for i, w in ipairs(state.windows) do
+            if w == win then table.remove(state.windows, i) break end
+        end
+    end
+    state.windows = {}
+
+    -- its first time: the size it closes with is kept
+    local web = open("firefox", 1000, 700, false)
+    check(box(web) == "220,100 1000x700" and untagged(web), "sizes: the first time, the app's own")
+    web.at, web.size = { x = 40, y = 60 }, { x = 1200, y = 640 }
+    local pip = open("firefox", 432, 243, false, { pinned = true })
+    close(web)
+    check(kept("firefox") == "1200x640 (first)", "sizes: kept as it closes (" .. kept("firefox") .. ")")
+    -- the next time it asks, and gets it, round the same middle (Firefox
+    -- opens small then)
+    web = open("firefox", 590, 380, true)
+    check(box(web) == "120,130 1200x640" and not tagged(web, "kirkshell-maximized"), "sizes: as big the next time (" .. box(web) .. ")")
+    check(tagged(web, "kirkshell-reopened"), "sizes: and known as a window of an app that was open before")
+    close(pip)
+    check(kept("firefox") == "1200x640 (first)", "sizes: picture in picture doesn't count (" .. kept("firefox") .. ")")
+    -- a smaller extra window doesn't ask, and isn't what is kept
+    local extra = open("firefox", 500, 300, false)
+    check(box(extra) == "470,300 500x300" and untagged(extra), "sizes: an extra window stays as it is")
+    -- another window of the app: as big as the one used last
+    web.size = { x = 1100, y = 600 }
+    local second = open("firefox", 590, 380, true)
+    check(box(second) == "170,150 1100x600", "sizes: another window is as big as the one open (" .. box(second) .. ")")
+    second.size = { x = 900, y = 500 }
+    close(second)
+    check(kept("firefox") == "900x500", "sizes: kept from the window closed last (" .. kept("firefox") .. ")")
+    close(web)
+    check(kept("firefox") == "1100x600", "sizes: and the next (" .. kept("firefox") .. ")")
+    close(extra)
+    check(kept("firefox") == "1100x600", "sizes: not from an extra window (" .. kept("firefox") .. ")")
+    -- after a reload of the settings (the tags are still there)
+    web = open("firefox", 590, 380, true)
+    load_config(state)
+    web.size = { x = 1000, y = 610 }
+    close(web)
+    check(kept("firefox") == "1000x610", "sizes: also after a reload (" .. kept("firefox") .. ")")
+
+    -- closed while maximized: opens maximized, and restores to its size
+    web = open("firefox", 590, 380, true)
+    kirkshell.app_maximize(web.address, nil, false)
+    check(tagged(web, "kirkshell-maximized"), "sizes: maximized")
+    close(web)
+    check(kept("firefox") == "1000x610 maximized", "sizes: that it was maximized is kept, with its own size (" .. kept("firefox") .. ")")
+    web = open("firefox", 590, 380, true)
+    check(tagged(web, "kirkshell-maximized") and box(web) == "9,9 1422x838", "sizes: closed maximized, opens maximized (" .. box(web) .. ")")
+    second = open("firefox", 590, 380, true)
+    check(tagged(second, "kirkshell-maximized"), "sizes: a new window next to a maximized one too")
+    close(second)
+    kirkshell.app_maximize(web.address, nil, false)
+    check(box(web) == "220,145 1000x610" and not tagged(web, "kirkshell-maximized"), "sizes: and restores to its own size (" .. box(web) .. ")")
+    -- full screen as it closes: the size from before stays
+    web.fullscreen, web.at, web.size = 2, { x = 0, y = 0 }, { x = 1440, y = 900 }
+    close(web)
+    check(kept("firefox") == "1000x610 maximized", "sizes: nothing kept of full screen (" .. kept("firefox") .. ")")
+    -- still open as Hyprland ends
+    web = open("firefox", 590, 380, true)
+    kirkshell.app_maximize(web.address, nil, false)
+    web.size = { x = 1010, y = 620 }
+    fire("hyprland.shutdown")
+    check(kept("firefox") == "1010x620", "sizes: kept as Hyprland ends (" .. kept("firefox") .. ")")
+    close(web)
+
+    -- from a bigger screen: made to fit this one
+    write(kept_file, '{"google-chrome":{"w":2000,"h":1300,"maximized":false,"reopened":true}, "chromium":{"w":0,"h":"x"}, "firefox":7}')
+    load_config(state)
+    web = open("google-chrome", 1030, 838, true)
+    check(tagged(web, "kirkshell-maximized") and box(web) == "9,9 1422x838", "sizes: bigger than this screen: maximized on it (" .. box(web) .. ")")
+    state.windows = {}
+    -- it opened as big as the screen, but was smaller before
+    write(kept_file, '{"google-chrome":{"w":1000,"h":700,"maximized":false,"reopened":true}}')
+    load_config(state)
+    web = open("google-chrome", 1430, 840, true)
+    check(not tagged(web, "kirkshell-maximized") and box(web) == "220,78 1000x700", "sizes: opening as big as the screen, but smaller before (" .. box(web) .. ")")
+    state.windows = {}
+    -- not known: a small one gets two thirds of the screen, others stay
+    web = open("chromium", 1030, 838, true)
+    check(box(web) == "205,31 1030x838" and not tagged(web, "kirkshell-maximized"), "sizes: not known, the app's own (" .. box(web) .. ")")
+    state.windows = {}
+    web = open("firefox", 590, 380, true)
+    check(box(web) == "240,164 960x570", "sizes: not known and small, two thirds of the screen (" .. box(web) .. ")")
+    state.windows = {}
+    -- apps that know their size, and X11 apps, are left to it
+    for _, w in ipairs({ open("org.kde.konsole", 700, 400, false), open("xterm", 700, 400, false, { xwayland = true }) }) do close(w) end
+    check(kept("org.kde.konsole") == "nothing" and kept("xterm") == "nothing", "sizes: nothing kept for apps that know their size")
+    -- without the plugin's part nothing is kept or asked
+    plugin.leaves_room = nil
+    load_config(state)
+    close(open("opera", 700, 400, false))
+    check(kept("opera") == "nothing", "sizes: nothing kept without the plugin")
+    plugin.leaves_room = function(address) return roomy[address] == true end
+    os.remove(kept_file)
+
     state.windows = { kate, fox, old, big, was_max }
     for k in pairs(told) do told[k] = nil end
     load_config(state)
@@ -1684,10 +1834,11 @@ do
     kirkshell.app_maximize("0xb1", true, false)
     d = dispatched("window.fullscreen")
     check(d and d.args.mode == "maximized", "tiling: an app's own maximize button works")
-    -- (a Wayland app's button: a click each time)
+    -- (the button of an app that always hears it is maximized: a click each
+    -- time)
     fox.floating, fox.fullscreen = false, 0
     kirkshell.app_maximize("0xf1", nil, false)
-    check(fox.fullscreen == 1, "tiling: a Wayland app's own button maximizes it")
+    check(fox.fullscreen == 1, "tiling: such an app's own button maximizes it")
     kirkshell.app_maximize("0xf1", nil, false)
     check(fox.fullscreen == 0, "tiling: and puts it back the next time")
     os.remove(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json")

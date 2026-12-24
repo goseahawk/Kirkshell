@@ -145,6 +145,9 @@ instead.
   maximized, one that would be too big for it is made to fit, and one that
   fills the screen counts as maximized, so its button makes it smaller: back
   to its own size, or to the middle of the screen if it was never smaller.
+- Apps that remember their window's size open again as you left them:
+  maximized if they were, and otherwise as big as they were, also after you
+  log out. (A few apps, on any desktop, always start at the same size.)
 - Swipe up with three or four fingers on the touchpad to see all your
   windows side by side. They follow your fingers, so you can stop halfway or
   go back. Click a window to bring it to the front; swipe down, press Esc or
@@ -542,9 +545,13 @@ closed. Make it again the same way and copy your changes over.
   doesn't make its window smaller, or the border doesn't fit round a window
   that draws its own buttons (a gap above it, cut off on the right): run
   `kirkshell update`, then `hyprctl plugin list`. It should list
-  kirkshell-minimize with version 2.5; if it lists an older version, log out
+  kirkshell-minimize with version 2.6; if it lists an older version, log out
   and in again. Then close the app and open it again. If it still doesn't
   work, run `hyprctl clients` and report what it shows for that app's window.
+- An app opens maximized, though its window was smaller when you closed it:
+  Kirkshell used to tell every app that its window was maximized, and some
+  still remember that. Make the window smaller with its maximize button, then
+  close it: from then on it opens as you leave it.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**. If the app
   has a setting for its title bar (in Chrome: **Use system title bar and
@@ -621,7 +628,11 @@ network coming up late, a failed build tried again), the Settings page while
 they are being set up, all of Kirkshell in the real Hyprland on a pretend
 graphics card (title bars, the minimize buttons of Chromium 159, Firefox 161
 and the GNOME calculator and their icons on the panel, a window too big for
-the screen), maximizing (apps' own buttons too, with pretend apps),
+the screen, Konsole, Dolphin, Kate, Chromium, Firefox, the GNOME calculator and
+small GTK 3 and GTK 4 test apps closed and opened again at their size and
+maximized, their own maximize buttons, dragging a maximized window away, full
+screen, tiling, KDE's file window, and an update while apps were open),
+maximizing (apps' own buttons too, with pretend apps),
 the maximize and restore buttons of Chromium 159 (and double clicks on its
 tabs bar) and an Electron 44 app with a pretend Hyprland, which title bar
 Firefox 161, Chromium 159 (with its own title bar and with the system one),
@@ -677,8 +688,9 @@ words easy to read), and how fast they open on a 2015 MacBook Air, windows'
 rounded corners, shadows and outline, title bars on windows and which apps get
 one, the title bars made again by themselves after a real Hyprland update,
 apps minimizing and maximizing themselves, the border round Chrome and other
-apps that draw their own buttons, an update loading the new part for apps' own
-title bars and buttons without logging out, clicking a window behind a
+apps that draw their own buttons, apps opening again at the size they had, an
+update loading the new part for apps' own title bars and buttons without
+logging out, clicking a window behind a
 maximized one, the minimize animation, older apps' tray icons, the window
 overview with a real touchpad and the pictures of real windows, how smooth it
 is on a 2015 MacBook Air, the lid and staying awake with it closed (also while

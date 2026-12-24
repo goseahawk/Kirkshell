@@ -242,6 +242,7 @@ configure() {
     system_file "$DEST/share/org.kirkshell.admin.policy" /usr/share/polkit-1/actions/org.kirkshell.admin.policy 644 "let Kirkshell Settings change the computer's settings"
 
     theme
+    forget_maximized
     titlebars
     tray
     check_config
@@ -285,6 +286,22 @@ titlebars() {
         "$tool" status minimize >/dev/null 2>&1 || warn "Apps' own title bars and buttons won't work until this does."
         warn "To try again, run: kirkshell titlebars build"
     fi
+}
+
+# Kirkshell used to tell KDE's apps that their windows were maximized, always,
+# and they kept that for the next time in place of the window's size. Now they
+# hear what is so, but would all open maximized once: take it out, once.
+forget_maximized() {
+    local file
+    [ ! -e "$STATE/maximized-forgotten" ] || return 0
+    if [ -d "$STATE/plugins" ]; then   # (Kirkshell was used here before)
+        for file in "${STATE%/*}"/*staterc "$CONFIG_HOME"/*rc "$CONFIG_HOME/kdeglobals"; do
+            if [ -f "$file" ] && grep -q ' Window-Maximized=true$' "$file"; then
+                sed -i --follow-symlinks '/ Window-Maximized=true$/d' "$file"
+            fi
+        done
+    fi
+    mkdir -p "$STATE" && touch "$STATE/maximized-forgotten"
 }
 
 # Older apps' tray icons come into the panel through a small program, built
@@ -699,7 +716,8 @@ uninstall() {
         "$DATA_HOME/org.kde.syntax-highlighting/themes/kirkshell-light.theme" \
         "$DATA_HOME/org.kde.syntax-highlighting/themes/kirkshell-dark.theme"
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
-    rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/icons-set" "$STATE/kdeglobals"
+    rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/icons-set" "$STATE/kdeglobals" \
+        "$STATE/maximized-forgotten" "$STATE/window-sizes.json"
     # the window title bars, what they were built from, and the tray part
     rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins" "$STATE/xembed-tray"
     echo

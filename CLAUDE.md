@@ -50,9 +50,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   the launcher too) are in `Ui.settingsPages`.
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
   `bin/kirkshell-titlebars` for their Hyprland version. It passes on what
-  apps ask for with their own buttons, and works out which apps draw their
-  own title bar: it tags those windows `kirkshell-no-title-bar`, and one rule
-  in `hypr/kirkshell/windows.lua` takes hyprbars' bar away.
+  apps ask for with their own buttons, tells them whether they are maximized,
+  and works out which apps draw their own title bar: it tags those windows
+  `kirkshell-no-title-bar`, and one rule in `hypr/kirkshell/windows.lua` takes
+  hyprbars' bar away. Change its version (at the end of `PLUGIN_INIT`, and in
+  the README) when what it does changes.
 - `systemd/kirkshell-titlebars.{service,path,timer}`: when Hyprland is updated
   (the path unit watches `/usr/bin/Hyprland`), at session start and hourly,
   `bin/kirkshell-titlebars session` builds the title bars for the Hyprland
@@ -207,19 +209,40 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   switch isn't activity for the idle settings; `hl.dsp.force_idle(0)` is.
 - Hyprland's own maximize keeps a window under floating ones yet lets it take
   their clicks, so Kirkshell maximizes floating windows itself (tags
-  `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`). Hyprland tells
-  every Wayland app it is maximized, as it maps, and must: Hyprland 0.57.2
-  draws a window's whole buffer from the window's corner, ignoring its xdg
-  window geometry (see the FIXME in `src/render/ElementRenderer.cpp`), so an
-  app told it isn't maximized adds room for a shadow (Chrome: 10 px) that
-  shows as a gap inside the border, and the window is cut off on the other
-  side. So Wayland apps are never told the truth; unset_maximized is a click
-  (nil), set_maximized is true (read from `m_state.requestsMaximize`, as
-  Hyprland's own `stateRequest` is the same for both). Chrome's restore
-  button then works once and never again (it remembers it was maximized
-  before and asks for that), so after each unset the plugin sends a
-  configure without MAXIMIZED and, from a `doLater`, one with it: Chrome
-  reads both before drawing and forgets.
+  `kirkshell-maximized...`, `hypr/kirkshell/windows.lua`).
+- Hyprland tells every Wayland app it is maximized, as it maps, and some have
+  to hear it: Hyprland 0.57.2 draws a window's whole buffer from the window's
+  corner, ignoring its xdg window geometry (see the FIXME in
+  `src/render/ElementRenderer.cpp`), so an app that leaves room for a shadow
+  when it isn't maximized (geometry at 10,10 in Chrome, 20,20 in GTK 4 apps,
+  45,45 in Firefox and GTK 3 apps) shows a gap inside the border, and the
+  window is cut off on the other side. But an app that believes it keeps
+  "maximized" in place of its size: KDE's opened tiny or at their first size.
+  So the plugin looks at the first picture, which an app draws before it hears
+  anything: apps that leave no room (KDE's, foot) hear the truth and keep
+  their size themselves, the others (`leaves_room`) always hear "maximized".
+  The configure goes out only at the end of the event loop's turn, so what the
+  plugin says in `window.open` is all the app ever hears.
+- From an app that always hears "maximized", unset_maximized is a click (nil),
+  set_maximized is true (read from `m_state.requestsMaximize`, as Hyprland's
+  own `stateRequest` is the same for both). Chrome's restore button then works
+  once and never again (it remembers it was maximized before and asks for
+  that), so after each unset the plugin sends a configure without MAXIMIZED
+  and, from a `doLater`, one with it: Chrome reads both before drawing and
+  forgets.
+- Such an app asks to be maximized the next time, before its window is open,
+  and Hyprland drops that: the plugin hears it with libwayland's protocol
+  logger (`hear`, only while a window is being made). It only means that the
+  app was open before: `reopen()` in `windows.lua` gives the window the size
+  Kirkshell kept for the app (`~/.local/state/kirkshell/window-sizes.json`, by
+  class), unless a window rule of the user's sets one, and the tag
+  `kirkshell-reopened`. GTK apps that ask that early draw their first picture
+  without room, so one that draws its own title bar and asks then counts as
+  leaving room.
+- KDE's apps keep `1440x900 screen: Window-Maximized=true` (`2 screens: ...`
+  with more than one) in `~/.local/state/*staterc` and `~/.config/*rc`. The
+  false ones from before are taken out once (`forget_maximized` in
+  `install.sh`).
 - Hyprland reads window rules (`suppress_event` too) only as a window opens,
   so a rule added by a reload misses the windows already open.
 - Hyprland answers every app's decoration request (xdg-decoration and KDE's
