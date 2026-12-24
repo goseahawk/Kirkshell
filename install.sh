@@ -242,6 +242,7 @@ configure() {
     system_file "$DEST/share/org.kirkshell.admin.policy" /usr/share/polkit-1/actions/org.kirkshell.admin.policy 644 "let Kirkshell Settings change the computer's settings"
 
     theme
+    login_screen
     forget_maximized
     titlebars
     tray
@@ -261,6 +262,57 @@ configure() {
     fi
 
     finished
+}
+
+# Is SDDM what shows the login screen?
+uses_sddm() {
+    [ -x /usr/bin/sddm-greeter-qt6 ] || return 1
+    case $(readlink -f /etc/systemd/system/display-manager.service) in */sddm.service) return 0 ;; *) return 1 ;; esac
+}
+
+# folder_sums FOLDER: what is in it, to compare (all but theme.conf.user,
+# which is yours)
+folder_sums() {
+    (cd "$1" 2>/dev/null && find . -type f ! -name theme.conf.user -exec sha256sum {} + | LC_ALL=C sort -k 2)
+}
+
+# A login screen like the lock screen (a theme for SDDM). It is turned on
+# once; after that, Kirkshell Settings > Appearance turns it on and off.
+login_screen() {
+    local tmp why switch=/etc/sddm.conf.d/zz-kirkshell-theme.conf
+    uses_sddm || return 0
+    tmp=$(mktemp -d) || return 0
+    if ! "$DEST/bin/kirkshell-login-theme" "$tmp/kirkshell"; then
+        rm -rf "$tmp"
+        warn "Could not put the login screen together; the one you have stays."
+        return 0
+    fi
+    if [ "$(folder_sums "$tmp/kirkshell")" != "$(folder_sums /usr/share/sddm/themes/kirkshell)" ]; then
+        sudo_note "make the login screen look like the lock screen"
+        # (your own changes to it stay)
+        if [ -f /usr/share/sddm/themes/kirkshell/theme.conf.user ]; then
+            cp /usr/share/sddm/themes/kirkshell/theme.conf.user "$tmp/kirkshell/"
+        fi
+        # (put next to it, then in its place: there is always a whole one)
+        sudo rm -rf /usr/share/sddm/themes/kirkshell.new &&
+            sudo cp -R "$tmp/kirkshell" /usr/share/sddm/themes/kirkshell.new &&
+            sudo chmod -R u=rwX,go=rX /usr/share/sddm/themes/kirkshell.new &&
+            sudo rm -rf /usr/share/sddm/themes/kirkshell &&
+            sudo mv /usr/share/sddm/themes/kirkshell.new /usr/share/sddm/themes/kirkshell ||
+            warn "Could not write the login screen (/usr/share/sddm/themes/kirkshell)."
+    fi
+    rm -rf "$tmp"
+    if [ "$THEME" = 1 ] && [ ! -e "$switch" ] && [ -f /usr/share/sddm/themes/kirkshell/Main.qml ]; then
+        sudo_note "make the login screen look like the lock screen"
+        if why=$(sudo /usr/local/lib/kirkshell/kirkshell-admin loginscreen on 2>&1); then
+            info "The login screen looks like Kirkshell's lock screen now."
+            info "To go back to the one you had: Kirkshell Settings > Appearance > Login screen."
+        else
+            # (not tried again at every update)
+            sudo /usr/local/lib/kirkshell/kirkshell-admin loginscreen off >/dev/null 2>&1
+            warn "The login screen stays as it is. $why"
+        fi
+    fi
 }
 
 # Window title bars (close, minimize, maximize) are a Hyprland plugin, built
@@ -698,11 +750,16 @@ uninstall() {
     if [ -f "$portal" ] && grep -q '^# Written by Kirkshell' "$portal"; then rm -f "$portal"; fi
     if [ -e /usr/share/wayland-sessions/kirkshell.desktop ] || [ -e /usr/local/bin/kirkshell-session ] ||
         [ -e /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake ] || [ -e /usr/local/lib/kirkshell ] ||
-        [ -e /usr/share/polkit-1/actions/org.kirkshell.admin.policy ]; then
+        [ -e /usr/share/polkit-1/actions/org.kirkshell.admin.policy ] || [ -e /usr/share/sddm/themes/kirkshell ]; then
         sudo_note "remove Kirkshell from the login screen"
         if [ -n "$(others_using)" ]; then
             info "Other accounts on this computer use Kirkshell too, so it stays on the login screen."
         else
+            # (the login screen you had before comes back, and nobody is
+            # logged straight in to Kirkshell anymore)
+            sudo rm -f /etc/sddm.conf.d/zz-kirkshell-theme.conf /etc/sddm.conf.d/kirkshell-autologin.conf &&
+                sudo rm -rf /usr/share/sddm/themes/kirkshell /usr/share/sddm/themes/kirkshell.new /var/lib/kirkshell/login
+            sudo rmdir /var/lib/kirkshell 2>/dev/null
             sudo rm -f /usr/share/wayland-sessions/kirkshell.desktop /usr/local/bin/kirkshell-session \
                 /usr/lib/systemd/system-sleep/kirkshell-keyboard-wake /usr/local/lib/kirkshell/kirkshell-admin \
                 /usr/share/polkit-1/actions/org.kirkshell.admin.policy ||

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
+import "signin.js" as Look
 
 // The Kirkus bird, with its head in the accent color. The theme's picture has
 // an orange head and is light, for dark backgrounds (it would hardly show on
@@ -13,14 +14,10 @@ KIcon {
     property color head: Theme.accent
 
     // The picture itself: from the theme Kirkshell downloaded, or the one of
-    // a Kirkus computer. A style says its body is in the color of text, as in
-    // KDE's icons; its head is the path with a color of its own.
+    // a Kirkus computer
     readonly property string drawing: own.text() || shared.text()
 
-    name: drawing === "" ? "kirkus-mark"
-        : "data:image/svg+xml," + encodeURIComponent(
-              drawing.replace(/(\.ColorScheme-Text\s*\{\s*color:\s*)[^;}]+/, "$1" + body)
-                     .replace(/(<path\b[^>]*\sfill=")[^"]+/g, "$1" + head))
+    name: drawing === "" ? "kirkus-mark" : Look.bird(drawing, body, head)
     // Without the theme: a line icon, white or black to suit the place too
     fallback: "start-here-kde"
     layer.enabled: drawing === ""

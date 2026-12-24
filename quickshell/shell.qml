@@ -51,12 +51,13 @@ ShellRoot {
     }
 
     // How Qt and KDE apps look when Plasma isn't installed; GTK apps' colors
-    // and window buttons, and Kate's editor; and the icons, with folders in
-    // the accent color
+    // and window buttons, and Kate's editor; the icons, with folders in the
+    // accent color; and the login screen
     Component.onCompleted: {
         AppLook.start();
         AppStyles.start();
         IconTheme.start();
+        LoginScreen.start();
     }
 
     Toasts {}

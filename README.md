@@ -20,10 +20,12 @@ curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh
 ```
 
 It asks for your password, to install a few packages, add Kirkshell to the
-login screen and let a USB keyboard wake the computer. When it is done:
+login screen, make SDDM's look like Kirkshell's lock screen, and let a USB
+keyboard wake the computer. When it is done:
 
 1. Log out.
-2. On the login screen, choose **Kirkshell** as the session.
+2. On the login screen, choose **Kirkshell** as the session (at the bottom
+   left, with SDDM).
 3. Log in.
 
 To use Plasma again (if it's installed), log out and choose **Plasma** on the
@@ -53,10 +55,10 @@ Log out of Kirkshell, log in on a [text console](#text-console), then run:
 kirkshell uninstall
 ```
 
-Your settings, the Kirkus theme, the Conflux icons and the packages stay. To
-remove the icons too, first pick others in the settings of the desktop you
-use now, then delete the folders whose names start with `Conflux-Kirkshell`
-in `~/.local/share/icons`.
+The login screen you had before comes back. Your settings, the Kirkus theme,
+the Conflux icons and the packages stay. To remove the icons too, first pick
+others in the settings of the desktop you use now, then delete the folders
+whose names start with `Conflux-Kirkshell` in `~/.local/share/icons`.
 
 ## Without Plasma
 
@@ -176,6 +178,12 @@ instead.
   picture (choose one in Kirkshell Settings > **Users**; without one, it is
   the Kirkus bird). Its buttons for restarting and shutting down ask for a
   second click, because apps can't ask you to save there.
+- A login screen to match, with SDDM: your wallpaper, your picture, the clock
+  and your accent color are there before you log in, and follow when you
+  change them. It is on every monitor, and what you type shows on all of
+  them, so it doesn't matter if one is a laptop with its lid closed. Other
+  accounts, with looks of their own, are at the bottom, and so is the desktop
+  to log in to.
 - A log out screen, notifications, volume and brightness pop-ups, Alt+Tab,
   and the password prompt for when an app needs an administrator's
   permission, all in one style: rounded, in light or dark, with the accent
@@ -208,12 +216,13 @@ are kept, and so are all icons if you use a color scheme of your own.
 
 The font is Google Sans: the installer downloads it from Google Fonts (it is
 free, but not an Arch package) and uses it wherever the font is still KDE's
-default, Noto Sans; a font you picked yourself is kept. The lock screen's
-clock uses DM Sans, which comes the same way.
+default, Noto Sans; a font you picked yourself is kept. The clock on the lock
+and login screens uses DM Sans, which comes the same way.
 
 Choose light mode, another accent color, other icons or another font any time
-in Kirkshell Settings > **Appearance**. To skip the theme, the icons and the
-fonts, install with
+in Kirkshell Settings > **Appearance**, where you can also go back to the
+login screen you had. To skip the theme, the icons, the fonts and the login
+screen, install with
 `curl -fsSL https://raw.githubusercontent.com/goseahawk/Kirkshell/HEAD/install.sh | bash -s -- --no-theme`.
 
 ## Keyboard shortcuts
@@ -292,6 +301,10 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   lists the other icon themes on your computer.
   **Reduce transparency** makes the panel and pop-ups solid, with no blur
   behind them: easier to read, and easier on an older computer.
+  **Match the lock screen** gives the login screen (SDDM's) the look of the
+  lock screen, for everyone who uses the computer; **Preview** shows it. A
+  login screen picked elsewhere, in Plasma's System Settings or with Kirkus's
+  `kirk-login-theme`, is used once you turn this off.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
   natural scrolling, pointer and scrolling speed. Each touchpad and mouse has
   its own settings: choose one under **Device**. Changes apply straight away.
@@ -327,23 +340,25 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
   one off or on, add an app, or remove one you added. Changes apply from
   your next login.
 - **Users**: your name, picture and password, and whether you are logged in
-  automatically when the computer starts (with the SDDM login screen). Below, the other accounts: their password,
-  whether they are an administrator (who may change the computer's settings),
-  and removing them, with or without their files. **Add Account…** adds one.
+  automatically when the computer starts (with the SDDM login screen). Below,
+  the other accounts: their password, whether they are an administrator (who
+  may change the computer's settings), and removing them, with or without
+  their files. **Add Account…** adds one.
 - **Region & Language**: the language apps show their words in, and the
   formats for dates, times, numbers and money (with an example). A
   format the computer doesn't have yet is added to it first. Apps use them
   from your next login.
 - **Date & Time**: the time zone, setting the time from the internet or by
-  hand, and a 12- or 24-hour clock (on the panel and the lock screen).
+  hand, and a 12- or 24-hour clock (on the panel and the lock and login
+  screens).
 - **About**: the computer's name (what other devices on your network see),
   its maker and model, processor, memory, graphics and disk, and the versions
   of Arch, Kirkshell, Hyprland and Quickshell. **Copy Details** copies it all,
   for asking for help.
 
-Changes to the whole computer (adding a language, the time zone, someone
-else's account, setting up printing and so on) ask for an administrator's
-password. Your own password asks for your current one.
+Changes to the whole computer (adding a language, the time zone, the login
+screen, someone else's account, setting up printing and so on) ask for an
+administrator's password. Your own password asks for your current one.
 
 `kirkshell settings sound` opens a page straight away (`displays`, `sound`,
 `network`, `bluetooth`, `printers`, `power`, `notifications`, `appearance`,
@@ -476,6 +491,7 @@ too:
 | Page | Kept in |
 | --- | --- |
 | Region & Language | `~/.config/plasma-localerc` (`LANG` under `[Formats]`, `LANGUAGE` under `[Translations]`), read by Kirkshell as you log in |
+| Appearance, for the login screen | `/etc/sddm.conf.d/zz-kirkshell-theme.conf` (which one SDDM shows), and `/var/lib/kirkshell/login` (each account's wallpaper, colors and clock for it) |
 | Startup Apps | `~/.config/autostart` (an app turned off there has `Hidden=true`) |
 | Users | AccountsService (your name and picture), and for automatic login `/etc/sddm.conf.d/kirkshell-autologin.conf` |
 | Printers | The printing system (CUPS); your default printer in `~/.cups/lpoptions` |
@@ -510,9 +526,10 @@ closed. Make it again the same way and copy your changes over.
   in two places. Your notifications are behind the clock, the rest behind
   the button next to it. The button that shows the desktop is off unless you
   turn it on in Kirkshell Settings > **Desktop**; Meta+D does the same.
-- The font isn't Google Sans, or the lock screen's clock isn't thin: run
-  `kirkshell update` (the fonts are downloaded then, if that failed before).
-  Fonts for everything else are in Kirkshell Settings > **Appearance**.
+- The font isn't Google Sans, or the clock on the lock or login screen isn't
+  thin: run `kirkshell update` (the fonts are downloaded then, if that failed
+  before). Fonts for everything else are in Kirkshell Settings >
+  **Appearance**.
 - The icons aren't Conflux, or folders aren't in your accent color: run
   `kirkshell update`, or pick **Conflux** in Kirkshell Settings >
   **Appearance** > **Icons**. Both download the icons if that failed before.
@@ -582,6 +599,16 @@ closed. Make it again the same way and copy your changes over.
   `journalctl -b -1 -u systemd-logind -u systemd-suspend` (why it went to
   sleep, and whether it woke up) and `journalctl -b -1 -k -n 50` (the last
   things the computer itself said).
+- You can't log in on Kirkshell's login screen, or it looks wrong: on a [text
+  console](#text-console), run `kirkshell login-screen off`, then
+  `sudo reboot`. The login screen you had before is back. Please report what
+  `journalctl -b -1 | grep sddm-greeter` shows.
+- The login screen doesn't look like the lock screen: turn on **Match the
+  lock screen** in Kirkshell Settings > **Appearance**. If that isn't there,
+  your login screen isn't SDDM; if it can't be turned on, run
+  `kirkshell update` first. The login screen gets your wallpaper and colors a
+  few seconds after you log in to Kirkshell, or change them; before the first
+  time it is plain. With **Reduce transparency**, both screens are.
 - The computer goes to sleep with the lid closed while a monitor is in use:
   run `systemctl --user status kirkshell-lid` (it should say "active") and
   `systemd-inhibit --list` (Kirkshell should be listed with
@@ -617,68 +644,75 @@ closed. Make it again the same way and copy your changes over.
 ## Tested
 
 Tested with Arch Linux packages from 1 December 2026 (Hyprland 0.57.2,
-Quickshell 0.3.2, Plasma 6.8): the installer on new and existing accounts,
-with Plasma and after removing it as described above, the settings checked by
-Hyprland itself, the title bars and the part for apps' own title bars and
-buttons built for Hyprland 0.57.2, a new build of that part replacing the old
-one (with a pretend compiler), both built ahead for a new Hyprland while the
-old one still runs and moved in at the next login (the real ones, and with a
-pretend Hyprland, pacman, git and compiler: waiting for pacman to finish, the
-network coming up late, a failed build tried again), the Settings page while
-they are being set up, all of Kirkshell in the real Hyprland on a pretend
-graphics card (title bars, the minimize buttons of Chromium 159, Firefox 161
-and the GNOME calculator and their icons on the panel, a window too big for
-the screen, Konsole, Dolphin, Kate, Chromium, Firefox, the GNOME calculator and
-small GTK 3 and GTK 4 test apps closed and opened again at their size and
-maximized, their own maximize buttons, dragging a maximized window away, full
-screen, tiling, KDE's file window, and an update while apps were open),
-maximizing (apps' own buttons too, with pretend apps),
-the maximize and restore buttons of Chromium 159 (and double clicks on its
-tabs bar) and an Electron 44 app with a pretend Hyprland, which title bar
-Firefox 161, Chromium 159 (with its own title bar and with the system one),
-Konsole, Kate, System Settings and foot ask for in a test session (Chromium,
-Firefox and Konsole as X11 apps too), quick tiling, the lid, screens and sleep
-with a pretend Hyprland, lid and battery, logging out with the lid closed
-(with a pretend lid, monitors and login screen), the idle settings read by
-hypridle 0.1.8, default apps as KDE, GTK and xdg-utils apps see them, color
-schemes put in place the same way as Plasma's own tool does it, Dolphin's
-colors and icons in light and dark mode without Plasma, the Conflux icons
-(downloaded from their author's page by the installer and by an update, also
-after a download that stopped halfway, with no connection, and with a server
-that doesn't answer; icons picked by hand kept; how KDE's, other Qt, GTK 3
-and GTK 4 apps find every icon in Conflux and Breeze, at each size; folders in
-a new accent color on the desktop, on the panel and in Dolphin, with the part
-of Plasma that sets the look of Qt apps and without it), the colors and window
-buttons of GTK and GNOME-style apps (GTK 3's and GTK 4's demos, a test app
-with every GNOME-style control, the GNOME calculator and Chromium with **Use
-GTK**), the signs on Firefox's window buttons, and the colors of Konsole and
-of the code in Kate (all of these in light and dark mode, with several accent
-colors, also changed while the apps were open, with that part of Plasma and
-without it), KDE's own look for GTK apps back once Kirkshell's is taken away,
-a first session without Plasma (with the installer's colors and with none
-set), the purple accent color set by the installer and by an update (and one
-picked by hand kept), Google Sans downloaded and set as the font by the
-installer (and a font picked by hand kept), DM Sans downloaded for the lock
-screen's clock (and the installer going on without it), the helper for changes
-to the whole computer on a pretend system (languages, automatic login, setting
-up printing, passwords and new accounts) and for real in the test system
-(adding languages), the password prompt each of its changes asks for, the
-accounts read from and changed through AccountsService (a name and a picture),
-print jobs and test pages with CUPS 2.4 and a pretend printer on the network,
-and the panel, launcher, quick settings, the other pop-ups, notifications,
-lock screen and log out screen in light and dark mode and with Reduce
-transparency, how well every word on them and in Kirkshell Settings can be
-read (a contrast of at least 4.5 to 1, with five accent colors, worked out for
-a white or a black window behind the pop-ups, and on a very bright wallpaper),
-desktop icons, drag and drop, the password prompt (with a pretend request),
-older apps' tray icons and Kirkshell Settings in a test session with pretend
-screens, touchpads, mice, keyboards, networks, Bluetooth devices, speakers,
-tray icons and a pretend music player (startup apps turned off and removed for
-real there; that session can't blur what is behind the panel and pop-ups), the
-window overview in that session (opening and closing, following a pretend
-swipe, a quick flick, the pointer, clicks; pretend windows, so no pictures of
-them), and waking up with a USB keyboard on the USB devices of a pretend
-MacBook Air.
+Quickshell 0.3.2, Plasma 6.8, SDDM 0.21): the installer on new and existing
+accounts, with Plasma and after removing it as described above, the settings
+checked by Hyprland itself, the title bars and the part for apps' own title
+bars and buttons built for Hyprland 0.57.2, a new build of that part replacing
+the old one (with a pretend compiler), both built ahead for a new Hyprland
+while the old one still runs and moved in at the next login (the real ones,
+and with a pretend Hyprland, pacman, git and compiler: waiting for pacman to
+finish, the network coming up late, a failed build tried again), the Settings
+page while they are being set up, all of Kirkshell in the real Hyprland on a
+pretend graphics card (title bars, the minimize buttons of Chromium 159,
+Firefox 161 and the GNOME calculator and their icons on the panel, a window
+too big for the screen, Konsole, Dolphin, Kate, Chromium, Firefox, the GNOME
+calculator and small GTK 3 and GTK 4 test apps closed and opened again at
+their size and maximized, their own maximize buttons, dragging a maximized
+window away, full screen, tiling, KDE's file window, and an update while apps
+were open), maximizing (apps' own buttons too, with pretend apps), the
+maximize and restore buttons of Chromium 159 (and double clicks on its tabs
+bar) and an Electron 44 app with a pretend Hyprland, which title bar Firefox
+161, Chromium 159 (with its own title bar and with the system one), Konsole,
+Kate, System Settings and foot ask for in a test session (Chromium, Firefox
+and Konsole as X11 apps too), quick tiling, the lid, screens and sleep with a
+pretend Hyprland, lid and battery, logging out with the lid closed (with a
+pretend lid, monitors and login screen), the idle settings read by hypridle
+0.1.8, default apps as KDE, GTK and xdg-utils apps see them, color schemes put
+in place the same way as Plasma's own tool does it, Dolphin's colors and icons
+in light and dark mode without Plasma, the Conflux icons (downloaded from
+their author's page by the installer and by an update, also after a download
+that stopped halfway, with no connection, and with a server that doesn't
+answer; icons picked by hand kept; how KDE's, other Qt, GTK 3 and GTK 4 apps
+find every icon in Conflux and Breeze, at each size; folders in a new accent
+color on the desktop, on the panel and in Dolphin, with the part of Plasma
+that sets the look of Qt apps and without it), the colors and window buttons
+of GTK and GNOME-style apps (GTK 3's and GTK 4's demos, a test app with every
+GNOME-style control, the GNOME calculator and Chromium with **Use GTK**), the
+signs on Firefox's window buttons, and the colors of Konsole and of the code
+in Kate (all of these in light and dark mode, with several accent colors, also
+changed while the apps were open, with that part of Plasma and without it),
+KDE's own look for GTK apps back once Kirkshell's is taken away, a first
+session without Plasma (with the installer's colors and with none set), the
+purple accent color set by the installer and by an update (and one picked by
+hand kept), Google Sans downloaded and set as the font by the installer (and a
+font picked by hand kept), DM Sans downloaded for the lock screen's clock (and
+the installer going on without it), the helper for changes to the whole
+computer on a pretend system (languages, automatic login, the login screen,
+setting up printing, passwords and new accounts) and for real in the test
+system (adding languages, the login screen), the password prompt each of its
+changes asks for, the login screen in SDDM's own login program (on one and two
+pretend monitors, from 1024x600 to 4K, unplugged and plugged in while it is
+shown; logging in, a wrong password, no password, a locked account, other
+accounts, picking the desktop, keyboard layouts, Caps Lock and Qt's on-screen
+keyboard, all with a stand-in for the part of SDDM that checks passwords), how
+it gets your wallpaper, picture, colors and clock from a real Hyprland
+session, its preview, and turning it on (by the installer and by an update),
+off and removing it, the accounts read from and changed through
+AccountsService (a name and a picture), print jobs and test pages with CUPS
+2.4 and a pretend printer on the network, and the panel, launcher, quick
+settings, the other pop-ups, notifications, lock screen and log out screen in
+light and dark mode and with Reduce transparency, how well every word on them
+and in Kirkshell Settings can be read (a contrast of at least 4.5 to 1, with
+five accent colors, worked out for a white or a black window behind the
+pop-ups, and on a very bright wallpaper), desktop icons, drag and drop, the
+password prompt (with a pretend request), older apps' tray icons and Kirkshell
+Settings in a test session with pretend screens, touchpads, mice, keyboards,
+networks, Bluetooth devices, speakers, tray icons and a pretend music player
+(startup apps turned off and removed for real there; that session can't blur
+what is behind the panel and pop-ups), the window overview in that session
+(opening and closing, following a pretend swipe, a quick flick, the pointer,
+clicks; pretend windows, so no pictures of them), and waking up with a USB
+keyboard on the USB devices of a pretend MacBook Air.
 
 Not yet checked on a real computer: the Conflux icons and the colors and
 window buttons of GTK and GNOME-style apps with all the apps you may have, how
@@ -690,15 +724,16 @@ one, the title bars made again by themselves after a real Hyprland update,
 apps minimizing and maximizing themselves, the border round Chrome and other
 apps that draw their own buttons, apps opening again at the size they had, an
 update loading the new part for apps' own title bars and buttons without
-logging out, clicking a window behind a
-maximized one, the minimize animation, older apps' tray icons, the window
-overview with a real touchpad and the pictures of real windows, how smooth it
-is on a 2015 MacBook Air, the lid and staying awake with it closed (also while
-logging out), waking up with a keyboard, a real password request, real screens
-and touchpads included, and from Kirkshell Settings: setting the time zone and
-the time, changing a password, adding and removing accounts, automatic login,
-setting up printing, adding a printer, a real printer, and the computer's
-name. Please report what you find.
+logging out, clicking a window behind a maximized one, the minimize animation,
+older apps' tray icons, the window overview with a real touchpad and the
+pictures of real windows, how smooth it is on a 2015 MacBook Air, the lid and
+staying awake with it closed (also while logging out), waking up with a
+keyboard, a real password request, real screens and touchpads included, and
+from Kirkshell Settings: setting the time zone and the time, changing a
+password, adding and removing accounts, automatic login, setting up printing,
+adding a printer, a real printer, and the computer's name; and the login
+screen: logging in with it for real, on your monitors with the lid closed,
+after logging out of Kirkshell too. Please report what you find.
 
 ## Credits
 

@@ -53,7 +53,7 @@ Singleton {
         { id: "notifications", group: "personal", name: "Notifications", icon: "notifications",
           words: "do not disturb pop-ups apps" },
         { id: "appearance", group: "personal", name: "Appearance", icon: "palette-symbolic",
-          words: "dark mode light colors accent theme fonts icons pointer cursor transparency blur see-through" },
+          words: "dark mode light colors accent theme fonts icons pointer cursor transparency blur see-through login screen" },
         { id: "desktop", group: "personal", name: "Desktop", icon: "viewimage",
           words: "wallpaper background icons panel height floating clock date seconds show desktop apps in the middle" },
         { id: "windows", group: "personal", name: "Windows", icon: "window",

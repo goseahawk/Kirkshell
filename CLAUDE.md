@@ -16,7 +16,8 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   file in `systemd/` into `~/.config/systemd/user`, builds the title bar and
   tray parts, and checks the config. `kirkshell update` and `uninstall` use it.
 - `bin/kirkshell`: the command line tool (`update`, `check`, `restart`,
-  `reload`, `settings`, `titlebars build`, `tray build|status`, ...).
+  `reload`, `settings`, `titlebars build`, `tray build|status`,
+  `login-screen on|off`, ...).
 - `bin/kirkshell-start`, `bin/kirkshell-session-start`, `share/kirkshell-session`:
   session start-up. `systemd/kirkshell-session.target` pulls in the services.
 - `hypr/hyprland.lua` and `hypr/kirkshell/*.lua`: the Hyprland config (binds,
@@ -40,6 +41,19 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   its head in the accent color: the theme installs only a light one with an
   orange head, and doesn't allow copies of its artwork, so the installed
   picture is colored as it is shown.
+- `quickshell/common/SignIn.qml` (with `LineIcon.qml`, `signin.js` and
+  `contrast.js`) is how both the lock screen (`quickshell/lock/`) and the login
+  screen look. The login screen is a theme for SDDM: `share/sddm/` (`Main.qml`,
+  the accounts' looks in `Account.qml`, a small `Theme.qml`).
+  `bin/kirkshell-login-theme` puts it together with copies of those four files,
+  the fonts and the bird; `login_screen` in `install.sh` installs it in
+  `/usr/share/sddm/themes/kirkshell` and turns it on, once. So those files may
+  use nothing else of the shell (`tests/login-screen-test.sh` looks).
+- `quickshell/services/LoginScreen.qml`: SDDM can't look into home folders, so
+  the shell hands over each account's look as it starts and when it changes
+  (`kirkshell-admin look`, to `/var/lib/kirkshell/login/NAME`): colors, clock,
+  scales, and the blurred wallpaper and picture that
+  `quickshell/wallpaper/LoginPicture.qml` draws.
 - `quickshell/popups/QuickSettings.qml` opens from the panel's one status
   button (`panel/StatusButton.qml`), and its arrows open the full pop-ups,
   with a way back (`Ui.popupParent`). Notifications are in the clock's
@@ -98,15 +112,17 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   kdeglobals for the installer, with the code Kirkshell Settings uses
   (`quickshell/services/kconfig.js`). The default look is dark with a purple
   accent color: the installer sets it where neither was picked. The purple is
-  in four places: `Theme.purple` (Settings uses it too), `kde.lua`,
-  `install.sh` and `bin/kirkshell`.
+  in five places: `Theme.purple` (Settings uses it too), `kde.lua`,
+  `install.sh`, `bin/kirkshell` and `share/sddm/`.
 - `share/kirkshell-keyboard-wake`: system-sleep hook letting USB keyboards
   wake the Mac with the lid closed.
 - `share/kirkshell-admin` (installed as `/usr/local/lib/kirkshell/kirkshell-admin`)
   and `share/org.kirkshell.admin.policy`: the root helper Kirkshell Settings
   runs with pkexec for the system changes no D-Bus service makes (languages
-  in `/etc/locale.gen`, SDDM automatic login, installing CUPS, passwords, new
-  accounts). One polkit action per command; it checks everything it is given.
+  in `/etc/locale.gen`, SDDM automatic login, the login screen, installing CUPS,
+  passwords, new accounts). One polkit action per command, and only `look` (your
+  own look on the login screen) asks for no password; it checks everything it is
+  given.
   The rest goes through the system's own services: AccountsService (busctl),
   timedated, hostnamed, CUPS (lpadmin), with Kirkshell's own password prompt
   (`quickshell/auth/`).
@@ -156,10 +172,12 @@ bash tests/admin-test.sh
 bash tests/colors-test.sh
 bash tests/icons-test.sh
 bash tests/gtk-test.sh
+bash tests/login-screen-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/appstyles-test.qml
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/signin-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -182,6 +200,12 @@ and take pictures. Look there first at what changes windows: it found faults
 that a pretend Hyprland can't show. What it can't show either: how smooth
 anything is, real screens and touchpads, the lid. The shell alone also runs
 under headless sway, with a pretend Hyprland IPC.
+
+To look at the login screen, `bin/kirkshell-login-theme FOLDER`, then
+`sddm-greeter-qt6 --test-mode --theme FOLDER` (Esc closes it). That way nobody
+answers. For the rest (a wrong password, more monitors), run the login program
+on an Xorg with pretend monitors (the dummy driver), with `--socket` and a small
+stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`).
 
 ## Things learned the hard way
 
@@ -423,6 +447,30 @@ under headless sway, with a pretend Hyprland IPC.
   1. In dark mode it is 0.5 (`look.lua`), and `contrast.js` counts on that.
 - In the test session, Qt's software renderer draws no ClippingRectangle
   content (round pictures look empty); run it with `GL=1`.
+- `wtype` plugs a keyboard in for each call. When a seat's only keyboard goes
+  away, Qt's Wayland apps hear nothing from the next one, so keep one there
+  meanwhile (`wtype -s 9000 -k F13 &`). Real computers always have another (the
+  power button is one).
+- SDDM (0.21) reads its settings again for each login screen: logging out shows
+  a new theme. Of `/usr/lib/sddm/sddm.conf.d`, `/etc/sddm.conf.d` (by name) and
+  `/etc/sddm.conf` the last wins, so `/etc/sddm.conf` beats every file of ours;
+  Plasma writes `kde_settings.conf`, Kirkus `00-kirkus.conf`. A theme needs
+  `QtVersion=6` in its `metadata.desktop`, or SDDM starts its Qt 5 program. One
+  that doesn't load gets SDDM's own in its place, not a black screen.
+- SDDM's login program runs as the user `sddm`, with a window and a QML engine
+  of its own for each monitor. All they share is `config` (theme.conf): QML can
+  write to it, but only keys that are in the file already, and not those named
+  like something a QQmlPropertyMap has (`keys`, `value`, `size`, ...).
+- X11, where SDDM's login screen usually is, calls a monitor `HDMI-1` that
+  Hyprland calls `HDMI-A-1`.
+- SDDM uses Qt's on-screen keyboard unless told otherwise (Arch's
+  `default.conf` tells it), and that opens by itself, over half the screen.
+- A font loaded from a file (`FontLoader`) has its other weights only through
+  `font.variableAxes`. `Qt.formatTime` counts to 24 when the format has no AM
+  or PM in it. A `layer` in something scaled keeps its own size: set
+  `layer.textureSize`. `grabToImage` multiplies the size it is given by the
+  screen's scale.
+- `diff` and `cmp` aren't on every Arch: don't use them in product scripts.
 - Arch's Qt logs to the journal when stderr is not a terminal; set
   `QT_FORCE_STDERR_LOGGING=1` to see `console.warn` in tests. In a container,
   run a copy of `sway` (the installed one has file capabilities, which the

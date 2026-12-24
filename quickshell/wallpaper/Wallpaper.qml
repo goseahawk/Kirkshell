@@ -90,6 +90,17 @@ PanelWindow {
         }
     }
 
+    // (under it: a picture for the login screen being drawn)
+    Loader {
+        active: LoginScreen.drawing !== "" && root.screen === LoginScreen.screen
+        sourceComponent: LoginPicture {
+            width: root.width
+            height: root.height
+            screenName: root.screen.name
+            density: root.devicePixelRatio
+        }
+    }
+
     Image {
         id: image
         anchors.fill: parent

@@ -1,8 +1,9 @@
 #!/bin/bash
 # Tests for share/kirkshell-admin (what Kirkshell Settings changes as root:
-# languages, automatic login, printing, accounts), on a pretend system in a folder with
-# a pretend locale, locale-gen, pacman, systemctl, getent, useradd and chpasswd. The helper only works on
-# a pretend system when it isn't root, so as root this runs it as "nobody".
+# languages, automatic login, the login screen, printing, accounts), on a
+# pretend system in a folder with a pretend locale, locale-gen, pacman,
+# systemctl, getent, useradd and chpasswd. The helper only works on a pretend
+# system when it isn't root, so as root this runs it as "nobody".
 #   bash tests/admin-test.sh
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -211,6 +212,111 @@ printf '[General]\nNumlock=on\n\n[Autologin]\nUser=someone\n' >"$root/etc/sddm.c
 out=$(admin autologin off)
 check "automatic login in sddm.conf (read last): refused" "exit 1" "$(last "$out")"
 check "automatic login in sddm.conf: says where" "1" "$(grep -c 'sddm.conf' <<<"$out")"
+
+# --- Kirkshell's login screen: on and off
+rm -f "$root/etc/sddm.conf"
+theme_file=$root/etc/sddm.conf.d/zz-kirkshell-theme.conf
+themed() { grep -v '^#' "$theme_file" | paste -sd '|'; }
+out=$(admin loginscreen on)
+check "login screen not installed: refused" "exit 1" "$(last "$out")"
+check "login screen not installed: says what to do" "1" "$(grep -c 'kirkshell update' <<<"$out")"
+check "login screen not installed: not turned on" "no" "$([ -e "$theme_file" ] && echo yes || echo no)"
+mkdir -p "$root/usr/share/sddm/themes/kirkshell"
+: >"$root/usr/share/sddm/themes/kirkshell/Main.qml"
+for bad in "" yes "on off" breeze; do
+    # shellcheck disable=SC2086
+    out=$(admin loginscreen $bad)
+    check "loginscreen [$bad] refused" "exit 1" "$(last "$out")"
+done
+out=$(umask 077; admin loginscreen on)
+check "login screen on: done" "exit 0" "$(last "$out")"
+check "login screen on: SDDM is told" "[Theme]|Current=kirkshell" "$(themed)"
+check "login screen on: readable by SDDM, whoever asked" "644" "$(stat -c %a "$theme_file")"
+check "login screen on: read after Plasma's file and Kirkus's" "zz-kirkshell-theme.conf" \
+    "$(printf '%s\n' zz-kirkshell-theme.conf kde_settings.conf 00-kirkus.conf | LC_ALL=C sort | tail -n 1)"
+out=$(admin loginscreen off)
+check "login screen off: done" "exit 0" "$(last "$out")"
+check "login screen off: the file is there, with no theme in it" "" "$(themed)"
+printf '[General]\nNumlock=on\n[Autologin]\nCurrent=x\n' >"$root/etc/sddm.conf"
+out=$(admin loginscreen on)
+check "sddm.conf without a theme: done" "exit 0" "$(last "$out")"
+admin loginscreen off >/dev/null
+printf '[General]\nNumlock=on\n[Theme]\nCurrent=\n' >"$root/etc/sddm.conf"
+out=$(admin loginscreen on)
+check "a theme in sddm.conf (read last): refused" "exit 1" "$(last "$out")"
+check "a theme in sddm.conf: says where" "1" "$(grep -c '/etc/sddm.conf' <<<"$out")"
+check "a theme in sddm.conf: still off" "" "$(themed)"
+out=$(admin loginscreen off)
+check "a theme in sddm.conf: turning it off works" "exit 0" "$(last "$out")"
+rm -f "$root/etc/sddm.conf"
+
+# --- how it looks for the one who asks
+looks=$root/var/lib/kirkshell/login
+# look_in INPUT KIND: hand something over, as alice (or yourself, not as root)
+look_in() {
+    printf '%b' "$1" >"$tmp/stdin"
+    if [ "$(id -u)" = 0 ]; then as_uid=$alice_uid; fi
+    admin look "$2" <"$tmp/stdin"
+    as_uid=65534
+}
+her=$(if [ "$(id -u)" = 0 ]; then echo alice; else echo "$me"; fi)
+printf 'accent=#9b6ef3\n' >"$tmp/stdin"
+if [ "$(id -u)" = 0 ]; then
+    out=$(admin look settings <"$tmp/stdin")
+    check "look from a system account refused" "exit 1" "$(last "$out")"
+    check "look from a system account: nothing kept" "no" "$([ -e "$looks" ] && echo yes || echo no)"
+fi
+for bad in "" password "../alice" "settings alice"; do
+    # shellcheck disable=SC2086
+    out=$(admin look $bad <"$tmp/stdin")
+    check "look [$bad] refused" "exit 1" "$(last "$out")"
+done
+# (shown VALUES: what is kept of the settings handed over)
+shown() { look_in "$1" settings >/dev/null; tail -n +2 "$looks/$her/look.conf" | paste -sd '|'; }
+out=$(umask 077; look_in 'accent=#9b6ef3\naccentText=#ffffff\ntime=h:mm AP\ndate=dddd, MMMM d\nlocale=en_US\nfont=Google Sans\nscales=eDP1=1 HDMI1=1.5\nwallpaper=00ff\npicture=\n' settings)
+check "look: done" "exit 0" "$(last "$out")"
+check "look: kept as SDDM's themes read settings" \
+    '[General]|accent="#9b6ef3"|accentText="#ffffff"|time="h:mm AP"|date="dddd, MMMM d"|locale="en_US"|font="Google Sans"|scales="eDP1=1 HDMI1=1.5"|wallpaper="00ff"|picture=""' \
+    "$(paste -sd '|' "$looks/$her/look.conf")"
+check "look: readable by SDDM, whoever asked" "755 644" "$(stat -c %a "$looks/$her" "$looks/$her/look.conf" | paste -sd ' ')"
+check "look: no newline at the end" 'accent="#112233"' "$(shown 'accent=#112233')"
+check "look: other languages" 'date="yyyy年M月d日"' "$(shown 'date=yyyy年M月d日\n')"
+check "look: what isn't a color is left out" "" "$(shown 'accent=red\naccent=#12345\naccent=#1122334\naccentText=url(x)\naccent=#GG0000\n')"
+check "look: a quote is left out" "" "$(shown 'font=a"b\ntime="\n')"
+check "look: a backslash is left out" "" "$(shown 'font=a\\\\b\n')"
+check "look: control characters are left out" "" "$(shown 'font=a\tb\ntime=h\r\n')"
+check "look: what Qt would take for something else is left out" "" "$(shown 'font=@Variant(x)\n')"
+check "look: too long is left out" "" "$(shown "font=$(printf 'x%.0s' $(seq 101))\n")"
+check "look: other settings are left out" 'locale="de_DE"' "$(shown '[General]\nlooks=/home/alice\nbird=<svg/>\n../x=1\nlocale=de_DE\nwallpaper=/etc/passwd\npicture=../../x\n')"
+check "look: scales that aren't are left out" "" "$(shown 'scales=eDP1\nscales=eDP1=1,2\nscales=eDP1=1  HDMI1=2\nlocale=../x\n')"
+check "look: nothing, nothing kept" "" "$(shown '')"
+
+# (pictures: how a PNG file of 384 by 249 starts, and some more)
+png='\x89PNG\r\n\x1a\n\0000\0000\0000\x0dIHDR\0000\0000\x01\x80\0000\0000\0000\xf9\x08\x02'
+out=$(umask 077; look_in "${png}pretend" wallpaper)
+check "wallpaper: done" "exit 0" "$(last "$out")"
+check "wallpaper: kept as it is" "$(printf '%b' "${png}pretend" | sha256sum)" "$(sha256sum <"$looks/$her/wallpaper.png")"
+check "wallpaper: readable by SDDM" "644" "$(stat -c %a "$looks/$her/wallpaper.png")"
+for bad in 'GIF89a' '\xff\xd8\xff\xe0JFIF' "${png:0:20}" \
+    '\x89PNG\r\n\x1a\n\0000\0000\0000\x0dIHDR\0000\0000\x10\x01\0000\0000\0000\xf9\x08\x02' \
+    '\x89PNG\r\n\x1a\n\0000\0000\0000\x0dIHDR\0000\0000\x01\x80\x7f\xff\xff\xff\x08\x02' \
+    '\x89PNG\r\n\x1a\n\0000\0000\0000\x0dIHDR\0000\0000\0000\0000\0000\0000\0000\xf9\x08\x02'; do
+    out=$(look_in "$bad" wallpaper)
+    check "wallpaper: refuses what isn't a small PNG [${bad:0:12}…]" "exit 1" "$(last "$out")"
+done
+{ printf '%b' "$png"; head -c 6000000 /dev/zero; } >"$tmp/stdin"
+if [ "$(id -u)" = 0 ]; then as_uid=$alice_uid; fi
+out=$(admin look wallpaper <"$tmp/stdin")
+as_uid=65534
+check "wallpaper: refuses a very big file" "exit 1" "$(last "$out")"
+check "wallpaper: a refused one leaves the last one" "$(printf '%b' "${png}pretend" | sha256sum)" "$(sha256sum <"$looks/$her/wallpaper.png")"
+out=$(look_in "$png" picture)
+check "picture: done" "exit 0" "$(last "$out")"
+out=$(look_in "" wallpaper)
+check "wallpaper: none" "exit 0" "$(last "$out")"
+check "wallpaper: none kept" "0" "$(stat -c %s "$looks/$her/wallpaper.png")"
+check "look: only what the login screen reads is kept" "look.conf picture.png wallpaper.png" "$(ls "$looks/$her" | paste -sd ' ')"
+check "look: for no one else" "$her" "$(ls "$looks")"
 
 # --- printing
 : >"$root/installed"
