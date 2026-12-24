@@ -361,10 +361,11 @@ local function tile_box(area, h, v, f)
 end
 
 -- A contents box moved (and made smaller if need be) so the window, frame and
--- all, is inside the area
-local function fit(box, area, f)
-    local w = math.max(1, math.min(box.w, area.w - 2 * f.side))
-    local h = math.max(1, math.min(box.h, area.h - f.top - f.side))
+-- all, is inside the area. "lim" is the app's own limits, if they count: a
+-- window that can't get that small starts at the area's top left.
+local function fit(box, area, f, lim)
+    local w = math.max(1, lim and lim.min_w or 1, math.min(box.w, area.w - 2 * f.side))
+    local h = math.max(1, lim and lim.min_h or 1, math.min(box.h, area.h - f.top - f.side))
     local x = math.max(area.x + f.side, math.min(box.x, area.x + area.w - f.side - w))
     local y = math.max(area.y + f.top, math.min(box.y, area.y + area.h - f.side - h))
     return { x = x, y = y, w = w, h = h }
@@ -721,14 +722,32 @@ local function covers_screen(win, mon)
     return b.x <= s.x and b.y <= s.y and b.x + b.w >= s.x + s.w and b.y + b.h >= s.y + s.h
 end
 
+-- An ordinary window, which may be given another size and place? Not one that
+-- covers the panel too, a menu, or a minimized window.
+local function ordinary(win)
+    if not win.floating or (win.fullscreen or 0) ~= 0 or is_tagged(win) or not win.monitor then return false end
+    if (win.workspace and win.workspace.special) or not managed(win) then return false end
+    return not covers_screen(win, win.monitor)
+end
+
 -- A window that opens as big as the screen opens maximized: inside the gap
 -- round maximized windows, its own button shows it is maximized (X11 apps'
--- too), and that button or a drag makes it smaller. One that covers the
--- panel too is left as it is.
+-- too), and that button or a drag makes it smaller.
 local function maximize_if_full(win)
-    if not win.floating or (win.fullscreen or 0) ~= 0 or is_tagged(win) or not win.monitor then return end
-    if (win.workspace and win.workspace.special) or not managed(win) then return end
-    if fills(win) and not covers_screen(win, win.monitor) then maximize(win) end
+    if ordinary(win) and fills(win) then maximize(win) end
+end
+
+-- A window that opens wider or taller than the free part of the screen is
+-- made to fit in it (inside that same gap). Chrome's first window is nearly
+-- as tall as the whole screen, and Hyprland puts one that doesn't fit with
+-- its title bar, buttons and all, above the top of the screen.
+local function fit_if_too_big(win)
+    if not ordinary(win) then return end
+    local area, f, now = K.work_area(win.monitor), frame_for(win, border), box_of(win)
+    if now.w + 2 * f.side <= area.w and now.h + f.top + f.side <= area.h then return end
+    local g = K.window_gap
+    area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
+    place(win, fit(now, area, f, size_limits(win)))
 end
 
 local fs_was = {} -- address -> the window's full screen state, as last seen
@@ -770,6 +789,7 @@ hl.on("window.open", function(win)
     if not win then return end
     opened[win.address] = true
     maximize_if_full(win)
+    fit_if_too_big(win)
 end)
 
 hl.on("window.update_state", function(win, changes)

@@ -101,7 +101,7 @@ PopupWindow {
                     HoverRect {
                         anchors.fill: parent
                         hovered: thumb.hovered
-                        checked: thumb.modelData.activated
+                        checked: Tasks.isActive(thumb.modelData)
                     }
 
                     RowLayout {
@@ -210,7 +210,7 @@ PopupWindow {
                     HoverRect {
                         anchors.fill: parent
                         hovered: lineMouse.containsMouse
-                        checked: line.modelData.activated
+                        checked: Tasks.isActive(line.modelData)
                     }
                     KText {
                         anchors.fill: parent

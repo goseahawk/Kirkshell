@@ -1580,6 +1580,26 @@ do
         check(#w.tags == 0 and told[w.address] == nil, "left as it is as it opens: " .. w.address .. " " .. box(w))
     end
     check(box(game) == "0,0 1440x900", "a game as big as the whole screen stays so")
+    -- one too big for the screen is made to fit, with its title bar in view
+    -- (Hyprland puts the top of Chrome's first window above the screen)
+    local first = window("0xe8", "google-chrome", { monitor = mon, at = { x = 205, y = -24 }, size = { x = 1030, y = 880 },
+                                                    tags = { "kirkshell-no-title-bar" } })
+    table.insert(state.windows, first)
+    fire("window.open", first)
+    check(box(first) == "205,9 1030x838" and untagged(first), "too tall for the screen: made to fit (" .. box(first) .. ")")
+    local wide = window("0xe9", "org.kde.kate", { monitor = mon, at = { x = -130, y = 200 }, size = { x = 1700, y = 400 } })
+    table.insert(state.windows, wide)
+    fire("window.open", wide)
+    check(box(wide) == "9,200 1422x400" and #wide.tags == 0, "too wide: made to fit (" .. box(wide) .. ")")
+    limits["0xea"] = { 700, 950, 0, 0 }
+    local stubborn = window("0xea", "org.kde.kate", { monitor = mon, at = { x = 370, y = -95 }, size = { x = 700, y = 950 } })
+    table.insert(state.windows, stubborn)
+    fire("window.open", stubborn)
+    check(box(stubborn) == "370,43 700x950", "one that can't get smaller: its title bar in view (" .. box(stubborn) .. ")")
+    limits["0xea"] = nil
+    local snug = window("0xeb", "org.kde.kate", { monitor = mon, at = { x = 300, y = 36 }, size = { x = 700, y = 818 } })
+    fire("window.open", snug)
+    check(box(snug) == "300,36 700x818", "one that just fits is left where it is (" .. box(snug) .. ")")
 
     -- after an update the plugin is loaded with windows open: those as big
     -- as the screen are maximized, X11 apps maximized before are told

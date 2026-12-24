@@ -8,6 +8,13 @@
 // Hyprland's "window.minimize" event, which Kirkshell's settings (hypr/
 // kirkshell/session.lua) turn into a minimize, as for a click on the panel.
 //
+// Hyprland also tells apps what it can do for a window (xdg-shell's
+// wm_capabilities), and minimizing isn't on its list. GNOME-style apps
+// (GTK 4) dim their minimize button then, and Chrome versions after 159
+// ignore a click on theirs. So this plugin sends a list with minimizing on
+// it: as the app makes a window, before it draws it, and to the apps that
+// are open as the plugin is loaded.
+//
 // Maximize: Kirkshell maximizes floating windows itself (hypr/kirkshell/
 // windows.lua), so they stay normal windows that others can go above, and
 // tells Hyprland to leave apps' own maximize requests alone. This plugin
@@ -199,8 +206,8 @@ static std::vector<SWatched> g_watched;
 // Windows that asked to be maximized before they opened (X11 apps can)
 static std::vector<PHLWINDOWREF> g_openMaximized;
 
-// Windows opening and going away
-static CHyprSignalListener g_onOpen, g_onOpenLate, g_onDestroy;
+// Windows being made, opening and going away
+static CHyprSignalListener g_onNew, g_onOpen, g_onOpenLate, g_onDestroy;
 
 static void watch(PHLWINDOW window) {
     if (!window)
@@ -428,6 +435,40 @@ template struct SReach<SXdgDecorationResource, &CXDGDecoration::m_resource>;
 template struct SReach<SKdeDecorations, &CServerDecorationKDEProtocol::m_decos>;
 template struct SReach<SToplevelResource, &CXDGToplevelResource::m_resource>;
 
+// What an app is told takes effect with the next configure. This sends one
+// with the size and states the window has: GTK takes a configure without
+// them to mean the window isn't focused or maximized any more.
+static void configureAgain(const SP<CXDGToplevelResource>& toplevel) {
+    if (toplevel->m_owner.lock())
+        toplevel->setSize(toplevel->m_pendingApply.size);
+}
+
+// Tells a Wayland app that its window can be minimized too (see the top).
+// Hyprland has sent its own list by now; the last one counts.
+static void tellCanMinimize(const PHLWINDOW& w) {
+    const auto TOPLEVEL = xdgToplevel(w);
+    if (!TOPLEVEL)
+        return;
+    const auto& RESOURCE = TOPLEVEL.get()->*reach(SToplevelResource{});
+    // (the list came with version 5 of the protocol; apps that use an older
+    // one take it that everything works)
+    if (!RESOURCE || !RESOURCE->resource() || RESOURCE->version() < 5)
+        return;
+
+    wl_array list;
+    wl_array_init(&list);
+    for (const uint32_t CAN : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE}) {
+        if (auto* const ENTRY = static_cast<uint32_t*>(wl_array_add(&list, sizeof(uint32_t))); ENTRY)
+            *ENTRY = CAN;
+    }
+    RESOURCE->sendWmCapabilities(&list);
+    wl_array_release(&list);
+
+    // A new window's first configure is still to come
+    if (const auto OWNER = TOPLEVEL->m_owner.lock(); OWNER && !OWNER->m_initialCommit)
+        configureAgain(TOPLEVEL);
+}
+
 // What hl.plugin.kirkshell.title_bars() passed on; classes in small letters
 struct STitleBarExceptions {
     std::vector<std::string>                                   helpers;         // none, Kirkshell's choice: small helper windows
@@ -479,10 +520,8 @@ static void letDrawOwn(CXDGDecoration* deco, const SP<CXDGToplevelResource>& top
         return;
     RESOURCE->sendConfigure(ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
     deco->mostRecentlySent = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
-    if (open) {
-        if (const auto OWNER = toplevel->m_owner.lock(); OWNER)
-            OWNER->scheduleConfigure();
-    }
+    if (open)
+        configureAgain(toplevel);
 }
 
 // Does the Wayland app draw its own title bar? (It is told it may, if it asked.)
@@ -856,6 +895,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (HASH != CLIENT_HASH)
         throw std::runtime_error("[kirkshell-minimize] built for another version of Hyprland");
 
+    g_onNew  = Event::bus()->m_events.window.create.listen([](PHLWINDOW w) { tellCanMinimize(w); });
     g_onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
         watch(w);
         // asked to be maximized before it opened: Hyprland drops that, so pass it on
@@ -880,6 +920,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // windows that were open before the plugin was loaded (Wayland apps that
     // an earlier build told they weren't maximized are told they are again)
     for (const auto& w : Desktop::windowState()->windows()) {
+        tellCanMinimize(w);
         if (!validMapped(w))
             continue;
         watch(w);
@@ -896,7 +937,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     startTitleBars();
 
     return {"kirkshell-minimize", "Lets apps minimize and maximize themselves and draw their own title bars, and maximized windows come back to their size when dragged",
-            "Kirkshell", "2.4"};
+            "Kirkshell", "2.5"};
 }
 
 // Unloaded (after an update, the new one is loaded next): nothing of this
@@ -905,6 +946,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     if (g_dragHook)
         HyprlandAPI::removeFunctionHook(PHANDLE, g_dragHook);
     g_dragHook = nullptr;
+    g_onNew.reset();
     g_onOpen.reset();
     g_onOpenLate.reset();
     g_onDestroy.reset();

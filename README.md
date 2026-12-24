@@ -142,9 +142,9 @@ instead.
   the maximize button always looks like the one that restores the size
   (Hyprland only draws their windows right that way), but it works both
   ways, every time. A window that opens as big as the screen opens
-  maximized, and one that fills the screen counts as maximized, so its button
-  makes it smaller: back to its own size, or to the middle of the screen if
-  it was never smaller.
+  maximized, one that would be too big for it is made to fit, and one that
+  fills the screen counts as maximized, so its button makes it smaller: back
+  to its own size, or to the middle of the screen if it was never smaller.
 - Swipe up with three or four fingers on the touchpad to see all your
   windows side by side. They follow your fingers, so you can stop halfway or
   go back. Click a window to bring it to the front; swipe down, press Esc or
@@ -538,13 +538,13 @@ closed. Make it again the same way and copy your changes over.
   you, and Kirkshell tries again every hour. To see what happened:
   `journalctl --user -u kirkshell-titlebars`. Built by hand right after an
   update, they are for the new Hyprland: log out and in again to use them.
-- An app's own maximize button does nothing or doesn't make its window
-  smaller, or the border doesn't fit round a window that draws its own
-  buttons (a gap above it, cut off on the right): run `kirkshell update`,
-  then `hyprctl plugin list`. It should list kirkshell-minimize with version
-  2.4; if it lists an older version, log out and in again. Then close the app
-  and open it again. If it still doesn't work, run `hyprctl clients` and
-  report what it shows for that app's window.
+- An app's own minimize or maximize button does nothing, its maximize button
+  doesn't make its window smaller, or the border doesn't fit round a window
+  that draws its own buttons (a gap above it, cut off on the right): run
+  `kirkshell update`, then `hyprctl plugin list`. It should list
+  kirkshell-minimize with version 2.5; if it lists an older version, log out
+  and in again. Then close the app and open it again. If it still doesn't
+  work, run `hyprctl clients` and report what it shows for that app's window.
 - A window has two sets of minimize, maximize and close buttons, or none:
   right-click the app on the panel and click **Show Title Bar**. If the app
   has a setting for its title bar (in Chrome: **Use system title bar and
@@ -618,7 +618,10 @@ one (with a pretend compiler), both built ahead for a new Hyprland while the
 old one still runs and moved in at the next login (the real ones, and with a
 pretend Hyprland, pacman, git and compiler: waiting for pacman to finish, the
 network coming up late, a failed build tried again), the Settings page while
-they are being set up, maximizing (apps' own buttons too, with pretend apps),
+they are being set up, all of Kirkshell in the real Hyprland on a pretend
+graphics card (title bars, the minimize buttons of Chromium 159, Firefox 161
+and the GNOME calculator and their icons on the panel, a window too big for
+the screen), maximizing (apps' own buttons too, with pretend apps),
 the maximize and restore buttons of Chromium 159 (and double clicks on its
 tabs bar) and an Electron 44 app with a pretend Hyprland, which title bar
 Firefox 161, Chromium 159 (with its own title bar and with the system one),

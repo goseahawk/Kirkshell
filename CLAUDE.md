@@ -245,6 +245,17 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   there is one tag rule, and the plugin works out the tag.
 - A floating window leaving Hyprland's maximize or full screen goes back to
   its size from before, in the middle of the screen (not where it was).
+- Hyprland tells apps what it can do for a window (`wm_capabilities`), and
+  minimizing isn't on its list: GTK 4 then dims its minimize button, and
+  Chromium after 159 ignores a click on its own. The plugin sends its own
+  list as a window is made. Don't send a configure without the size and the
+  states after it: GTK 4 takes that as "not maximized" and makes room for a
+  shadow (`configureAgain`).
+- A new window taller than the free part of the screen gets its top above the
+  screen from Hyprland (Chrome's first window is 20 px less than the whole
+  screen), so `windows.lua` makes it fit as it opens.
+- Quickshell keeps the last active window as `activated` when none is
+  (Hyprland's `activewindowv2` with nothing in it): use `Tasks.isActive()`.
 - Without the plugin, Hyprland drops an X11 app's request to stop being
   maximized unless Hyprland itself maximized it for the app.
 - Arch often rebuilds hyprland without a new version, and a plugin has to be
