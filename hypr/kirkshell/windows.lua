@@ -835,11 +835,14 @@ end
 -- A window that opens wider or taller than the free part of the screen is
 -- made to fit in it (inside that same gap). Chrome's first window is nearly
 -- as tall as the whole screen, and Hyprland puts one that doesn't fit with
--- its title bar, buttons and all, above the top of the screen.
-local function fit_if_too_big(win)
+-- its title bar, buttons and all, above the top of the screen. It also
+-- forgets the title bar as it puts a window in the middle: one that is almost
+-- as tall as the screen (Kirkshell Settings on a MacBook's) is moved down.
+local function keep_on_screen(win)
     if not ordinary(win) then return end
     local area, f, now = K.work_area(win.monitor), frame_for(win, border), box_of(win)
-    if now.w + 2 * f.side <= area.w and now.h + f.top + f.side <= area.h then return end
+    local fits = now.w + 2 * f.side <= area.w and now.h + f.top + f.side <= area.h
+    if fits and (now.y - f.top >= area.y or not K.has_title_bar(win)) then return end
     local g = K.window_gap
     area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
     place(win, fit(now, area, f, size_limits(win)))
@@ -884,7 +887,7 @@ hl.on("window.open", function(win)
     if not win then return end
     opened[win.address] = true
     maximize_if_full(win)
-    fit_if_too_big(win)
+    keep_on_screen(win)
 end)
 
 hl.on("window.update_state", function(win, changes)

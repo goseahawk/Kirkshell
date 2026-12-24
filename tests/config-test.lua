@@ -1622,6 +1622,17 @@ do
     local snug = window("0xeb", "org.kde.kate", { monitor = mon, at = { x = 300, y = 36 }, size = { x = 700, y = 818 } })
     fire("window.open", snug)
     check(box(snug) == "300,36 700x818", "one that just fits is left where it is (" .. box(snug) .. ")")
+    -- one that fits, but in the middle its title bar is above the screen
+    -- (Hyprland doesn't count it); apps' own title bars are part of the window
+    local settings = window("0xec", "org.quickshell", { monitor = mon, at = { x = 220, y = 30 }, size = { x = 1000, y = 780 } })
+    table.insert(state.windows, settings)
+    fire("window.open", settings)
+    check(box(settings) == "220,43 1000x780", "one with its title bar above the screen: moved down (" .. box(settings) .. ")")
+    local own = window("0xed", "conky", { monitor = mon, at = { x = 0, y = 0 }, size = { x = 300, y = 700 },
+                                          tags = { "kirkshell-no-title-bar" } })
+    table.insert(state.windows, own)
+    fire("window.open", own)
+    check(box(own) == "0,0 300x700", "one without Kirkshell's title bar stays at the top (" .. box(own) .. ")")
 
     -- after an update the plugin is loaded with windows open: those as big
     -- as the screen are maximized, X11 apps maximized before are told
