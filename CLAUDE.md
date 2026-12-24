@@ -169,9 +169,19 @@ Build the tray bridge to check it compiles:
 gcc -O2 -Wall -Wextra -o /tmp/kirkshell-xembed-tray tray/xembed-tray.c $(pkg-config --cflags --libs xcb xcb-composite xcb-damage xcb-randr xcb-shape xcb-xfixes xcb-xtest libsystemd)
 ```
 
-The shell can be run without a GPU under headless sway with a pretend
-Hyprland IPC; there is no GPU for real Hyprland in test containers, so title
-bars, the minimize animation and the lid can only be checked on real hardware.
+The real Hyprland runs without a graphics card too (in a container, say), on a
+pretend one drawn by the CPU, with title bars and real apps. This opens the
+apps that are installed, and looks whether they open again as they were:
+
+```bash
+NOSHELL=1 bash tests/session/run.sh tests/session/sizes.sh
+```
+
+`tests/session/run.sh` says how to run a script of your own in such a session
+and take pictures. Look there first at what changes windows: it found faults
+that a pretend Hyprland can't show. What it can't show either: how smooth
+anything is, real screens and touchpads, the lid. The shell alone also runs
+under headless sway, with a pretend Hyprland IPC.
 
 ## Things learned the hard way
 
