@@ -131,10 +131,10 @@ PopupWindow {
                                 visible: closeMouse.containsMouse
                                 color: Theme.alpha(Theme.negative, 0.85)
                             }
-                            TintIcon {
+                            LineIcon {
                                 anchors.centerIn: parent
-                                name: "window-close"
-                                size: 14
+                                name: "x"
+                                size: 16
                                 color: closeMouse.containsMouse ? Theme.window : Theme.text
                                 visible: thumb.hovered
                             }

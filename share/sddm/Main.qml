@@ -236,14 +236,14 @@ Rectangle {
             onSubmitted: root.submit()
 
             powerButtons: [
-                { icon: "sleep", text: "Sleep", can: sddm.canSuspend },
-                { icon: "restart", text: "Restart", again: "Click again to restart", can: sddm.canReboot },
-                { icon: "shutdown", text: "Shut Down", again: "Click again to shut down", can: sddm.canPowerOff }
+                { key: "sleep", icon: "moon", text: "Sleep", can: sddm.canSuspend },
+                { key: "restart", icon: "rotate-cw", text: "Restart", again: "Click again to restart", can: sddm.canReboot },
+                { key: "shutdown", icon: "power", text: "Shut Down", again: "Click again to shut down", can: sddm.canPowerOff }
             ].filter(b => b.can || root.preview)
-            onPowerPressed: icon => {
+            onPowerPressed: key => {
                 if (root.preview) return;
-                if (icon === "sleep") sddm.suspend();
-                else if (icon === "restart") sddm.reboot();
+                if (key === "sleep") sddm.suspend();
+                else if (key === "restart") sddm.reboot();
                 else sddm.powerOff();
             }
 
@@ -265,9 +265,8 @@ Rectangle {
                     }
                     LineIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "up"
-                        size: 14
-                        thickness: 2.6
+                        name: "chevron-up"
+                        size: 16
                         color: signIn.dimmed
                     }
                 }
@@ -449,9 +448,8 @@ Rectangle {
     Component {
         id: person
         LineIcon {
-            name: "person"
+            name: "user"
             size: 48
-            thickness: 1.4
         }
     }
 
@@ -501,7 +499,7 @@ Rectangle {
             x: 12
             anchors.verticalCenter: parent.verticalCenter
             visible: !face.visible
-            name: "person"
+            name: "user"
             size: 20
         }
         SignIn.Words {

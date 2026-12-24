@@ -118,11 +118,11 @@ SettingsPage {
                 value: Power.profile
                 options: {
                     const list = [
-                        { value: PowerProfile.PowerSaver, text: "Power Save", icon: "battery-profile-powersave" },
-                        { value: PowerProfile.Balanced, text: "Balanced", icon: "battery-profile-balanced" }
+                        { value: PowerProfile.PowerSaver, text: "Power Save", icon: "leaf" },
+                        { value: PowerProfile.Balanced, text: "Balanced", icon: "scale" }
                     ];
                     if (Power.hasPerformance)
-                        list.push({ value: PowerProfile.Performance, text: "Performance", icon: "battery-profile-performance" });
+                        list.push({ value: PowerProfile.Performance, text: "Performance", icon: "gauge" });
                     return list;
                 }
                 onActivated: v => Power.setProfile(v)

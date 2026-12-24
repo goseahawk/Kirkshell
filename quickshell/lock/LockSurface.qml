@@ -45,8 +45,8 @@ WlSessionLockSurface {
             picture: User.avatarUrl
             emblem: BirdIcon {
                 body: Theme.bone
-                fallback: "user-identity"
-                implicitSize: 64
+                instead: "user"
+                size: 64
             }
 
             password: root.lock.password
@@ -60,12 +60,12 @@ WlSessionLockSurface {
             // The last two would close everything without saving, so they ask
             // for a second click
             powerButtons: [
-                { icon: "sleep", text: "Sleep" },
-                { icon: "restart", text: "Restart", again: "Click again to restart" },
-                { icon: "shutdown", text: "Shut Down", again: "Click again to shut down" }
+                { key: "sleep", icon: "moon", text: "Sleep" },
+                { key: "restart", icon: "rotate-cw", text: "Restart", again: "Click again to restart" },
+                { key: "shutdown", icon: "power", text: "Shut Down", again: "Click again to shut down" }
             ]
-            onPowerPressed: icon => Quickshell.execDetached(
-                ["systemctl", { sleep: "suspend", restart: "reboot", shutdown: "poweroff" }[icon]])
+            onPowerPressed: key => Quickshell.execDetached(
+                ["systemctl", { sleep: "suspend", restart: "reboot", shutdown: "poweroff" }[key]])
 
             // The keyboard layout (click for the next one) and the battery
             SignIn.Pill {
@@ -90,37 +90,11 @@ WlSessionLockSurface {
                     anchors.centerIn: parent
                     spacing: 8
 
-                    // (drawn here: the icon theme's is dark in light mode)
-                    Item {
+                    LineIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 25
-                        height: 12
-
-                        Rectangle {
-                            width: 22
-                            height: 12
-                            radius: 3.5
-                            color: "transparent"
-                            border.width: 1.4
-                            border.color: signIn.dimmed
-
-                            Rectangle {
-                                x: 3
-                                y: 3
-                                width: Math.max(2, 16 * Power.percent / 100)
-                                height: 6
-                                radius: 1.5
-                                color: Power.low ? signIn.errorColor : signIn.dimmed
-                            }
-                        }
-                        Rectangle {
-                            x: 23
-                            y: 4
-                            width: 2
-                            height: 4
-                            radius: 1
-                            color: signIn.dimmed
-                        }
+                        name: Power.icon
+                        size: 20
+                        color: Power.low ? signIn.errorColor : signIn.dimmed
                     }
                     SignIn.Words {
                         text: Power.percent + "%" + (Power.charging ? ", charging" : "")

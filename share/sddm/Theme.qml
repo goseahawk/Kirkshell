@@ -9,6 +9,7 @@ import "contrast.js" as Contrast
 QtObject {
     readonly property color ink: "#16171b"
     readonly property color bone: "#f3efe6"
+    readonly property color text: bone
 
     property color accent: "#9b6ef3"
     property color accentText: "#ffffff"

@@ -289,7 +289,8 @@ SettingsPage {
                 title: "Icons"
                 note: IconTheme.getting ? "Getting the Conflux icons…"
                     : IconTheme.problem !== "" ? IconTheme.problem
-                    : IconTheme.used ? "Conflux, by MoshiurRahmanAdib." : ""
+                    : (IconTheme.used ? "Conflux, by MoshiurRahmanAdib, for apps, files and folders. " : "For apps, files and folders. ")
+                      + "Kirkshell's buttons and menus have Lucide's line icons."
                 noteColor: IconTheme.problem !== "" ? Theme.negative : Theme.textMuted
                 popupLayer: page.popupLayer
                 value: Appearance.iconTheme

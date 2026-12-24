@@ -163,7 +163,12 @@ instead.
   icons, by MoshiurRahmanAdib, for apps, files and folders: on the panel, in
   the launcher, on the desktop and in your apps. Folders are in your accent
   color and change with it, and so do the icons of file managers such as
-  Dolphin. Buttons and menus have line icons (KDE's Breeze).
+  Dolphin.
+- One set of line icons, [Lucide](https://lucide.dev), on everything of
+  Kirkshell's own: the panel, buttons, menus, pop-ups, notifications and
+  Kirkshell Settings, and the lock, login and log out screens. How strong the
+  signal is, how loud the sound and how full the battery show in the icons
+  themselves, and the battery's turns red when it is low.
 - Kirkshell Settings, for your screens, sound, network, Bluetooth, printers,
   power, notifications, colors, fonts, icons, touchpad, mouse, keyboard,
   wallpaper, desktop icons, panel, windows, default apps, startup apps,
@@ -298,7 +303,8 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Appearance**: light or dark mode and the accent color (dark and purple to
   start with), fonts, icons and the mouse pointer. Apps use them too, see
   below. Next to Conflux, whose folders are in the accent color, **Icons**
-  lists the other icon themes on your computer.
+  lists the other icon themes on your computer (they are for apps, files and
+  folders: Kirkshell's own buttons and menus keep their line icons).
   **Reduce transparency** makes the panel and pop-ups solid, with no blur
   behind them: easier to read, and easier on an older computer.
   **Match the lock screen** gives the login screen (SDDM's) the look of the
@@ -542,10 +548,10 @@ closed. Make it again the same way and copy your changes over.
 - A GTK or GNOME-style app has gray colors or other window buttons: run
   `kirkshell restart`, then open the app again. (An app from Flathub only
   follows light and dark mode.)
-- An icon looks wrong, or you like others better: pick other icons in the
-  same place, such as KDE's Breeze. Please report icons that look wrong here,
-  not to Conflux's author: Kirkshell changes a few things about them (see
-  [Credits](#credits)).
+- An app's, a file's or a folder's icon looks wrong, or you like others
+  better: pick other icons in the same place, such as KDE's Breeze. Please
+  report icons that look wrong here, not to Conflux's or Lucide's authors:
+  Kirkshell changes a few things about them (see [Credits](#credits)).
 - An older app's icon is missing from the tray: run `kirkshell tray build`
   and read what it says, then log out and in again.
 - An older app's tray menu stays open: pick an item, or click the app's icon
@@ -681,6 +687,10 @@ GNOME-style control, the GNOME calculator and Chromium with **Use GTK**), the
 signs on Firefox's window buttons, and the colors of Konsole and of the code
 in Kate (all of these in light and dark mode, with several accent colors, also
 changed while the apps were open, with that part of Plasma and without it),
+the line icons (each one compared with Lucide's own picture of it, and looked
+at on the panel, in every pop-up, menu and settings page and on the lock,
+login and log out screens, in light and dark mode, on a normal and a sharp
+screen, with a low battery too),
 KDE's own look for GTK apps back once Kirkshell's is taken away, a first
 session without Plasma (with the installer's colors and with none set), the
 purple accent color set by the installer and by an update (and one picked by
@@ -716,7 +726,8 @@ keyboard on the USB devices of a pretend MacBook Air.
 
 Not yet checked on a real computer: the Conflux icons and the colors and
 window buttons of GTK and GNOME-style apps with all the apps you may have, how
-those look in Plasma after using Kirkshell, the blur behind the panel, pop-ups
+those look in Plasma after using Kirkshell, how sharp the line icons are on
+your screens, the blur behind the panel, pop-ups
 and the log out screen (darker than what is behind it in dark mode, to keep
 words easy to read), and how fast they open on a 2015 MacBook Air, windows'
 rounded corners, shadows and outline, title bars on windows and which apps get
@@ -737,8 +748,9 @@ after logging out of Kirkshell too. Please report what you find.
 
 ## Credits
 
-**The icons are [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme),
-by [MoshiurRahmanAdib](https://github.com/MoshiurRahmanAdib)**, under the
+**The icons of apps, files and folders are
+[Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme), by
+[MoshiurRahmanAdib](https://github.com/MoshiurRahmanAdib)**, under the
 [GNU GPL 3.0](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme/blob/main/LICENSE).
 Some are original, some are based on apps' official logos, and some are taken
 and changed from other icon themes: WhiteSur, McMuse, Kora, MoreWaita,
@@ -748,7 +760,7 @@ Icon Theme and Mojave CT. Conflux's
 says which came from where, with links. Logos and product names belong to
 their owners.
 
-The icons are not in this repository. The installer downloads them from their
+They are not in this repository. The installer downloads them from their
 author's page and puts them in `~/.local/share/icons/Conflux-Kirkshell`, with
 their license and credits. There Kirkshell changes a few things, which its
 author has no part in:
@@ -759,17 +771,29 @@ author has no part in:
 - A few files are written differently, so that KDE and other Qt apps draw
   them right.
 - Conflux doesn't support KDE apps yet. In Kirkshell's copy, KDE's Breeze
-  icons are there for everything Conflux has no icon for, and for buttons,
-  menus and star ratings. The signs for minimizing, maximizing and restoring
-  windows are Kirkshell's own.
+  icons are there for everything Conflux has no icon for, and for apps'
+  buttons, menus and star ratings. The signs for minimizing, maximizing and
+  restoring windows are Kirkshell's own.
 - Some apps' icons are there under more names.
+
+**The line icons on Kirkshell's panel, buttons, menus and settings, and on the
+lock, login and log out screens, are [Lucide](https://lucide.dev)**, by
+[Lucide's contributors](https://github.com/lucide-icons/lucide/graphs/contributors),
+under the [ISC License](https://lucide.dev/license). Some of them come from
+[Feather](https://feathericons.com), by Cole Bemis, under the MIT License. The
+ones Kirkshell uses are in this repository, in
+[`quickshell/common/lineicons.js`](quickshell/common/lineicons.js), with both
+licenses. Kirkshell draws the lines of small ones a little thicker and of big
+ones thinner, and changes Lucide's signal, sound and battery icons to show how
+much there is. The icons for restoring a window and for the keyboard's light
+are its own, in the same style.
 
 Kirkshell also uses:
 
 - [Kirkus](https://github.com/goseahawk/kirkus): the style, the colors, the
   wallpaper and the bird.
 - [Breeze](https://invent.kde.org/frameworks/breeze-icons), by KDE, under the
-  GNU LGPL: the line icons, and the icons that Conflux doesn't have.
+  GNU LGPL: the line icons in apps, and the icons that Conflux doesn't have.
 - [Google Sans](https://fonts.google.com/specimen/Google+Sans) and
   [DM Sans](https://fonts.google.com/specimen/DM+Sans), under the SIL Open
   Font License: the fonts.

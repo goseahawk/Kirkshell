@@ -65,7 +65,7 @@ PanelPopup {
                     }
 
                     RoundButton {
-                        icon: "window-pin"
+                        icon: "pin"
                         tooltip: "Always show on the panel"
                         onClicked: root.toggleShown(line.modelData)
                     }

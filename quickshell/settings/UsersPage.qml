@@ -479,7 +479,7 @@ SettingsPage {
         KButton {
             visible: !page.adding
             text: "Add Account…"
-            icon: "list-add-user"
+            icon: "user-plus"
             onClicked: page.adding = true
         }
 

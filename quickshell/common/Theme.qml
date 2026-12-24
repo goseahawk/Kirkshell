@@ -25,28 +25,13 @@ Singleton {
     property int iconRevision: 0
     // Between a switch to light or dark and that (some seconds with qt6ct)
     property bool iconsBehind: false
-    // Line icons get their color from KIcon then, and while no colors were
-    // ever picked: the shell is dark, but the icons suit KDE's own colors,
-    // which are light
-    readonly property bool colorIcons: iconsBehind || value("Colors:Window", "BackgroundNormal", "") === ""
 
     function redrawIcons() {
         iconRevision++;
-        if (iconsBehind) iconsBehindEnd.interval = 400;
-        if (iconsBehind) iconsBehindEnd.restart();
+        iconsBehind = false;
     }
 
-    onDarkChanged: {
-        if (!started.done) return;
-        iconsBehind = true;
-        iconsBehindEnd.interval = 9000;
-        iconsBehindEnd.restart();
-    }
-
-    Timer {
-        id: iconsBehindEnd
-        onTriggered: root.iconsBehind = false
-    }
+    onDarkChanged: if (started.done) iconsBehind = true
 
     // (the colors are read as the shell starts: that is no switch)
     Timer {

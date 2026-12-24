@@ -42,8 +42,8 @@ cat >"$data/icons/hicolor/scalable/apps/kirkus-mark.svg" <<'EOF'
 EOF
 "$here/bin/kirkshell-login-theme" "$theme"
 check "put together" 0 $?
-for file in Main.qml Account.qml Theme.qml SignIn.qml LineIcon.qml signin.js contrast.js qmldir metadata.desktop \
-    theme.conf fonts/DMSans.ttf fonts/DMSans-OFL.txt fonts/GoogleSans.ttf; do
+for file in Main.qml Account.qml Theme.qml SignIn.qml LineIcon.qml lineicons.js signin.js contrast.js qmldir \
+    metadata.desktop theme.conf fonts/DMSans.ttf fonts/DMSans-OFL.txt fonts/GoogleSans.ttf; do
     check "$file is there" yes "$([ -s "$theme/$file" ] && echo yes || echo no)"
 done
 check "the bird is one line of theme.conf" 1 "$(grep -c '^bird="<svg .*</svg> "$' "$theme/theme.conf")"
@@ -65,7 +65,7 @@ names() {
     shift
     sed 's|^ *//.*||' "$@" | grep -o "\b$what\.[A-Za-z][A-Za-z0-9]*" | cut -d. -f2 | sort -u
 }
-shared=("$theme/SignIn.qml" "$theme/LineIcon.qml")
+shared=("$theme/SignIn.qml" "$theme/LineIcon.qml" "$theme/lineicons.js")
 own=("$theme/Main.qml" "$theme/Account.qml")
 for name in $(names Theme "${shared[@]}" "${own[@]}"); do
     check "Theme.qml has $name" yes "$(grep -Eq "(property [A-Za-z]+|function) $name\b" "$theme/Theme.qml" && echo yes || echo no)"

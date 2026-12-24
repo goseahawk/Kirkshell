@@ -48,22 +48,16 @@ NAMES=(
     org.videolan.VLC=vlc
 )
 
-# Buttons and menus have line icons, which are Breeze's. These Conflux has as
-# pictures, so in the sizes of buttons and menus Breeze's are used
-# (NAME=ANOTHER: the one Breeze calls ANOTHER):
+# The buttons and menus of apps have line icons, which are Breeze's (the shell
+# has its own: quickshell/common/lineicons.js). These Conflux has as pictures,
+# so in the sizes of buttons and menus Breeze's are used (NAME=ANOTHER: the one
+# Breeze calls ANOTHER):
 ACTIONS=(bookmarks checkmark clock document-print-preview font go-home go-home-large
     media-album-cover media-album-track package source-playlist source-smart-playlist
     trash-empty user-identity)
 # and in menus only, as these are places and apps too:
 MENUS=(document-open-recent folder-open-recent user-trash user-trash-full
     utilities-terminal=dialog-scripts)
-# Kirkshell has these as line icons in any size (its settings pages, buttons
-# and Bluetooth devices), and asks for them as "kirkshell-NAME":
-OWN=(audio-card audio-headphones audio-headset audio-speakers camera-photo camera-video checkmark
-    clock computer computer-laptop desktop folder-open input-gamepad input-gaming=input-gamepad
-    input-keyboard input-mouse input-tablet input-touchpad modem=network-modem monitor
-    network-bluetooth network-modem network-wired network-wireless phone printer
-    scanner=document-scan user-desktop user-identity user-trash video-display=monitor)
 
 # For the window buttons of apps that take them from the icon theme (Firefox
 # does), and for menus: a line and a square, as on Kirkshell's title bars,
@@ -194,7 +188,6 @@ get() {
     folders || return 1
     # What there is, for "breeze" below, and for the shell
     find "${PARTS[@]}" -name '*.svg' -printf '%f\n' -o -name '*.png' -printf '%f\n' | sed 's/\.[a-z]*$//' | sort -u >names.list
-    printf '%s\n' "${OWN[@]%=*}" >lines.list
     cat >KIRKSHELL.txt <<EOF
 This is the Conflux icon theme by MoshiurRahmanAdib, as of commit $COMMIT:
 https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme
@@ -336,7 +329,6 @@ lines() {
         mkdir -p "actions/$size" || return 1
         names=("${ACTIONS[@]}")
         [ $size = 16 ] && names+=("${MENUS[@]}")
-        for name in "${OWN[@]}"; do names+=("kirkshell-${name%=*}=${name#*=}"); done
         for name in "${names[@]}"; do
             for file in "$BREEZE/$1"/{actions,devices,places,apps}/"$size/${name#*=}.svg"; do
                 if [ -e "$file" ]; then

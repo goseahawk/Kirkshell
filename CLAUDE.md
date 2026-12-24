@@ -32,20 +32,28 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   floats over the desktop; `page`, `card` and `control` in Settings), and
   `contrast.js` makes the ones for words, and behind them, easy to read. A
   pop-up is a `PanelPopup` with a `PopupHeader`; buttons are `KButton`,
-  `RoundButton`, `PillButton`, `TextButton`, `IconButton`. `KIcon` shows an
-  icon of the icon theme, found by `Icons.qml` (`line: true` for the shell's
-  own, `TintIcon` for one on the accent color; menus take line icons, unless
-  an entry has `appIcon: true`); the lock and log out screens, dark in light
-  mode too, draw theirs (`LineIcon`) over the blurred wallpaper (`Backdrop`).
+  `RoundButton`, `PillButton`, `TextButton`, `IconButton`. The lock and log
+  out screens are dark in light mode too, over the blurred wallpaper
+  (`Backdrop`).
+- Icons are of two kinds. Everything of the shell's own has line icons:
+  `LineIcon` draws one from `lineicons.js`, in any color and size, by the name
+  it has in Lucide (https://lucide.dev; `wifi-level-3`, `volume-level-1` and
+  `battery-level-60` show how much there is, `play-filled` is filled). To use
+  another one, add its drawing there; `tests/lineicons-test.sh` finds names
+  without a drawing and drawings without a use. Apps, files and folders have
+  pictures: `KIcon` shows one of the icon theme's, found by `Icons.qml`. An
+  `EntryIcon` (menus, lists, `IconButton`) shows either: a line icon, unless
+  the entry has `appIcon: true`.
   `BirdIcon` is the Kirkus bird, light or dark to suit what it is on, with
   its head in the accent color: the theme installs only a light one with an
   orange head, and doesn't allow copies of its artwork, so the installed
   picture is colored as it is shown.
-- `quickshell/common/SignIn.qml` (with `LineIcon.qml`, `signin.js` and
-  `contrast.js`) is how both the lock screen (`quickshell/lock/`) and the login
-  screen look. The login screen is a theme for SDDM: `share/sddm/` (`Main.qml`,
-  the accounts' looks in `Account.qml`, a small `Theme.qml`).
-  `bin/kirkshell-login-theme` puts it together with copies of those four files,
+- `quickshell/common/SignIn.qml` (with `LineIcon.qml`, `lineicons.js`,
+  `signin.js` and `contrast.js`) is how both the lock screen
+  (`quickshell/lock/`) and the login screen look. The login screen is a theme
+  for SDDM: `share/sddm/` (`Main.qml`, the accounts' looks in `Account.qml`, a
+  small `Theme.qml`).
+  `bin/kirkshell-login-theme` puts it together with copies of those five files,
   the fonts and the bird; `login_screen` in `install.sh` installs it in
   `/usr/share/sddm/themes/kirkshell` and turns it on, once. So those files may
   use nothing else of the shell (`tests/login-screen-test.sh` looks).
@@ -95,9 +103,8 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   colors change. The installer uses Conflux once in place of Breeze's and
   Kirkus's icons (`icons` in `install.sh`). If what the script does to Conflux
   changes, raise `RECIPE` (it is downloaded again); if only the icon themes
-  made from it do, `THEMES`. A line icon the shell uses that Conflux has as a
-  picture goes in `OWN`; `SIGNS` are the window buttons' signs, for Firefox
-  (it takes them from the icon theme) and menus.
+  made from it do, `THEMES`. `SIGNS` are the window buttons' signs, for Firefox
+  (it takes them from the icon theme) and apps' menus.
 - `quickshell/services/AppStyles.qml` and `appstyles.js`, `share/gtk/`,
   `bin/kirkshell-gtk`, `systemd/kirkshell-gtk.service`: what apps don't get
   from KDE's settings: colors for GNOME-style (libadwaita) apps, window
@@ -138,7 +145,8 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   (plugins, the tray bridge) are compiled on their machine with gcc.
 - Conflux's author is named wherever the icons are (README's Credits, the
   Appearance and About pages, `KIRKSHELL.txt` next to the icons), and what
-  Kirkshell changes about them too.
+  Kirkshell changes about them too. So is Lucide, and its license stays with
+  its drawings, at the end of `lineicons.js`.
 - US spelling ("color"). Plain wording in the UI and README: steps the user
   takes, not internals.
 - Colors come from `Theme` (only what sits on the wallpaper, such as the lock
@@ -171,6 +179,7 @@ bash tests/lid-test.sh
 bash tests/admin-test.sh
 bash tests/colors-test.sh
 bash tests/icons-test.sh
+bash tests/lineicons-test.sh
 bash tests/gtk-test.sh
 bash tests/login-screen-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
@@ -374,9 +383,8 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   name the icon theme doesn't have draws a pink checkerboard: `KIcon` takes
   the name out and has a fallback.
 - qt6ct gives running apps a new icon theme only 3 seconds after its file
-  changes, so after a switch between light and dark the shell turns its line
-  icons white or black itself (`Theme.colorIcons`) and draws all icons
-  again later (`Theme.iconRevision`). An app started before the folder
+  changes, so the shell draws all pictures again after that
+  (`Theme.iconRevision`). An app started before the folder
   `~/.config/qt6ct` is there never sees it, so `bin/kirkshell-start` makes
   one naming the icon theme (the shell had no icons in a first session).
 - Icon themes, as each kind of app reads them: KDE's apps go theme by theme,
@@ -404,10 +412,12 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
 - git asks for a password for a GitHub repository that is gone: anything that
   downloads sets `GIT_TERMINAL_PROMPT=0` and `GIT_ASKPASS=true`.
 - MultiEffect colorizes before it changes the brightness, so it can't paint
-  an icon in a color: `TintIcon` uses the icon as a mask instead
+  a picture in a color: use the picture as a mask instead
   (`maskThresholdMin: 0.5`, `maskSpreadAtMin: 1` for soft edges).
 - A `Shape` sets its own implicit size from what it draws: put it in an
-  `Item`. QML refuses some function names (`unescape`), and an inline
+  `Item`. A `ShapePath`'s `scale` changes its path, not how thick its line is.
+  A see-through line is darker where parts of it cross: give it a color mixed
+  with what is behind it (`Theme.mix`). QML refuses some function names (`unescape`), and an inline
   component can't have an alias named like a property it already has.
 - Pop-ups are made as they open, already `shown`, so `onShownChanged` doesn't
   run then: use `PanelPopup`'s `opened`.

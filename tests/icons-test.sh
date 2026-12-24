@@ -176,7 +176,6 @@ check "what isn't a folder stays as it is" "#123456" "$(grep -o '#123456' "$them
 check "buttons' line icons are Breeze's, for dark mode" "breeze-dark check" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$theme/actions/22/checkmark.svg")"
 check "and light mode" "breeze check" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$icons/$light/actions/22/checkmark.svg")"
 check "a line icon under another name, in menus" "breeze-dark prompt" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$theme/actions/16/utilities-terminal.svg")"
-check "a line icon for the shell only" "breeze-dark printer" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$theme/actions/16/kirkshell-printer.svg")"
 check "window buttons have Kirkshell's signs, for dark and light mode" "#fcfcfc #232629" \
     "$(grep -o '#[0-9a-f]\{6\}' "$theme/signs/16/window-minimize-symbolic.svg") $(grep -o '#[0-9a-f]\{6\}' "$icons/$light/signs/16/window-minimize-symbolic.svg")"
 check "in each size" "3 3 3" "$(for size in 16 22 24; do find "$theme/signs/$size" -name 'window-*-symbolic.svg' | wc -l; done | tr '\n' ' ' | sed 's/ $//')"

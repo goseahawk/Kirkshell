@@ -21,7 +21,7 @@ fi
 common=$KIRKSHELL_DIR/quickshell/common
 mkdir -p "$out/fonts" &&
     cp "$KIRKSHELL_DIR"/share/sddm/* "$out/" &&
-    cp "$common/SignIn.qml" "$common/LineIcon.qml" "$common/signin.js" "$common/contrast.js" "$out/" || exit 1
+    cp "$common/SignIn.qml" "$common/LineIcon.qml" "$common/lineicons.js" "$common/signin.js" "$common/contrast.js" "$out/" || exit 1
 
 # font NAME FILE: copy a font, with its license next to it
 font() {

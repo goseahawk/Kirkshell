@@ -8,8 +8,8 @@ import "signin.js" as Look
 // over a round password box. Light words on a dark picture, in light mode
 // too. What is behind it, and what happens with a password, is up to them.
 //
-// The login screen has copies of this file and LineIcon.qml and a small Theme
-// of its own, so they use nothing else of the shell.
+// The login screen has copies of this file, LineIcon.qml and lineicons.js, and
+// a small Theme of its own, so they use nothing else of the shell.
 Item {
     id: root
 
@@ -38,7 +38,7 @@ Item {
     // How much of it an on-screen keyboard covers, from the bottom
     property real covered: 0
 
-    // The buttons at the bottom right: [{ icon, text, again }]. One with
+    // The buttons at the bottom right: [{ key, icon, text, again }]. One with
     // `again` asks for a second click with it.
     property var powerButtons: []
     // What is at the bottom left (Pills)
@@ -46,7 +46,7 @@ Item {
 
     signal edited(string text)
     signal submitted
-    signal powerPressed(string icon)
+    signal powerPressed(string key)
     signal capsLockPressed
 
     readonly property color dimmed: "#d9d4cb"
@@ -232,9 +232,9 @@ Item {
 
                 LineIcon {
                     anchors.centerIn: parent
-                    name: "arrow"
+                    name: "arrow-right"
                     size: 20
-                    thickness: 2.4
+                    thickness: 2
                     color: Theme.accentText
                 }
 
@@ -287,7 +287,7 @@ Item {
             Rectangle {
                 id: button
                 required property var modelData
-                readonly property bool asked: power.asked === modelData.icon
+                readonly property bool asked: power.asked === modelData.key
                 width: 52
                 height: 52
                 radius: 26
@@ -304,12 +304,12 @@ Item {
                     id: press
                     onAct: {
                         if (button.modelData.again && !button.asked) {
-                            power.asked = button.modelData.icon;
+                            power.asked = button.modelData.key;
                             askedTimer.restart();
                             return;
                         }
                         power.asked = "";
-                        root.powerPressed(button.modelData.icon);
+                        root.powerPressed(button.modelData.key);
                     }
                 }
                 // (its right end stays on the screen)

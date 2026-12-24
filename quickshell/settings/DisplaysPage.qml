@@ -583,7 +583,7 @@ Item {
 
                             flat: false
                             checked: page.selected === modelData
-                            icon: page.isInternal(modelData) ? "computer-laptop" : "video-display"
+                            icon: page.isInternal(modelData) ? "laptop" : "monitor"
                             iconSize: 18
                             text: page.labelFor(modelData) + (s && !s.enabled ? " (off)" : "")
                             onClicked: page.selected = modelData
