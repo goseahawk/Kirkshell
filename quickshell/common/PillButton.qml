@@ -1,6 +1,6 @@
 import QtQuick
 
-// A small button with round ends ("All apps", the launcher's categories,
+// A small button with round ends ("All Apps", the launcher's categories,
 // the buttons of a notification)
 Item {
     id: root

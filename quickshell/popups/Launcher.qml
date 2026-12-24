@@ -7,7 +7,7 @@ import qs.common
 import qs.services
 
 // The application launcher: search first, then your favorite apps and your
-// recent files (or folders); "All apps" lists every app, by category.
+// recent files (or folders); "All Apps" lists every app, by category.
 // Searching finds apps, Kirkshell Settings pages, folders, recent files,
 // other files (when the KDE file index runs), sums, web addresses, and runs
 // the text as a command. Apps can be dragged to the panel to pin them there.
@@ -17,7 +17,9 @@ PanelPopup {
     popupName: "launcher"
     wantsKeyboard: true
     popupWidth: 640
-    popupHeight: 620
+    // (taller for two rows of favorites with long names)
+    popupHeight: Math.min(620 + Math.max(0, favoritesView.cellHeight * favoritesView.shownRows - 184),
+                          (targetScreen ? targetScreen.height : 900) - Settings.panelHeight - 40)
     radius: Theme.hugeRadius
 
     property string query: ""
@@ -289,6 +291,12 @@ PanelPopup {
         }
     }
 
+    FontMetrics {
+        id: nameMetrics
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.smallFontSize
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 18
@@ -332,7 +340,7 @@ PanelPopup {
                     title: "Favorites"
 
                     PillButton {
-                        text: "All apps"
+                        text: "All Apps"
                         arrow: true
                         onClicked: { root.view = "all"; search.forceFocus(); }
                     }
@@ -340,11 +348,17 @@ PanelPopup {
 
                 GridView {
                     id: favoritesView
+
+                    readonly property int shownRows: Math.max(1, Math.min(2, Math.ceil(count / root.columns)))
+                    readonly property int nameWidth: cellWidth - 10
+                    // (two lines for all of them if one has a long name)
+                    readonly property int nameLines: root.favorites.some(e => nameMetrics.advanceWidth(e.name) > nameWidth) ? 2 : 1
+
                     Layout.fillWidth: true
-                    Layout.preferredHeight: cellHeight * Math.max(1, Math.min(2, Math.ceil(count / root.columns)))
+                    Layout.preferredHeight: cellHeight * shownRows
                     clip: true
                     cellWidth: Math.floor(width / root.columns)
-                    cellHeight: 92
+                    cellHeight: (nameLines > 1 ? 70 : 77) + Math.ceil(nameMetrics.height) * nameLines
                     model: root.favorites
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
@@ -368,7 +382,8 @@ PanelPopup {
                         }
 
                         Column {
-                            anchors.centerIn: parent
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: favoritesView.nameLines > 1 ? 12 : 15
                             spacing: 7
 
                             KIcon {
@@ -381,8 +396,10 @@ PanelPopup {
                             }
                             KText {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: fav.width - 10
+                                width: favoritesView.nameWidth
                                 horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
                                 text: fav.modelData.name
                                 font.pointSize: Theme.smallFontSize
                             }
@@ -419,17 +436,17 @@ PanelPopup {
                     KText {
                         anchors.centerIn: parent
                         visible: favoritesView.count === 0
-                        text: "Right-click an app in All apps to add it here"
+                        text: "Right-click an app in All Apps to add it here"
                         color: Theme.textMuted
                     }
                 }
 
                 SectionHeader {
                     Layout.topMargin: 8
-                    title: root.lower === "recent" ? "Recent files" : "Folders"
+                    title: root.lower === "recent" ? "Recent Files" : "Folders"
 
                     PillButton {
-                        text: "Recent files"
+                        text: "Recent Files"
                         checked: root.lower === "recent"
                         onClicked: { root.lower = "recent"; search.forceFocus(); }
                     }
@@ -477,7 +494,7 @@ PanelPopup {
                 }
             }
 
-            // All apps, by category
+            // All Apps, by category
             ColumnLayout {
                 anchors.fill: parent
                 visible: root.query === "" && root.view === "all"
@@ -495,7 +512,7 @@ PanelPopup {
 
                     KText {
                         Layout.fillWidth: true
-                        text: "All apps"
+                        text: "All Apps"
                         font.pointSize: Theme.fontSize + 1
                         font.weight: Font.DemiBold
                     }

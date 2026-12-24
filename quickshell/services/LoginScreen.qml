@@ -99,7 +99,7 @@ Singleton {
     // The biggest screen: its wallpaper is the one shown on all of them
     readonly property var screen: Quickshell.screens.reduce((a, b) => !a || b.width * b.height > a.width * a.height ? b : a, null)
     // (with Reduce transparency, the lock screen is plain too)
-    readonly property string wallpaper: Theme.glass && screen ? Overview.wallpapers[screen.name] || "" : ""
+    readonly property string wallpaper: Theme.glass && screen ? Overview.darkWallpapers[screen.name] || "" : ""
     // Your picture, if it isn't where SDDM finds it itself
     readonly property string picture: User.avatar.startsWith("/var/lib/AccountsService/") ? "" : User.avatar
 

@@ -37,7 +37,7 @@ Row {
         visible: root.hiddenItems.length > 0
         icon: "chevron-up"
         popupName: "tray-hidden"
-        tooltip: "Show hidden icons"
+        tooltip: "Hidden Icons"
     }
 
     // Apps' tray icons

@@ -377,7 +377,7 @@ SettingsPage {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         readonly property bool asking: page.forgetting === saved.modelData.uuid
-                        text: asking ? "Forget it?" : "Forget"
+                        text: asking ? "Forget It?" : "Forget"
                         primary: asking
                         onClicked: {
                             if (!asking) {

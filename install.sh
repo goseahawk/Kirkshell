@@ -777,6 +777,10 @@ uninstall() {
         "$STATE/maximized-forgotten" "$STATE/window-sizes.json"
     # the window title bars, what they were built from, and the tray part
     rm -rf "$STATE/plugins" "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/hyprland-plugins" "$STATE/xembed-tray"
+    # the pictures made for light mode and the login screen
+    rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/kirkus-light.svg" \
+        "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/login-wallpaper.png" \
+        "${XDG_CACHE_HOME:-$HOME/.cache}/kirkshell/login-picture.png"
     echo
     step "Kirkshell is removed."
     info "Kept: your settings ($CONFIG_HOME/kirkshell), the Kirkus theme files, the Conflux icons and the packages."

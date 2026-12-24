@@ -45,13 +45,14 @@ hl.config({
         active_opacity = 1.0,
         inactive_opacity = 1.0,
         dim_modal = true,
+        -- (fainter in light mode, where the wallpaper is light too)
         shadow = {
             enabled = true,
             range = 26,
             render_power = 3,
             offset = { 0, 8 },
-            color = "rgba(00000070)",
-            color_inactive = "rgba(00000038)",
+            color = c.dark and "rgba(00000070)" or "rgba(00000038)",
+            color_inactive = c.dark and "rgba(00000038)" or "rgba(0000001c)",
         },
         blur = {
             enabled = blur,

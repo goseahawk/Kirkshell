@@ -114,10 +114,10 @@ instead.
   bird, its head in your accent color), virtual desktops (once you add more
   than one), your pinned and open apps with window previews, the tray (your
   apps' icons, older apps' too, what is playing, the keyboard layout and the
-  clipboard), quick settings and the clock. Drag the apps on the panel to
+  clipboard), Quick Settings and the clock. Drag the apps on the panel to
   change their order, and drag an app from the launcher to the panel to pin
   it.
-- Quick settings: click the button with the network, sound and battery icons
+- Quick Settings: click the button with the network, sound and battery icons
   to turn Wi-Fi, Bluetooth, Do Not Disturb and dark mode on or off, set the
   volume and the brightness, see which screens are on, lock the screen or
   shut down. The arrows open the full lists of networks, Bluetooth devices
@@ -126,7 +126,7 @@ instead.
 - A launcher that starts with search: type to find apps, Kirkshell Settings
   pages, files and folders, to do sums, or to open a web address. Under the
   search box are your favorite apps, and the files you opened last or your
-  folders. **All apps** lists every app, by category.
+  folders. **All Apps** lists every app, by category.
 - Click the clock for the calendar and your notifications. A dot next to the
   time says there are new ones.
 - Windows float, with title bars to minimize, maximize and
@@ -204,8 +204,9 @@ instead.
   [Colors in apps](#colors-in-apps)).
 - Your keyboard layouts, colors, fonts, icons, pointer, mouse and touchpad
   settings and default apps stay as you had them, and so does your
-  wallpaper until you choose another. Kirkus's touchpad settings carry over
-  too (physical clicks ignored, tap to click).
+  wallpaper until you choose another. If you never chose one, it is Kirkus's:
+  dark in dark mode, light in light mode. Kirkus's touchpad settings carry
+  over too (physical clicks ignored, tap to click).
 
 Kirkshell starts out dark, with a purple accent color. If your colors are
 still KDE's default Breeze, the installer switches KDE apps to the Kirkus
@@ -469,7 +470,7 @@ You can also change them there; changes apply straight away:
 | `accentBorder` | `true` outlines the window you are using in the accent color instead of a faint line (`false`). Run `kirkshell reload` after changing it |
 | `clockFormat` | `""` follows your language, or `"24h"` or `"12h"` |
 | `showDate`, `showSeconds` | What the clock shows |
-| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the default |
+| `wallpaper` | A picture file, for example `"/home/you/Pictures/beach.jpg"`. Empty: the one you chose in Plasma, or else Kirkus's, which is light in light mode |
 | `pinned`, `favorites` | Apps pinned to the panel and in the launcher's Favorites, for example `"org.kde.kate.desktop"` |
 | `hiddenTrayItems` | Tray icons to keep in the hidden icons, by name |
 | `doNotDisturb` | `true`: only urgent notifications pop up; the rest go straight to the list |
@@ -521,7 +522,7 @@ closed. Make it again the same way and copy your changes over.
 ## If something goes wrong
 
 - The panel is gone: run `kirkshell restart`.
-- The launcher or quick settings open slowly, or moving windows isn't
+- The launcher or Quick Settings open slowly, or moving windows isn't
   smooth: turn on **Reduce transparency** in Kirkshell Settings >
   **Appearance**. The blur behind them is the part of the look that an older
   computer's graphics have the most work with.
@@ -539,6 +540,9 @@ closed. Make it again the same way and copy your changes over.
 - The icons aren't Conflux, or folders aren't in your accent color: run
   `kirkshell update`, or pick **Conflux** in Kirkshell Settings >
   **Appearance** > **Icons**. Both download the icons if that failed before.
+- **Qt6 Settings** or **Manage Printing** isn't in the launcher: Kirkshell
+  Settings does what they do. If you still need one, run `qt6ct` in Konsole,
+  or open `http://localhost:631` in your browser.
 - An open app keeps its old colors, or its folders keep theirs, after you
   picked others: close the app and open it again.
 - Chrome's window buttons or colors don't match the rest: in Chrome, choose
@@ -661,7 +665,8 @@ finish, the network coming up late, a failed build tried again), the Settings
 page while they are being set up, all of Kirkshell in the real Hyprland on a
 pretend graphics card (title bars, the minimize buttons of Chromium 159,
 Firefox 161 and the GNOME calculator and their icons on the panel, a window
-too big for the screen, Konsole, Dolphin, Kate, Chromium, Firefox, the GNOME
+too big for the screen and one almost as tall as it, Konsole, Dolphin, Kate,
+Chromium, Firefox, the GNOME
 calculator and small GTK 3 and GTK 4 test apps closed and opened again at
 their size and maximized, their own maximize buttons, dragging a maximized
 window away, full screen, tiling, KDE's file window, and an update while apps
@@ -690,7 +695,9 @@ changed while the apps were open, with that part of Plasma and without it),
 the line icons (each one compared with Lucide's own picture of it, and looked
 at on the panel, in every pop-up, menu and settings page and on the lock,
 login and log out screens, in light and dark mode, on a normal and a sharp
-screen, with a low battery too),
+screen, with a low battery too), Kirkus's wallpaper in light and dark mode
+(switched with the desktop in view, on one and two screens and on a sharp one)
+and the names of files on it, on a bright photo and on a dark one,
 KDE's own look for GTK apps back once Kirkshell's is taken away, a first
 session without Plasma (with the installer's colors and with none set), the
 purple accent color set by the installer and by an update (and one picked by
@@ -709,8 +716,8 @@ it gets your wallpaper, picture, colors and clock from a real Hyprland
 session, its preview, and turning it on (by the installer and by an update),
 off and removing it, the accounts read from and changed through
 AccountsService (a name and a picture), print jobs and test pages with CUPS
-2.4 and a pretend printer on the network, and the panel, launcher, quick
-settings, the other pop-ups, notifications, lock screen and log out screen in
+2.4 and a pretend printer on the network, and the panel, launcher, Quick
+Settings, the other pop-ups, notifications, lock screen and log out screen in
 light and dark mode and with Reduce transparency, how well every word on them
 and in Kirkshell Settings can be read (a contrast of at least 4.5 to 1, with
 five accent colors, worked out for a white or a black window behind the
@@ -727,7 +734,8 @@ keyboard on the USB devices of a pretend MacBook Air.
 Not yet checked on a real computer: the Conflux icons and the colors and
 window buttons of GTK and GNOME-style apps with all the apps you may have, how
 those look in Plasma after using Kirkshell, how sharp the line icons are on
-your screens, the blur behind the panel, pop-ups
+your screens, how the light wallpaper looks on them, the blur behind the
+panel, pop-ups
 and the log out screen (darker than what is behind it in dark mode, to keep
 words easy to read), and how fast they open on a 2015 MacBook Air, windows'
 rounded corners, shadows and outline, title bars on windows and which apps get
@@ -791,7 +799,8 @@ are its own, in the same style.
 Kirkshell also uses:
 
 - [Kirkus](https://github.com/goseahawk/kirkus): the style, the colors, the
-  wallpaper and the bird.
+  wallpaper and the bird. For light mode, Kirkshell makes a copy of the
+  wallpaper in lighter colors on your computer.
 - [Breeze](https://invent.kde.org/frameworks/breeze-icons), by KDE, under the
   GNU LGPL: the line icons in apps, and the icons that Conflux doesn't have.
 - [Google Sans](https://fonts.google.com/specimen/Google+Sans) and

@@ -144,7 +144,7 @@ Item {
     function labelFor(key) {
         const m = monitorsByKey[key];
         if (!m) return key;
-        if (Displays.isInternal(m.name)) return "Built-in Screen";
+        if (Displays.isInternal(m.name)) return "Built-in screen";
         return m.model !== "" ? m.model : m.name;
     }
 

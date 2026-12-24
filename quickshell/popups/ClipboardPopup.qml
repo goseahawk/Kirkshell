@@ -43,7 +43,7 @@ PanelPopup {
 
             TextButton {
                 visible: Clipboard.entries.length > 0
-                text: "Clear all"
+                text: "Clear All"
                 onClicked: Clipboard.clear()
             }
         }

@@ -16,6 +16,8 @@ Item {
     id: root
 
     required property var screen
+    // Whether the picture behind it is a bright one
+    property bool bright: false
     readonly property bool showIcons: Settings.desktopIcons && DesktopFiles.screen === screen
     readonly property bool singleClick: Theme.value("KDE", "SingleClick", "false") === "true"
 

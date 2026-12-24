@@ -162,7 +162,7 @@ SettingsPage {
                             }
                         }
                         KButton {
-                            text: dev.asking ? "Forget it?" : "Forget"
+                            text: dev.asking ? "Forget It?" : "Forget"
                             primary: dev.asking
                             onClicked: {
                                 if (!dev.asking) {

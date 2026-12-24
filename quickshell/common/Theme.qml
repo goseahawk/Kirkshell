@@ -77,7 +77,7 @@ Singleton {
     // Thin outlines round cards, pop-ups and the panel
     readonly property color edge: alpha(text, dark ? 0.08 : 0.12)
 
-    // The accent color for words (links, "Clear all")
+    // The accent color for words (links, "Clear All")
     readonly property color accentWords: readable(accent)
     // The accent color behind words and icons (they are in accentText):
     // deeper, or lighter behind dark words, only as far as it takes to read

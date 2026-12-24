@@ -331,7 +331,7 @@ Rectangle {
             }
             AccountPill {
                 visible: others.more && !root.asking
-                text: "Another account"
+                text: "Another Account"
                 onAct: root.pick(-1)
             }
         }

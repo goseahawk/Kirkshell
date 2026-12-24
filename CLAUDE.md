@@ -66,6 +66,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   button (`panel/StatusButton.qml`), and its arrows open the full pop-ups,
   with a way back (`Ui.popupParent`). Notifications are in the clock's
   pop-up (`CalendarPopup.qml`).
+- `quickshell/services/Apps.qml`: the apps for the launcher, the lists of apps
+  in Settings and the panel. `replaced` names the ones the launcher and those
+  lists leave out, because Kirkshell Settings does what they do.
 - `quickshell/settings/`: a page is a `SettingsPage` of `Section`s holding a
   `Card` of rows (`SettingRow`, `SwitchRow`, `ChoiceRow`, `SliderRow`,
   `ValueRow`) or a `ListBox`. The pages' names, icons and search words (for
@@ -83,6 +86,15 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   installed. While a Hyprland from before the update runs, builds go to
   `~/.local/state/kirkshell/plugins/next/`, and `kirkshell-titlebars check`
   (in `bin/kirkshell-start`) moves them in before the new one starts.
+- `bin/kirkshell-wallpaper`, `quickshell/wallpaper/Wallpaper.qml`: the
+  wallpaper. The script finds the picture for the mode and the screen's size
+  (the one set in Kirkshell, else Plasma's, else Kirkus's). Kirkus's light
+  picture is dark gray too, and doesn't belong in this repo, so for light mode
+  the script makes a copy of the installed one in light colors (`GRAYS` and
+  `LIGHT`), in `~/.cache/kirkshell`. It prints a second file, the dark version,
+  for what is dark in light mode too: the lock, log out and login screens
+  (`Overview.darkWallpapers`). Names of files on the desktop are dark on a
+  bright picture, whatever the mode (`bright`).
 - `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
   `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
   send the shell how far the fingers have gone (and Meta+W a toggle), with
@@ -149,6 +161,10 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   its drawings, at the end of `lineicons.js`.
 - US spelling ("color"). Plain wording in the UI and README: steps the user
   takes, not internals.
+- Capitals: one on each word (but small ones) on buttons, in menus, in pop-ups'
+  titles and in names (pages, the panel's buttons, modes such as Do Not
+  Disturb). Everything else reads like a sentence: names of settings, headings,
+  choices, notes, messages. `tests/words-test.sh` looks.
 - Colors come from `Theme` (only what sits on the wallpaper, such as the lock
   screen and the desktop icons' names, has its own). Text needs a contrast of
   4.5 to 1, also in a lit row on a pop-up with a white window behind it. So
@@ -182,6 +198,8 @@ bash tests/icons-test.sh
 bash tests/lineicons-test.sh
 bash tests/gtk-test.sh
 bash tests/login-screen-test.sh
+bash tests/words-test.sh
+bash tests/wallpaper-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
@@ -319,7 +337,9 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   shadow (`configureAgain`).
 - A new window taller than the free part of the screen gets its top above the
   screen from Hyprland (Chrome's first window is 20 px less than the whole
-  screen), so `windows.lua` makes it fit as it opens.
+  screen), so `windows.lua` makes it fit as it opens. Hyprland also puts a
+  window in the middle without counting its title bar, so one almost as tall
+  as the screen is moved down.
 - Quickshell keeps the last active window as `activated` when none is
   (Hyprland's `activewindowv2` with nothing in it): use `Tasks.isActive()`.
 - Without the plugin, Hyprland drops an X11 app's request to stop being
@@ -411,6 +431,9 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   meanwhile: `Theme.redrawIcons` is only for when the icons really change.
 - git asks for a password for a GitHub repository that is gone: anything that
   downloads sets `GIT_TERMINAL_PROMPT=0` and `GIT_ASKPASS=true`.
+- An `Image`'s `sourceSize` counts the picture's own pixels, not the screen's
+  scale: multiply it by `devicePixelRatio`, or photos are blurry on a sharp
+  screen.
 - MultiEffect colorizes before it changes the brightness, so it can't paint
   a picture in a color: use the picture as a mask instead
   (`maskThresholdMin: 0.5`, `maskSpreadAtMin: 1` for soft edges).

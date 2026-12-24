@@ -168,7 +168,7 @@ PanelPopup {
             }
             TextButton {
                 visible: Notifs.count > 0
-                text: "Clear all"
+                text: "Clear All"
                 onClicked: Notifs.clearAll()
             }
         }

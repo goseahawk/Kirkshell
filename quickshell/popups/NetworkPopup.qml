@@ -69,7 +69,7 @@ PanelPopup {
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    KText { text: "Wired Connection"; Layout.fillWidth: true }
+                    KText { text: "Wired connection"; Layout.fillWidth: true }
                     KText {
                         text: {
                             const w = Net.wired;
