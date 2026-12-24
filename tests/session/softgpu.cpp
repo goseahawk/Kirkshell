@@ -3,6 +3,10 @@
 //  - Aquamarine (Hyprland's screens and buffers): only its "headless" backend,
 //    with buffers that are OpenGL textures instead of memory of a card
 //  - EGL: Mesa's software device answers for the card
+//  - It says it can share pictures with apps, and has a number, as every real
+//    card does: the shell only copies windows' pictures (for the overview, the
+//    previews over the panel and the minimize animation) if Hyprland offers
+//    that. It has no card to share with, so it gets them through memory.
 // SCREENS: names of the screens to make ("DP-1" if not set)
 // SOFTGPU_DEBUG: say what is asked for
 #include <algorithm>
@@ -31,6 +35,7 @@
 #include <dlfcn.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 #include <hyprutils/memory/SharedPtr.hpp>
 #include <hyprutils/memory/WeakPtr.hpp>
@@ -61,6 +66,7 @@ static T next(const char* name) {
 
 // The card's device file -------------------------------------------------------
 
+static const dev_t g_number           = makedev(226, 0);
 static char      g_node[]             = "/dev/dri/pretend";
 static char*     g_nodes[DRM_NODE_MAX] = {g_node};
 static drmDevice g_device;
@@ -72,6 +78,22 @@ extern "C" int drmGetDevice(int fd, drmDevicePtr* device) {
     g_device.nodes           = g_nodes;
     g_device.available_nodes = 1 << DRM_NODE_PRIMARY;
     *device                  = &g_device;
+    return 0;
+}
+
+extern "C" int drmGetDeviceFromDevId(dev_t number, uint32_t flags, drmDevicePtr* device) {
+    if (number == g_number)
+        return drmGetDevice(-1, device);
+    return next<int (*)(dev_t, uint32_t, drmDevicePtr*)>("drmGetDeviceFromDevId")(number, flags, device);
+}
+
+// (Hyprland looks up the card's number in its file, and there is none)
+extern "C" int fstat(int fd, struct stat* st) noexcept {
+    if (fd >= 0)
+        return next<int (*)(int, struct stat*)>("fstat")(fd, st);
+    *st         = {};
+    st->st_mode = S_IFCHR;
+    st->st_rdev = g_number;
     return 0;
 }
 
@@ -193,6 +215,14 @@ bool Aquamarine::CBackend::start() {
 static PFNEGLQUERYDEVICESTRINGEXTPROC g_queryDeviceString;
 static PFNEGLCREATEIMAGEKHRPROC       g_createImage;
 static PFNEGLDESTROYIMAGEKHRPROC      g_destroyImage;
+
+extern "C" const char* eglQueryString(EGLDisplay display, EGLint name) {
+    const char* is = next<const char* (*)(EGLDisplay, EGLint)>("eglQueryString")(display, name);
+    if (!is || name != EGL_EXTENSIONS || display == EGL_NO_DISPLAY)
+        return is;
+    static auto& all = *new std::map<EGLDisplay, std::string>;
+    return (all[display] = std::string(is) + " EGL_EXT_image_dma_buf_import").c_str();
+}
 
 static const char* softQueryDeviceString(EGLDeviceEXT device, EGLint name) {
     if (name == EGL_DRM_DEVICE_FILE_EXT)

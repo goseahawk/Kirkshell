@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs.common
 import qs.services
 
@@ -155,13 +156,20 @@ PopupWindow {
                         width: parent.width - 16
                         height: parent.height - header.height - 18
 
-                        ScreencopyView {
-                            id: view
+                        ClippingRectangle {
                             anchors.centerIn: parent
-                            captureSource: root.visible ? thumb.modelData.wayland : null
-                            live: true
-                            constraintSize: Qt.size(shot.width, shot.height)
-                            visible: hasContent
+                            width: view.width
+                            height: view.height
+                            radius: 6
+                            color: "transparent"
+                            visible: view.hasContent
+
+                            ScreencopyView {
+                                id: view
+                                captureSource: root.visible ? thumb.modelData.wayland : null
+                                live: true
+                                constraintSize: Qt.size(shot.width, shot.height)
+                            }
                         }
 
                         KIcon {

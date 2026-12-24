@@ -13,8 +13,8 @@
 #   SIZE=2880x1800 SCALE=2   the screen (1440x900 and 1, unless set)
 #   SCREENS="DP-1 DP-2"      its name, or more of them (DP-1)
 #   LIKE=FOLDER              a home folder where Kirkshell is installed, to look
-#                            the same: its settings are copied, its icons and
-#                            fonts used (none: apps look plain, icons are missing)
+#                            the same: with its settings, colors, icons and
+#                            fonts (none: apps look plain, icons are missing)
 #   PLUGINS=FOLDER           the title bars, made by "kirkshell titlebars build"
 #                            (~/.local/state/kirkshell/plugins)
 #   OUT=FOLDER               for the pictures and logs (/tmp/kirkshell-session)
@@ -64,8 +64,13 @@ if [ -z "${KIRKSHELL_TEST_HOME:-}" ]; then
         for name in kdeglobals konsolerc katerc qt6ct gtk-3.0 gtk-4.0 kirkshell; do
             [ ! -e "$LIKE/.config/$name" ] || cp -aT "$LIKE/.config/$name" "$HOME/.config/$name"
         done
-        for name in color-schemes fonts icons konsole org.kde.syntax-highlighting wallpapers; do
-            [ ! -e "$LIKE/.local/share/$name" ] || ln -s "$LIKE/.local/share/$name" "$HOME/.local/share/$name"
+        # (copies of what the shell writes to as the colors change)
+        mkdir "$HOME/.local/share/icons"
+        for file in "$LIKE"/.local/share/{color-schemes,konsole,org.kde.syntax-highlighting,icons/Conflux-Kirkshell*}; do
+            [ ! -e "$file" ] || cp -aT "$file" "$HOME${file#"$LIKE"}"
+        done
+        for file in "$LIKE"/.local/share/{fonts,wallpapers,icons/*}; do
+            [ ! -e "$file" ] || [ -e "$HOME${file#"$LIKE"}" ] || ln -s "$file" "$HOME${file#"$LIKE"}"
         done
     fi
     printf '\nhl.monitor({ output = "", mode = "%s@60", position = "auto", scale = %s })\n' \
@@ -78,6 +83,8 @@ if [ -z "${KIRKSHELL_TEST_HOME:-}" ]; then
     # no card, no seat, no systemd, and apps that draw without a card
     export HYPRLAND_NO_CRASHREPORTER=1 HYPRLAND_NO_RT=1 HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1
     export LIBSEAT_BACKEND=noop LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo QT_FORCE_STDERR_LOGGING=1
+    # (the pretend card only shares pictures the plain way)
+    export HYPRLAND_EGL_NO_MODIFIERS=1
 
     # (a message bus of its own, so that what it starts has that home folder too)
     exec 3>&1 4>&2

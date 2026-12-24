@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import Quickshell.Hyprland
 import qs.common
 import qs.services
@@ -243,12 +244,15 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: Theme.shortAnim } }
             }
 
-            // The window's picture, at its own size, made smaller
-            Item {
+            // The window's picture, at its own size, made smaller (with the
+            // round corners windows have: see hypr/kirkshell/look.lua)
+            ClippingRectangle {
                 x: win.wx
                 y: win.wy
                 width: win.modelData.w
                 height: win.modelData.h
+                radius: 12
+                color: "transparent"
                 scale: win.s
                 transformOrigin: Item.TopLeft
                 visible: Overview.ready
