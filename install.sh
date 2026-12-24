@@ -252,6 +252,8 @@ configure() {
         systemctl --user try-restart kirkshell-shell.service kirkshell-idle.service 2>/dev/null
         # title bars made ready again by themselves when Hyprland is updated
         systemctl --user start kirkshell-titlebars.path kirkshell-titlebars.timer 2>/dev/null
+        # colors and window buttons for GTK and GNOME-style apps
+        systemctl --user start kirkshell-gtk.service 2>/dev/null
         # older apps' tray icons: Kirkshell's own way now, not Plasma's
         systemctl --user stop plasma-xembedsniproxy.service 2>/dev/null
         systemctl --user restart kirkshell-xembed-tray.service 2>/dev/null
@@ -691,6 +693,11 @@ uninstall() {
             sudo rmdir /usr/local/lib/kirkshell 2>/dev/null
         fi
     fi
+    # the look of GTK and GNOME-style apps, and Kate's
+    if [ -x "$DEST/bin/kirkshell-gtk" ]; then "$DEST/bin/kirkshell-gtk" off; fi
+    rm -f "$CONFIG_HOME/gtk-3.0/kirkshell.css" "$CONFIG_HOME/gtk-4.0/kirkshell.css" \
+        "$DATA_HOME/org.kde.syntax-highlighting/themes/kirkshell-light.theme" \
+        "$DATA_HOME/org.kde.syntax-highlighting/themes/kirkshell-dark.theme"
     if [ -f "$DEST/quickshell/shell.qml" ]; then rm -rf "$DEST"; fi
     rm -f "$STATE/theme-installed" "$STATE/no-theme" "$STATE/accent-set" "$STATE/icons-set" "$STATE/kdeglobals"
     # the window title bars, what they were built from, and the tray part

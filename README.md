@@ -138,7 +138,7 @@ instead.
   GNOME's apps, get no second one, with nothing to set up, and their own
   minimize and maximize buttons work. An app with a setting for a system
   title bar (in Chrome: **Use system title bar and borders**) gets Kirkshell's
-  when you turn it on. In many apps, Chrome among them,
+  when you turn it on. In some apps, Chrome among them,
   the maximize button always looks like the one that restores the size
   (Hyprland only draws their windows right that way), but it works both
   ways, every time. A window that opens as big as the screen opens
@@ -181,7 +181,11 @@ instead.
   color: on buttons, in lists, on pop-ups over a bright window, and under the
   desktop icons on a bright wallpaper. Where the accent color is behind white
   words, it is a little deeper.
-- KDE and other Qt apps use your colors, icons and fonts.
+- Your colors, icons and fonts in your apps too: KDE and other Qt apps, GTK
+  apps and GNOME-style ones. GTK and GNOME-style apps also get round
+  minimize, maximize and close buttons like those on Kirkshell's title bars,
+  and the code in Kate and KWrite gets colors to match (see
+  [Colors in apps](#colors-in-apps)).
 - Your keyboard layouts, colors, fonts, icons, pointer, mouse and touchpad
   settings and default apps stay as you had them, and so does your
   wallpaper until you choose another. Kirkus's touchpad settings carry over
@@ -280,9 +284,9 @@ Open **Kirkshell Settings** from the launcher or the panel. Its pages:
 - **Notifications**: do not disturb, how long pop-ups stay, which corner they
   go in, and which apps pop up.
 - **Appearance**: light or dark mode and the accent color (dark and purple to
-  start with), fonts, icons and the mouse pointer. Apps use them too. Next to
-  Conflux, whose folders are in the accent color, **Icons** lists the other
-  icon themes on your computer.
+  start with), fonts, icons and the mouse pointer. Apps use them too, see
+  below. Next to Conflux, whose folders are in the accent color, **Icons**
+  lists the other icon themes on your computer.
   **Reduce transparency** makes the panel and pop-ups solid, with no blur
   behind them: easier to read, and easier on an older computer.
 - **Touchpad** and **Mouse**: tap to click, tap and drag, how to right-click,
@@ -368,6 +372,30 @@ monitor, closing the lid puts the computer to sleep, as before. Log out with
 the lid closed and the computer stays awake until the login screen is on the
 monitor. When it is asleep, a key press on a USB keyboard wakes it, lid closed
 or not.
+
+### Colors in apps
+
+What you choose on the Appearance page is for your apps too:
+
+- **KDE's apps** (Dolphin, Konsole, Kate) and others made with Qt take all of
+  it. So does the code in Kate and KWrite, unless you picked a theme for it
+  there. To have Kirkshell's colors again: **Settings** > **Configure
+  Kate…** > **Color Themes**, and choose **Follow System Color Scheme**.
+- **GTK apps and GNOME-style apps** take all of it, and have round minimize,
+  maximize and close buttons like those on Kirkshell's title bars. A
+  GNOME-style app that is open goes from light to dark and back straight
+  away, but takes a new accent color once you open it again.
+- **Chrome and Chromium** have colors and buttons of their own until you
+  choose Kirkshell's: in the browser, **Settings** > **Appearance** >
+  **Theme** > **Use GTK**.
+- **Firefox** follows light and dark mode, in its own grays. With the Conflux
+  icons, its window buttons have the same signs as Kirkshell's title bars.
+- **Apps from Flathub** (Flatpak) only follow light and dark mode.
+
+Your own styles for GTK apps go in `gtk.css` in `~/.config/gtk-3.0` and
+`~/.config/gtk-4.0`. Kirkshell keeps its own in `kirkshell.css` next to it,
+and adds a line for that at the top of `gtk.css` while you are logged in. It
+takes the line out when you log out, so that Plasma keeps its own look.
 
 ## Desktop icons
 
@@ -485,8 +513,15 @@ closed. Make it again the same way and copy your changes over.
 - The icons aren't Conflux, or folders aren't in your accent color: run
   `kirkshell update`, or pick **Conflux** in Kirkshell Settings >
   **Appearance** > **Icons**. Both download the icons if that failed before.
-- Folders in an open app keep their old color after you picked another accent
-  color: close the app and open it again.
+- An open app keeps its old colors, or its folders keep theirs, after you
+  picked others: close the app and open it again.
+- Chrome's window buttons or colors don't match the rest: in Chrome, choose
+  **Settings** > **Appearance** > **Theme** > **Use GTK**.
+- The code in Kate or KWrite isn't in colors to match: choose **Follow System
+  Color Scheme** in **Settings** > **Configure Kate…** > **Color Themes**.
+- A GTK or GNOME-style app has gray colors or other window buttons: run
+  `kirkshell restart`, then open the app again. (An app from Flathub only
+  follows light and dark mode.)
 - An icon looks wrong, or you like others better: pick other icons in the
   same place, such as KDE's Breeze. Please report icons that look wrong here,
   not to Conflux's author: Kirkshell changes a few things about them (see
@@ -599,41 +634,47 @@ after a download that stopped halfway, with no connection, and with a server
 that doesn't answer; icons picked by hand kept; how KDE's, other Qt, GTK 3
 and GTK 4 apps find every icon in Conflux and Breeze, at each size; folders in
 a new accent color on the desktop, on the panel and in Dolphin, with the part
-of Plasma that sets the look of Qt apps and without it), a first session
-without Plasma (with the installer's colors and with none set), the purple
-accent color set by the installer and by an update (and one picked by hand
-kept), Google Sans downloaded and set as the font by the installer (and a font
-picked by hand kept), DM Sans downloaded for the lock screen's clock (and the
-installer going on without it), the helper for changes to the whole computer
-on a pretend system (languages, automatic login, setting up printing,
-passwords and new accounts) and for real in the test system (adding
-languages), the password prompt each of its changes asks for, the accounts
-read from and changed through
-AccountsService (a name and a picture), print jobs and test pages with CUPS
-2.4 and a pretend printer on the network, and the panel, launcher, quick
-settings, the other pop-ups, notifications, lock screen and log out screen in
-light and dark mode and with Reduce transparency, how well every word on them
-and in Kirkshell Settings can be read (a contrast of at least 4.5 to 1, with
-five accent colors, worked out for a white or a black window behind the
-pop-ups, and on a very bright wallpaper), desktop icons, drag and drop, the
-password prompt (with a pretend request), older apps' tray icons and
-Kirkshell Settings in a test session with pretend screens, touchpads, mice,
-keyboards, networks, Bluetooth devices, speakers, tray icons and a pretend
-music player (startup apps turned off and removed for real there; that session
-can't blur what is behind the panel and pop-ups),
-the window overview in that session (opening and closing, following a pretend
+of Plasma that sets the look of Qt apps and without it), the colors and window
+buttons of GTK and GNOME-style apps (GTK 3's and GTK 4's demos, a test app
+with every GNOME-style control, the GNOME calculator and Chromium with **Use
+GTK**), the signs on Firefox's window buttons, and the colors of Konsole and
+of the code in Kate (all of these in light and dark mode, with several accent
+colors, also changed while the apps were open, with that part of Plasma and
+without it), KDE's own look for GTK apps back once Kirkshell's is taken away,
+a first session without Plasma (with the installer's colors and with none
+set), the purple accent color set by the installer and by an update (and one
+picked by hand kept), Google Sans downloaded and set as the font by the
+installer (and a font picked by hand kept), DM Sans downloaded for the lock
+screen's clock (and the installer going on without it), the helper for changes
+to the whole computer on a pretend system (languages, automatic login, setting
+up printing, passwords and new accounts) and for real in the test system
+(adding languages), the password prompt each of its changes asks for, the
+accounts read from and changed through AccountsService (a name and a picture),
+print jobs and test pages with CUPS 2.4 and a pretend printer on the network,
+and the panel, launcher, quick settings, the other pop-ups, notifications,
+lock screen and log out screen in light and dark mode and with Reduce
+transparency, how well every word on them and in Kirkshell Settings can be
+read (a contrast of at least 4.5 to 1, with five accent colors, worked out for
+a white or a black window behind the pop-ups, and on a very bright wallpaper),
+desktop icons, drag and drop, the password prompt (with a pretend request),
+older apps' tray icons and Kirkshell Settings in a test session with pretend
+screens, touchpads, mice, keyboards, networks, Bluetooth devices, speakers,
+tray icons and a pretend music player (startup apps turned off and removed for
+real there; that session can't blur what is behind the panel and pop-ups), the
+window overview in that session (opening and closing, following a pretend
 swipe, a quick flick, the pointer, clicks; pretend windows, so no pictures of
 them), and waking up with a USB keyboard on the USB devices of a pretend
 MacBook Air.
 
-Not yet checked on a real computer: the Conflux icons with all the apps you
-may have, the blur behind the panel, pop-ups and the log out screen (darker
-than what is behind it in dark mode, to keep words easy to read), and how fast
-they open on a 2015 MacBook Air, windows' rounded corners, shadows and
-outline, title bars on windows and which apps get one,
-the title bars made again by themselves after a real Hyprland update, apps
-minimizing and maximizing themselves, the border round Chrome and other apps
-that draw their own buttons, an update loading the new part for apps' own
+Not yet checked on a real computer: the Conflux icons and the colors and
+window buttons of GTK and GNOME-style apps with all the apps you may have, how
+those look in Plasma after using Kirkshell, the blur behind the panel, pop-ups
+and the log out screen (darker than what is behind it in dark mode, to keep
+words easy to read), and how fast they open on a 2015 MacBook Air, windows'
+rounded corners, shadows and outline, title bars on windows and which apps get
+one, the title bars made again by themselves after a real Hyprland update,
+apps minimizing and maximizing themselves, the border round Chrome and other
+apps that draw their own buttons, an update loading the new part for apps' own
 title bars and buttons without logging out, clicking a window behind a
 maximized one, the minimize animation, older apps' tray icons, the window
 overview with a real touchpad and the pictures of real windows, how smooth it
@@ -669,7 +710,8 @@ author has no part in:
   them right.
 - Conflux doesn't support KDE apps yet. In Kirkshell's copy, KDE's Breeze
   icons are there for everything Conflux has no icon for, and for buttons,
-  menus and star ratings.
+  menus and star ratings. The signs for minimizing, maximizing and restoring
+  windows are Kirkshell's own.
 - Some apps' icons are there under more names.
 
 Kirkshell also uses:

@@ -77,9 +77,21 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   (`Conflux-Kirkshell-Dark-9b6ef3`) with folders in that color and Breeze's
   icons for the rest. `IconTheme.qml` switches to the right one when the
   colors change. The installer uses Conflux once in place of Breeze's and
-  Kirkus's icons (`icons` in `install.sh`). If what the script makes changes,
-  raise `RECIPE`; a line icon the shell uses that Conflux has as a picture
-  goes in `OWN`.
+  Kirkus's icons (`icons` in `install.sh`). If what the script does to Conflux
+  changes, raise `RECIPE` (it is downloaded again); if only the icon themes
+  made from it do, `THEMES`. A line icon the shell uses that Conflux has as a
+  picture goes in `OWN`; `SIGNS` are the window buttons' signs, for Firefox
+  (it takes them from the icon theme) and menus.
+- `quickshell/services/AppStyles.qml` and `appstyles.js`, `share/gtk/`,
+  `bin/kirkshell-gtk`, `systemd/kirkshell-gtk.service`: what apps don't get
+  from KDE's settings: colors for GNOME-style (libadwaita) apps, window
+  buttons like Kirkshell's for those and GTK apps, and a light and a dark
+  theme for the code in Kate. The shell writes them (`kirkshell.css` in
+  `~/.config/gtk-3.0` and `gtk-4.0`, `kirkshell-*.theme` for Kate) when the
+  colors change. `kirkshell-gtk on` (as the session starts, and after the
+  shell has written) has `gtk.css` import `kirkshell.css` and takes KDE's
+  window buttons away; `off`, as the session ends, takes the import out, so
+  Plasma keeps its own look.
 - `share/kirkshell-colors.qml`: puts a color scheme with an accent color into
   kdeglobals for the installer, with the code Kirkshell Settings uses
   (`quickshell/services/kconfig.js`). The default look is dark with a purple
@@ -141,9 +153,11 @@ bash tests/lid-test.sh
 bash tests/admin-test.sh
 bash tests/colors-test.sh
 bash tests/icons-test.sh
+bash tests/gtk-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/appstyles-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -305,7 +319,9 @@ bars, the minimize animation and the lid can only be checked on real hardware.
   `Size` (a folder of just that size first, then plain ones before
   `Type=Scalable`), and KDE looks first in folders with the screen's `Scale`.
   So each name should be in one place only: Breeze's folders are linked
-  without the names Conflux has.
+  without the names Conflux has. Of two folders for the same size, GTK 3
+  takes the last in the list and GTK 4 the first: the window buttons' signs,
+  which Breeze's folders have too, are in both places (`signs`, `z-signs`).
 - Apps look at their icons again only when the icon theme's name changes: one
   theme for each color. Without Plasma, KDE's apps have the name from qt6ct,
   3 seconds after `qt6ct.conf` changes, so they are told (`iconChanged`) after
@@ -332,6 +348,29 @@ bars, the minimize animation and the lid can only be checked on real hardware.
 - fontconfig compares whole seconds of a folder's time, so a font folder
   added right after a scan is never seen: `fc-cache -f` on the whole fonts
   folder.
+- KDE's helper for GTK apps (kded's gtkconfig) writes
+  `gtk-3.0/window_decorations.css` (Plasma's window buttons) as it starts and
+  with each new color scheme or accent color, and the buttons' order
+  (`gtk-decoration-layout`, gsettings' `button-layout`) as it starts. Open
+  GTK 3 apps watch that file, so an empty one takes the buttons away at once.
+  It also writes `gtk.css` anew, for its own import: `kirkshell-gtk` runs
+  before kded starts, and one at a time (two at once made a mess of
+  `gtk.css`).
+- Apps read `gtk.css` once, as they start. In it, libadwaita's colors by name
+  (`@define-color`) inside `@media (prefers-color-scheme: ...)` make an open
+  app follow light and dark. GTK's `shade()` turns a near-white that was
+  rounded to whole numbers pink (`exact` in `appstyles.js`). Flatpak apps
+  can't see these files.
+- Chromium's GTK theme shows only what is on the window button itself, not
+  the icon in it, and colors a picture (`-gtk-recolor`) only if its name ends
+  in `-symbolic.svg`.
+- Kate's **Follow System Color Scheme** takes the theme whose background and
+  selection are the color scheme's own, so Kirkshell's must have just those.
+- Konsole's first start (no `ConfigVersion` in `konsolerc`) writes an empty
+  `[UiSettings] ColorScheme=`, which beats the one in kdeglobals: without
+  Plasma's part it was white in dark mode (`konsoleFix` in `kconfig.js`).
+- Qt's JavaScript has no `matchAll`, and a QML test that throws never ends:
+  run it with a time limit.
 - Hyprland blurs what is behind a layer's own popups (the window previews
   over the panel) only with `blur_popups`.
 - Hyprland's blur keeps the brightness of what is behind it, for every layer

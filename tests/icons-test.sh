@@ -67,6 +67,7 @@ for theme in breeze breeze-dark; do
     svg "$b/actions/16/edit-copy.svg" "<path d=\"$theme copy\"/>"
     svg "$b/actions/16/dialog-scripts.svg" "<path d=\"$theme prompt\"/>"
     svg "$b/actions/22/checkmark.svg" "<path d=\"$theme check\"/>"
+    svg "$b/actions/16/window-minimize-symbolic.svg" "<path d=\"$theme arrow\"/>"
     svg "$b/devices/16/printer.svg" "<path d=\"$theme printer\"/>"
     svg "$b/devices/16/scanner.svg" "<path d=\"$theme scanner\"/>"
     svg "$b/places/22/folder.svg" "<path d=\"$theme folder\"/>"
@@ -176,6 +177,13 @@ check "buttons' line icons are Breeze's, for dark mode" "breeze-dark check" "$(s
 check "and light mode" "breeze check" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$icons/$light/actions/22/checkmark.svg")"
 check "a line icon under another name, in menus" "breeze-dark prompt" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$theme/actions/16/utilities-terminal.svg")"
 check "a line icon for the shell only" "breeze-dark printer" "$(sed -n 's/.*d="\([^"]*\)".*/\1/p' "$theme/actions/16/kirkshell-printer.svg")"
+check "window buttons have Kirkshell's signs, for dark and light mode" "#fcfcfc #232629" \
+    "$(grep -o '#[0-9a-f]\{6\}' "$theme/signs/16/window-minimize-symbolic.svg") $(grep -o '#[0-9a-f]\{6\}' "$icons/$light/signs/16/window-minimize-symbolic.svg")"
+check "in each size" "3 3 3" "$(for size in 16 22 24; do find "$theme/signs/$size" -name 'window-*-symbolic.svg' | wc -l; done | tr '\n' ' ' | sed 's/ $//')"
+sign() { cat "$theme/signs/22/window-$1.svg"; }
+check "the maximize button keeps its sign" "$(sign maximize-symbolic)" "$(sign restore-symbolic)"
+check "which menus have too" "$(sign maximize-symbolic)" "$(sign maximize)"
+check "and another one for going back" other "$([ "$(sign restore)" = "$(sign maximize)" ] || echo other)"
 check "Breeze's icons that Conflux doesn't have" "yes yes yes" "$(exists "$theme/z-breeze/devices/16/scanner.svg") $(exists "$theme/z-breeze/places/22/folder-new.svg") $(exists "$theme/z-breeze/actions/16/edit-copy.svg")"
 check "but none that it has" "no no no" "$(exists "$theme/z-breeze/devices/16/printer.svg") $(exists "$theme/z-breeze/places/22/folder.svg") $(exists "$theme/z-breeze/mimetypes/16/text-plain.svg")"
 check "the bird is still the start icon, for dark and light mode" "bird dark bird" \
@@ -189,6 +197,13 @@ listed=$(sed -nE 's/^(Scaled)?Directories=//p' "$index" | tr ',' '\n' | sort)
 check "a section for each folder in the lists" "$listed" "$(sed -n 's/^\[\(.*\)\]$/\1/p' "$index" | grep -v '^Icon Theme$' | sort)"
 check "none twice" "" "$(uniq -d <<<"$listed")"
 check "Breeze's are all in there" 6 "$(grep -c '^z-breeze/' <<<"$listed")"
+# (of the folders for just the size it wants, GTK 3 takes the last one, GTK 4
+# and KDE's apps take the first)
+of() { sed -n "s/^$1=//p" "$index" | tr ',' '\n' | grep "/$2\$" | sed -n "$3"; }
+check "the window signs come before Breeze's" "signs/16 signs/22 signs@2x/16" "$(of Directories 16 1p) $(of Directories 22 1p) $(of ScaledDirectories 16 1p)"
+check "and after them" "z-signs/16 z-signs/22 z-signs@3x/16" "$(of Directories 16 '$p') $(of Directories 22 '$p') $(of ScaledDirectories 16 '$p')"
+check "in folders for one size, as Breeze's are" "Fixed Fixed" \
+    "$(for name in signs/16 z-signs@3x/16; do sed -n "/^\[${name/\//\\/}\]/,/^\$/s/^Type=//p" "$index"; done | tr '\n' ' ' | sed 's/ $//')"
 check "it takes the rest from Breeze Dark" "Inherits=breeze-dark,hicolor" "$(grep '^Inherits=' "$index")"
 check "apps' lists of icon themes don't show it" "Hidden=true" "$(grep '^Hidden=' "$index")"
 check "it names Conflux's author" 1 "$(grep -c '^Comment=.*MoshiurRahmanAdib' "$index")"
@@ -198,6 +213,12 @@ check "the same colors again: nothing new is made" "$dark 1000000000" "$(run the
 svg "$tmp/system/breeze-dark/actions/16/brand-new.svg" ''
 touch -d @1100000000 "$tmp/system/breeze-dark/index.theme"
 check "Breeze was updated: it is made again" "$dark no" "$(run theme dark '#9b6ef3') $([ "$(stat -c %Y "$theme/index.theme")" = 1000000000 ] && echo yes || echo no)"
+
+# (from a version of Kirkshell that made other themes of the same Conflux)
+echo "$KIRKSHELL_CONFLUX_COMMIT 1 1100000000" >"$theme/.kirkshell"
+touch -d @1000000000 "$theme/index.theme"
+check "Kirkshell was updated: it is made again, with nothing to download" "$dark no" \
+    "$(KIRKSHELL_CONFLUX_REPO="file://$tmp/not there" run theme dark '#9b6ef3') $([ "$(stat -c %Y "$theme/index.theme")" = 1000000000 ] && echo yes || echo no)"
 
 for arguments in "dark purple" "dim 1,2,3" "dark 1,2,300" "dark" ""; do
     # shellcheck disable=SC2086

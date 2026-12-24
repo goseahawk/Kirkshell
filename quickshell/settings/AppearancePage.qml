@@ -165,7 +165,8 @@ SettingsPage {
 
         SettingRow {
             title: "Accent color"
-            note: "For selected items, focus, switches" + (IconTheme.used ? ", folders" : "") + " and the lock screen."
+            note: "For selected items, focus, switches" + (IconTheme.used ? ", folders" : "")
+                  + " and the lock screen. Some apps change only when they open again."
             below: true
 
             Flow {

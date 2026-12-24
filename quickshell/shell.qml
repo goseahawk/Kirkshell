@@ -50,10 +50,12 @@ ShellRoot {
         OverviewWindow {}
     }
 
-    // How Qt and KDE apps look when Plasma isn't installed; and the icons,
-    // with folders in the accent color
+    // How Qt and KDE apps look when Plasma isn't installed; GTK apps' colors
+    // and window buttons, and Kate's editor; and the icons, with folders in
+    // the accent color
     Component.onCompleted: {
         AppLook.start();
+        AppStyles.start();
         IconTheme.start();
     }
 
