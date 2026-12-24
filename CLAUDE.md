@@ -465,6 +465,8 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   Hyprland calls `HDMI-A-1`.
 - SDDM uses Qt's on-screen keyboard unless told otherwise (Arch's
   `default.conf` tells it), and that opens by itself, over half the screen.
+- Qt draws words from small pictures of the letters, so big ones (from about 60
+  pixels) get corners on their curves: `renderType: Text.CurveRendering`.
 - A font loaded from a file (`FontLoader`) has its other weights only through
   `font.variableAxes`. `Qt.formatTime` counts to 24 when the format has no AM
   or PM in it. A `layer` in something scaled keeps its own size: set

@@ -108,6 +108,8 @@ Item {
             // (the font's shapes for big sizes)
             font.variableAxes: ({ "opsz": 40, "wght": 300 })
             font.letterSpacing: -root.clockSize * 0.022
+            // (Qt draws letters this big with corners on their curves otherwise)
+            renderType: Text.CurveRendering
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
