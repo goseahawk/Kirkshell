@@ -11,6 +11,16 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
 
 ## Layout
 
+- `README.md` and `docs/`: the GitHub page. The README is a short front page:
+  pictures, what you get, installing, the main shortcuts, all of the credits
+  and the license. The rest is in `docs/`: `install.md` (what the installer
+  changes, updating, removing, without Plasma), `using.md` (everything there
+  is to use, every shortcut), `settings.md` (the pages of Kirkshell Settings,
+  the settings file), `help.md` (if something goes wrong) and `tested.md`
+  (what was tried, and what wasn't on a real computer).
+- `docs/pictures/`: taken with `tests/session/pictures.sh` in a test session,
+  with made-up files (`tests/session/scenery.sh` draws the landscapes). Take
+  them again when the look changes, with the same script, and look at them.
 - `install.sh`: the installer, run with `curl ... | bash`. It clones this repo
   to `~/.local/share/kirkshell`, installs official Arch packages, links every
   file in `systemd/` into `~/.config/systemd/user`, builds the title bar and
@@ -79,7 +89,7 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   and works out which apps draw their own title bar: it tags those windows
   `kirkshell-no-title-bar`, and one rule in `hypr/kirkshell/windows.lua` takes
   hyprbars' bar away. Change its version (at the end of `PLUGIN_INIT`, and in
-  the README) when what it does changes.
+  `docs/help.md`) when what it does changes.
 - `systemd/kirkshell-titlebars.{service,path,timer}`: when Hyprland is updated
   (the path unit watches `/usr/bin/Hyprland`), at session start and hourly,
   `bin/kirkshell-titlebars session` builds the title bars for the Hyprland
@@ -152,15 +162,19 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
 ## Rules
 
 - Every user-facing setting goes in Kirkshell Settings (`quickshell/settings/`),
-  stored in `~/.config/kirkshell/settings.json`, and is listed in the README.
+  stored in `~/.config/kirkshell/settings.json`, and is listed in
+  `docs/settings.md`.
 - Only official Arch packages. Things that must match the user's Hyprland
   (plugins, the tray bridge) are compiled on their machine with gcc.
-- Conflux's author is named wherever the icons are (README's Credits, the
-  Appearance and About pages, `KIRKSHELL.txt` next to the icons), and what
+- Conflux's author is named wherever the icons are (README's Credits, `docs/`,
+  the Appearance and About pages, `KIRKSHELL.txt` next to the icons), and what
   Kirkshell changes about them too. So is Lucide, and its license stays with
   its drawings, at the end of `lineicons.js`.
-- US spelling ("color"). Plain wording in the UI and README: steps the user
-  takes, not internals.
+- Kirkshell is under the MIT License (`LICENSE`). The Kirkus bird isn't, and
+  its artwork doesn't go in this repo (the pictures of the desktop show it).
+  What isn't Kirkshell's own is named under License in the README.
+- US spelling ("color"). Plain wording in the UI, the README and `docs/`:
+  steps the user takes, not internals.
 - Capitals: one on each word (but small ones) on buttons, in menus, in pop-ups'
   titles and in names (pages, the panel's buttons, modes such as Do Not
   Disturb). Everything else reads like a sentence: names of settings, headings,
@@ -174,9 +188,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   gets gray words instead of being faded.
   Look at every change in light and dark mode, with a pale accent color and
   with Reduce transparency too.
-- README: update it with each user-visible change, including "If something
-  goes wrong" and "Tested". Say plainly what has not been tried on a real
-  computer.
+- Update `docs/` with each user-visible change: `using.md` or `settings.md`,
+  and also `help.md` and `tested.md`. Say plainly what has not been tried on a
+  real computer. The README only changes with what a visitor sees first.
 - Commit messages: one short, plain subject line (e.g. "Run without Plasma").
 - Don't run `rm` with variables in product scripts; prefer `mv -f`.
 
@@ -200,6 +214,7 @@ bash tests/gtk-test.sh
 bash tests/login-screen-test.sh
 bash tests/words-test.sh
 bash tests/wallpaper-test.sh
+bash tests/docs-test.sh
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/overview-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/printers-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
@@ -224,9 +239,10 @@ NOSHELL=1 bash tests/session/run.sh tests/session/sizes.sh
 
 `tests/session/run.sh` says how to run a script of your own in such a session
 and take pictures. Look there first at what changes windows: it found faults
-that a pretend Hyprland can't show. What it can't show either: how smooth
-anything is, real screens and touchpads, the lid. The shell alone also runs
-under headless sway, with a pretend Hyprland IPC.
+that a pretend Hyprland can't show. The shell shows what is in windows there
+too (the overview, Alt+Tab, the previews over the panel). What it can't show
+either: how smooth anything is, real screens and touchpads, the lid. The shell
+alone also runs under headless sway, with a pretend Hyprland IPC.
 
 To look at the login screen, `bin/kirkshell-login-theme FOLDER`, then
 `sddm-greeter-qt6 --test-mode --theme FOLDER` (Esc closes it). That way nobody
@@ -370,8 +386,13 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   gesture, every later movement goes to it, whichever way. "up" and "down"
   can share a finger count with "horizontal", but not with "vertical".
 - A window picture (ScreencopyView of a toplevel) is the window's content
-  only: no title bar, border, shadow or rounded corners. It takes a frame or
-  two to arrive.
+  only: no title bar, border, shadow or rounded corners (so it goes in a
+  `ClippingRectangle`). It takes a frame or two to arrive, and Quickshell asks
+  for one only if Hyprland can share pictures with apps (linux-dmabuf), which
+  the pretend graphics card (`tests/session/softgpu.cpp`) says it can.
+- A `GridLayout` or `RowLayout` has no size before it is first drawn: a window
+  whose size comes from one opens too small for a moment. Work the size out
+  from what goes in it (`SwitcherWindow.qml`).
 - pkexec runs a program under the first polkit action whose `exec.path`
   matches it, and one without `exec.argv1` matches any command: every
   action for the helper names its command (`exec.argv1`), so "your own
@@ -483,6 +504,11 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   1. In dark mode it is 0.5 (`look.lua`), and `contrast.js` counts on that.
 - In the test session, Qt's software renderer draws no ClippingRectangle
   content (round pictures look empty); run it with `GL=1`.
+- In a test session with a home of its own, wait for the shell to write
+  `color_scheme_path=$HOME/...` to `qt6ct.conf` before opening apps (they keep
+  the colors they start with), and run `hyprctl reload` after changing the
+  colors in files (the title bars). KDE's apps make no thumbnails in a chroot
+  unless its folder is mounted (`mount --rbind` onto itself).
 - `wtype` plugs a keyboard in for each call. When a seat's only keyboard goes
   away, Qt's Wayland apps hear nothing from the next one, so keep one there
   meanwhile (`wtype -s 9000 -k F13 &`). Real computers always have another (the
