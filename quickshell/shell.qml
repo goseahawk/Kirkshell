@@ -67,9 +67,16 @@ ShellRoot {
     SwitcherWindow {}
     Lock {}
 
-    LazyLoader {
-        active: Ui.settingsOpen
-        SettingsWindow {}
+    // Kirkshell Settings: a quarter of the whole shell, so it is only loaded
+    // when it is opened (it still needs its import, or Quickshell doesn't
+    // find the files next to it)
+    LazyLoader { id: settings }
+    Connections {
+        target: Ui
+        function onSettingsOpenChanged() {
+            if (Ui.settingsOpen) settings.source = "settings/SettingsWindow.qml";
+            settings.active = Ui.settingsOpen;
+        }
     }
 
     // Keyboard shortcuts, bound in Kirkshell's Hyprland config
