@@ -90,6 +90,8 @@ In a test session, with a pretend Hyprland:
   and without it.
 - Color schemes put in place the same way as Plasma's own tool does it, and
   Dolphin's colors and icons in light and dark mode without Plasma.
+- Kirkus's own icons in place of Conflux, in light and dark mode: also on a
+  Kirkus computer, which comes with them.
 - The colors and window buttons of GTK and GNOME-style apps (GTK 3's and
   GTK 4's demos, a test app with every GNOME-style control, the GNOME
   calculator and Chromium with **Use GTK**), the signs on Firefox's window

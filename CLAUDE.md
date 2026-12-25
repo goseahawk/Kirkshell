@@ -211,6 +211,7 @@ bash tests/colors-test.sh
 bash tests/icons-test.sh
 bash tests/lineicons-test.sh
 bash tests/gtk-test.sh
+bash tests/applook-test.sh
 bash tests/login-screen-test.sh
 bash tests/words-test.sh
 bash tests/wallpaper-test.sh
