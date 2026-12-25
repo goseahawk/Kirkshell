@@ -82,7 +82,8 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
 - `quickshell/settings/`: a page is a `SettingsPage` of `Section`s holding a
   `Card` of rows (`SettingRow`, `SwitchRow`, `ChoiceRow`, `SliderRow`,
   `ValueRow`) or a `ListBox`. The pages' names, icons and search words (for
-  the launcher too) are in `Ui.settingsPages`.
+  the launcher too) are in `Ui.settingsPages`. A quarter of the shell's code, so
+  it is only loaded when it is opened (`shell.qml`).
 - `plugins/minimize/`: a Hyprland plugin, built on the user's machine by
   `bin/kirkshell-titlebars` for their Hyprland version. It passes on what
   apps ask for with their own buttons, tells them whether they are maximized,
@@ -104,7 +105,9 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `LIGHT`), in `~/.cache/kirkshell`. It prints a second file, the dark version,
   for what is dark in light mode too: the lock, log out and login screens
   (`Overview.darkWallpapers`). Names of files on the desktop are dark on a
-  bright picture, whatever the mode (`bright`).
+  bright picture, whatever the mode (`bright`). The desktop's window is only
+  drawn for a moment after `wake()`: whatever changes how it looks has to be in
+  its `look` list, or call `desktop.changed()`.
 - `hypr/kirkshell/overview.lua`, `quickshell/services/Overview.qml`,
   `quickshell/overview/`: the window overview. Hyprland's swipe callbacks
   send the shell how far the fingers have gone (and Meta+W a toggle), with
@@ -164,6 +167,11 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
 - Every user-facing setting goes in Kirkshell Settings (`quickshell/settings/`),
   stored in `~/.config/kirkshell/settings.json`, and is listed in
   `docs/settings.md`.
+- Efficiency is the name of the game, without giving up any of the look: draw
+  only what changes, ask Hyprland only for what Quickshell doesn't know, run
+  nothing on a clock that something can tell of, and start no program for what
+  can be read or done without one. Measure before and after
+  (`tests/session/work.sh`).
 - Only official Arch packages. Things that must match the user's Hyprland
   (plugins, the tray bridge) are compiled on their machine with gcc.
 - Conflux's author is named wherever the icons are (README's Credits, `docs/`,
@@ -202,6 +210,7 @@ From the repository folder:
 bash -n install.sh bin/*
 shellcheck -S warning install.sh bin/* share/kirkshell-session share/kirkshell-keyboard-wake share/kirkshell-admin
 lua tests/config-test.lua
+bash tests/start-test.sh
 bash tests/keyboard-wake-test.sh
 bash tests/idle-test.sh
 bash tests/titlebars-test.sh
@@ -244,6 +253,14 @@ that a pretend Hyprland can't show. The shell shows what is in windows there
 too (the overview, Alt+Tab, the previews over the panel). What it can't show
 either: how smooth anything is, real screens and touchpads, the lid. The shell
 alone also runs under headless sway, with a pretend Hyprland IPC.
+
+How much work the shell and Hyprland have, and how much of the screen they
+draw, at rest, switching windows, with pop-ups and with titles that change (run
+it before a change too, and compare):
+
+```bash
+bash tests/session/run.sh tests/session/work.sh
+```
 
 To look at the login screen, `bin/kirkshell-login-theme FOLDER`, then
 `sddm-greeter-qt6 --test-mode --theme FOLDER` (Esc closes it). That way nobody
@@ -357,6 +374,18 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   screen), so `windows.lua` makes it fit as it opens. Hyprland also puts a
   window in the middle without counting its title bar, so one almost as tall
   as the screen is moved down.
+- A bind with a function that sends the shell something (`hl.dsp.global`) is
+  run once more as the key is let go, so that the shell hears that too: the
+  mute key turned the sound on again. Such a function may do nothing else (a
+  second bind on the same key can, see Alt+Tab in `binds.lua`).
+- Hyprland looks up a key that is let go among the binds there were when it was
+  pressed: one in a submap that opened since is never called, unless it is
+  `submap_universal`. A shortcut used meanwhile also stops it, unless it is
+  `transparent`.
+- Quickshell follows windows opening, closing, their titles, desktops and which
+  is active by itself. Only `lastIpcObject` (tags, sizes, X11 classes) has to be
+  asked for (`Tasks.qml`), and Hyprland answers with everything about every
+  window. `activewindowv2` also comes with each new title of the active one.
 - Quickshell keeps the last active window as `activated` when none is
   (Hyprland's `activewindowv2` with nothing in it): use `Tasks.isActive()`.
 - Without the plugin, Hyprland drops an X11 app's request to stop being
@@ -451,6 +480,10 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   another with `xlink:href` gets that one's colors instead of its own.
 - Finding an icon takes Qt about a millisecond, and the shell stands still
   meanwhile: `Theme.redrawIcons` is only for when the icons really change.
+- Starting a program takes about a millisecond on a fast computer, one of KDE's
+  (`kreadconfig6`) five, and at login everything waits: `kirkshell-start` reads
+  KDE's files itself (`read_kde`), and the shell reads several with one bash
+  (`KConfig.READ`). In bash, `$(<file)` starts no program, `$(cat file)` does.
 - git asks for a password for a GitHub repository that is gone: anything that
   downloads sets `GIT_TERMINAL_PROMPT=0` and `GIT_ASKPASS=true`.
 - An `Image`'s `sourceSize` counts the picture's own pixels, not the screen's
@@ -466,6 +499,23 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   component can't have an alias named like a property it already has.
 - Pop-ups are made as they open, already `shown`, so `onShownChanged` doesn't
   run then: use `PanelPopup`'s `opened`.
+- As anything starts to move in one window, Qt draws all of the shell's windows
+  again, whole, and Hyprland then the screens they are on, with all that is
+  blurred over them: for a button under the pointer, every monitor's wallpaper.
+  Quickshell's `updatesEnabled: false` stops a window, but then nothing of it
+  reaches Hyprland, whether it wants the keyboard neither (`Wallpaper.qml`).
+- Quickshell reads all of the QML from its source each time it starts, and
+  keeps none of it compiled. What isn't needed at first goes in a `LazyLoader`:
+  with `source` (set before `active`) its files aren't even read until then,
+  but `shell.qml` has to import their folder all the same.
+- `Image`s share one picture in memory if they ask for the same `source`,
+  `sourceSize` and `fillMode`, and none has `cache: false`.
+- Qt 6.12 draws words that change (another text or color, or less room) with
+  gray edges from then on, and new ones with colored edges, which look sharper.
+  So the launcher makes new rows instead of changing old ones.
+- Quickshell's `ScriptModel` with `objectProp` puts new objects in the rows after
+  the first one that changed by their place, not by their key. Rows that should
+  stay need the very same objects, or strings.
 - When a drag starts, `Drag.onActiveChanged` comes first, then no hover
   events until it ends: take highlights away there (the launcher does).
 - fontconfig compares whole seconds of a folder's time, so a font folder
@@ -510,6 +560,9 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   the colors they start with), and run `hyprctl reload` after changing the
   colors in files (the title bars). KDE's apps make no thumbnails in a chroot
   unless its folder is mounted (`mount --rbind` onto itself).
+- To compare pictures of two test sessions, name the fonts' folders by a fixed
+  path (`FONTCONFIG_FILE`): Google Sans has no semi-bold, and whether Qt takes
+  the medium or the bold one instead depends on the path of the home folder.
 - `wtype` plugs a keyboard in for each call. When a seat's only keyboard goes
   away, Qt's Wayland apps hear nothing from the next one, so keep one there
   meanwhile (`wtype -s 9000 -k F13 &`). Real computers always have another (the

@@ -52,6 +52,9 @@ In the real Hyprland, on a pretend graphics card, with real apps:
   and an update while apps were open.
 - The window overview, Alt+Tab, the previews over the panel and the minimize
   animation (slowed down), with the pictures of real windows.
+- The volume, mute, brightness and keyboard light keys and Alt+Tab, tapped and
+  held down on a pretend keyboard, with pretend speakers and lights, and the
+  volume keys without the panel running.
 
 In a test session, with a pretend Hyprland:
 
@@ -103,6 +106,16 @@ In a test session, with a pretend Hyprland:
   view, on one and two screens and on a sharp one), and the names of files on
   it, on a bright photo and on a dark one.
 
+### Speed
+
+- How much work Kirkshell is for the computer, before and after it was made
+  lighter in December 2026: starting, at rest, switching windows, titles that
+  change, pointing at the panel, opening pop-ups, typing in the launcher, and
+  the volume keys held down.
+- That it still looks the same: pictures of the desktop, every pop-up,
+  Kirkshell Settings, the window overview and the lock and log out screens
+  from before and after, compared dot by dot.
+
 ### The login screen
 
 - In SDDM's own login program, on one and two pretend monitors, from 1024x600
@@ -139,7 +152,12 @@ network and battery.
 ## Not yet checked on a real computer
 
 - **Speed.** How fast the panel's pop-ups open, and how smooth the window
-  overview and the minimize animation are, on a 2015 MacBook Air.
+  overview and the minimize animation are, on a 2015 MacBook Air. How much
+  lighter Kirkshell became was measured without a graphics card, and
+  Hyprland's setting for slower computers (see
+  [Help](help.md#the-panel-and-pop-ups)) only checked to load.
+- **Keys.** The volume, mute, brightness and keyboard light keys and Alt+Tab,
+  since they were changed in December 2026.
 - **The look on your screens.** How sharp the line icons are, how the light
   wallpaper looks, windows' rounded corners, shadows and outline, and the blur
   behind the panel, pop-ups and the log out screen (darker than what is behind
