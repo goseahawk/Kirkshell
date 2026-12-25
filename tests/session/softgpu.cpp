@@ -9,6 +9,8 @@
 //    that. It has no card to share with, so it gets them through memory.
 // SCREENS: names of the screens to make ("DP-1" if not set)
 // SOFTGPU_DEBUG: say what is asked for
+// FRAMES_LOG: a file for a line each time something is drawn on a screen: its
+//   name, how much of it was drawn (1 is all of it), and where
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -222,6 +224,26 @@ extern "C" const char* eglQueryString(EGLDisplay display, EGLint name) {
         return is;
     static auto& all = *new std::map<EGLDisplay, std::string>;
     return (all[display] = std::string(is) + " EGL_EXT_image_dma_buf_import").c_str();
+}
+
+bool Aquamarine::CHeadlessOutput::commit() {
+    static const auto REAL = next<bool (*)(CHeadlessOutput*)>("_ZN10Aquamarine15CHeadlessOutput6commitEv");
+    static FILE*      log  = getenv("FRAMES_LOG") ? fopen(getenv("FRAMES_LOG"), "w") : nullptr;
+    if (log) {
+        const auto& S    = state->state();
+        const auto  SIZE = S.mode ? S.mode->pixelSize : S.customMode ? S.customMode->pixelSize : Hyprutils::Math::Vector2D{};
+        auto        part = S.damage;
+        part.intersect(0, 0, SIZE.x, SIZE.y);
+        double area = 0;
+        for (const auto& r : part.getRects())
+            area += double(r.x2 - r.x1) * (r.y2 - r.y1);
+        if (area > 0) {
+            const auto BOX = part.getExtents();
+            fprintf(log, "%s %.4f %.0f,%.0f+%.0fx%.0f\n", name.c_str(), area / (SIZE.x * SIZE.y), BOX.x, BOX.y, BOX.w, BOX.h);
+            fflush(log);
+        }
+    }
+    return REAL(this);
 }
 
 static const char* softQueryDeviceString(EGLDeviceEXT device, EGLint name) {

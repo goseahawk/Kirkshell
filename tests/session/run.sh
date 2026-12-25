@@ -17,7 +17,9 @@
 #                            fonts (none: apps look plain, icons are missing)
 #   PLUGINS=FOLDER           the title bars, made by "kirkshell titlebars build"
 #                            (~/.local/state/kirkshell/plugins)
-#   OUT=FOLDER               for the pictures and logs (/tmp/kirkshell-session)
+#   OUT=FOLDER               for the pictures and logs (/tmp/kirkshell-session);
+#                            "frames" has a line for each time a screen was
+#                            drawn: its name, how much of it (1 is all), where
 #   NOSHELL=1                Hyprland only: no panel, no wallpaper
 
 [ -f "${1:-}" ] || { sed -n '2,/^$/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
@@ -49,7 +51,7 @@ if [ -z "${KIRKSHELL_TEST_HOME:-}" ]; then
     case $tmp in /tmp/ks.*) [ -d "$tmp" ] ;; *) false ;; esac || { echo "Could not make a temporary folder." >&2; exit 1; }
     trap 'rm -rf -- "$tmp"' EXIT
 
-    export HOME=$tmp/home XDG_RUNTIME_DIR=$tmp/run KIRKSHELL_DIR=$here OUT card
+    export HOME=$tmp/home XDG_RUNTIME_DIR=$tmp/run KIRKSHELL_DIR=$here OUT card FRAMES_LOG=$OUT/frames
     unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
     unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS
     mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
