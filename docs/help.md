@@ -19,9 +19,14 @@ Kirkshell won't start, run it on a [text console](install.md#text-console).
 
 - **The panel is gone.** Run `kirkshell restart`.
 - **The launcher or Quick Settings open slowly, or moving windows isn't
-  smooth.** Turn on **Reduce transparency** in Kirkshell Settings >
-  **Appearance**. The blur behind them is the part of the look that an older
-  computer's graphics have the most work with.
+  smooth.** Try Hyprland's setting for slower computers first, which changes
+  nothing about the look. Add this line to
+  [your own Hyprland settings](settings.md#your-own-hyprland-settings), then
+  run `kirkshell reload`:
+  `hl.config({ render = { new_render_scheduling = true } })`.
+  If it doesn't help, take the line out again, and turn on **Reduce
+  transparency** in Kirkshell Settings > **Appearance**: the blur is the part
+  of the look that an older computer's graphics have the most work with.
 - **Something is hard to read.** Turn on **Reduce transparency**, so that
   nothing shows through the panel and pop-ups, or choose a bigger font size,
   both in Kirkshell Settings > **Appearance**.
