@@ -1,6 +1,6 @@
 -- Runs Kirkshell's Hyprland config against a pretend Hyprland and checks
 -- what it does: touchpads, title bars, screens and the lid, quick tiling,
--- maximizing.
+-- maximizing, shortcuts.
 --   lua tests/config-test.lua        (Lua 5.5, from the repository folder)
 
 local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/[^/]*$") or "."
@@ -146,9 +146,13 @@ local function new_hl(state)
     hl.window_rule = function(t) table.insert(H.window_rules, t); return t end
     hl.layer_rule = function(t) table.insert(H.layer_rules, t); return t end
     hl.workspace_rule = function(t) return t end
-    hl.bind = function(keys, fn, opts) H.binds[keys] = { fn = fn, opts = opts } end
+    hl.bind = function(keys, fn, opts)
+        H.binds[keys] = { fn = fn, opts = opts }
+        table.insert(H.all_binds, { keys = keys, fn = fn, opts = opts or {}, submap = H.defining })
+    end
     hl.unbind = function() end
-    hl.define_submap = function(name, fn) fn() end
+    hl.define_submap = function(name, fn) H.defining = name; fn(); H.defining = nil end
+    hl.is_key_down = function(key) return H.keys[key] ~= nil end
     hl.on = function(event, fn)
         H.events[event] = H.events[event] or {}
         table.insert(H.events[event], fn)
@@ -174,6 +178,7 @@ local function new_hl(state)
     hl.exec_cmd = function(cmd) table.insert(H.exec, cmd) end
     hl.dispatch = function(d)
         table.insert(H.dispatched, d)
+        if d.dsp == "submap" then H.submap = d.args ~= "reset" and d.args or nil end
         if state.live then apply(state, d) end
     end
     hl.get_monitors = function() return state.monitors or {} end
@@ -209,7 +214,8 @@ end
 -- Load the whole config the way Hyprland does: a fresh state each time.
 local function load_config(state)
     H = { config = {}, monitors = {}, window_rules = {}, binds = {}, events = {}, devices = {},
-          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {}, gestures = {}, layer_rules = {} }
+          exec = {}, dispatched = {}, plugins = {}, buttons = {}, timers = {}, gestures = {}, layer_rules = {},
+          all_binds = {}, keys = {} }
     for name in pairs(package.loaded) do
         if name:match("^kirkshell") or name:match("hyprland$") then package.loaded[name] = nil end
     end
@@ -1944,6 +1950,96 @@ do
 
     load_config({ live = true, monitors = { left }, windows = {} })
     check(kirkshell.overview_windows() == "", "no windows: an empty list")
+end
+
+-- Shortcuts -----------------------------------------------------------------------
+-- Keys going down and up, as Hyprland 0.57 has it: a function that called the
+-- panel (global) as a key went down is called once more as it goes up, and a
+-- key that goes up is looked up among the binds there were when it went down.
+do
+    local function run(fn)
+        if type(fn) == "function" then fn() else hl.dispatch(fn) end
+    end
+    local function down(keys)
+        local key = { submap = H.submap, again = {} }
+        H.keys[keys:match("%S+$")] = key
+        for _, b in ipairs(H.all_binds) do
+            if b.keys == keys and not b.opts.release and (b.submap == key.submap or b.opts.submap_universal) then
+                local before = #H.dispatched
+                run(b.fn)
+                for i = before + 1, #H.dispatched do
+                    if type(b.fn) == "function" and H.dispatched[i].dsp == "global" then table.insert(key.again, b.fn) break end
+                end
+            end
+        end
+    end
+    local function up(name)
+        local key = H.keys[name]
+        H.keys[name] = nil
+        for _, fn in ipairs(key.again) do fn() end
+        for _, b in ipairs(H.all_binds) do
+            if b.keys == name and b.opts.release and (b.submap == key.submap or b.opts.submap_universal) then run(b.fn) end
+        end
+    end
+    -- what the panel was asked, in order
+    local function asked()
+        local list = {}
+        for _, d in ipairs(H.dispatched) do
+            if d.dsp == "global" then table.insert(list, (d.args:gsub("^kirkshell:", ""))) end
+        end
+        return table.concat(list, " ")
+    end
+    local function start(state)
+        load_config(state or {})
+        H.dispatched, H.exec = {}, {}
+    end
+
+    for _, alt in ipairs({ "Alt_L", "Alt_R" }) do
+        start()
+        down(alt) down("ALT + Tab") up("Tab") down("ALT + Tab") up("Tab") down("ALT + SHIFT + Tab") up("Tab")
+        check(asked() == "switcher-next switcher-next switcher-prev" and H.submap == "kirkshell-switcher",
+              "Alt+Tab opens the switcher and moves on in it (" .. asked() .. ")")
+        up(alt)
+        check(asked():match("^switcher%-next switcher%-next switcher%-prev switcher%-accept$") and H.submap == nil,
+              "letting go of " .. alt .. " picks the window (" .. asked() .. ")")
+    end
+
+    start()
+    down("Alt_L") down("ALT + Tab")
+    H.keys["Alt_L"] = nil -- (nothing is called for Alt while Tab is held)
+    up("Tab")
+    check(asked() == "switcher-next switcher-accept" and H.submap == nil, "also with Alt let go before Tab (" .. asked() .. ")")
+
+    start()
+    down("Alt_L") down("ALT + Tab") up("Tab") down("ALT + Escape")
+    check(H.submap == nil, "Escape closes the switcher")
+    up("Escape") up("Alt_L")
+    check(asked() == "switcher-next switcher-cancel", "without picking a window as Alt is let go (" .. asked() .. ")")
+
+    start()
+    down("Alt_L") up("Alt_L") down("Tab") up("Tab")
+    check(#H.dispatched == 0, "Alt and Tab on their own do nothing")
+
+    -- The volume and brightness keys: the panel does it, or programs do
+    for key, t in pairs({
+        XF86AudioRaiseVolume = { "volume-up", "wpctl set%-volume .* 5%%%+$" },
+        XF86AudioLowerVolume = { "volume-down", "wpctl set%-volume .* 5%%%-$" },
+        XF86AudioMute = { "volume-mute", "wpctl set%-mute @DEFAULT_AUDIO_SINK@ toggle$" },
+        XF86AudioMicMute = { "mic-mute", "wpctl set%-mute @DEFAULT_AUDIO_SOURCE@ toggle$" },
+        XF86MonBrightnessUp = { "brightness-up", "^brightnessctl .* set 5%%%+$" },
+        XF86MonBrightnessDown = { "brightness-down", "^brightnessctl .* set 5%%%-$" },
+        XF86KbdBrightnessUp = { "keyboard-light-up", "^brightnessctl .*kbd_backlight.* set 5%%%+$" },
+        XF86KbdBrightnessDown = { "keyboard-light-down", "^brightnessctl .*kbd_backlight.* set 5%%%-$" },
+    }) do
+        start({ layers = { { namespace = "kirkshell-panel" } } })
+        check(H.binds[key].opts.locked, key .. " works on the lock screen")
+        down(key) up(key)
+        check(#H.exec == 0 and asked():match("^" .. t[1]:gsub("%-", "%%-") .. "%f[ \0]"), key .. " asks the panel (" .. asked() .. ")")
+        start()
+        down(key) up(key)
+        check(#H.exec == 1 and H.exec[1]:match(t[2]) and #H.dispatched == 0,
+              key .. " runs a program without the panel, once (" .. table.concat(H.exec, ", ") .. ")")
+    end
 end
 
 -- JSON writing --------------------------------------------------------------------

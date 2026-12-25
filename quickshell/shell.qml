@@ -140,8 +140,18 @@ ShellRoot {
     }
     Shortcut { name: "switcher-next"; description: "Switch windows"; onPressed: Switcher.next() }
     Shortcut { name: "switcher-prev"; description: "Switch windows (reverse)"; onPressed: Switcher.previous() }
-    Shortcut { name: "switcher-accept"; description: "Switch to the selected window"; onPressed: Switcher.accept() }
+    // (letting go of Alt does this, so it comes as "released")
+    Shortcut { name: "switcher-accept"; description: "Switch to the selected window"; onPressed: Switcher.accept(); onReleased: Switcher.accept() }
     Shortcut { name: "switcher-cancel"; description: "Cancel switching windows"; onPressed: Switcher.cancel() }
+    Shortcut { name: "volume-up"; description: "Turn the volume up"; onPressed: Audio.volumeKey(1) }
+    Shortcut { name: "volume-down"; description: "Turn the volume down"; onPressed: Audio.volumeKey(-1) }
+    Shortcut { name: "volume-mute"; description: "Mute or unmute the speakers"; onPressed: Audio.muteKey() }
+    Shortcut { name: "mic-mute"; description: "Mute or unmute the microphone"; onPressed: Audio.micMuteKey() }
+    Shortcut { name: "brightness-up"; description: "Make the screen brighter"; onPressed: Brightness.key(1) }
+    Shortcut { name: "brightness-down"; description: "Make the screen darker"; onPressed: Brightness.key(-1) }
+    Shortcut { name: "keyboard-light-up"; description: "Make the keyboard's light brighter"; onPressed: Brightness.keyboardKey(1) }
+    Shortcut { name: "keyboard-light-down"; description: "Make the keyboard's light darker"; onPressed: Brightness.keyboardKey(-1) }
+    // (for keys of your own that change the volume with a command)
     Shortcut { name: "osd-volume"; description: "Show the volume"; onPressed: Osd.showVolume() }
     Shortcut { name: "osd-mic"; description: "Show the microphone volume"; onPressed: Osd.showMic() }
     Shortcut { name: "media-play-pause"; description: "Play or pause media"; onPressed: Media.playPause() }
