@@ -36,6 +36,15 @@ PanelPopup {
         Ui.close();
     }
 
+    // The list starts anew with every change: stay where it was
+    function remove(e) {
+        const at = list.currentIndex;
+        const y = list.contentY;
+        Clipboard.remove(e);
+        list.currentIndex = Math.max(0, Math.min(at, list.count - 1));
+        list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height));
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
@@ -68,7 +77,7 @@ PanelPopup {
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Delete && search.text === "") {
                     const e = root.entries[list.currentIndex];
-                    if (e) Clipboard.remove(e);
+                    if (e) root.remove(e);
                     event.accepted = true;
                 }
             }
@@ -132,7 +141,7 @@ PanelPopup {
                         iconSize: 16
                         icon: "x"
                         tooltip: "Remove"
-                        onClicked: Clipboard.remove(row.modelData)
+                        onClicked: root.remove(row.modelData)
                     }
                 }
             }
