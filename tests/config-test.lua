@@ -657,6 +657,24 @@ check(told_title_bars and has(told_title_bars.helpers, "hyprland-share-picker")
 check(kirkshell.has_title_bar({ class = "org.kde.kate", tags = {} })
       and not kirkshell.has_title_bar({ class = "org.kde.kate", tags = { "kirkshell-no-title-bar" } }),
       "the title bar test reads the tag")
+do -- Meta+Print
+    local state = { hyprbars = true, kirkshell = tb_plugin }
+    load_config(state)
+    local function picture_of(win)
+        state.active_window = win
+        H.exec = {}
+        H.binds["SUPER + Print"].fn()
+        return (H.exec[#H.exec] or ""):match("kirkshell' (.*)$")
+    end
+    local at, size = { x = 100, y = 134 }, { x = 640, y = 480 }
+    check(picture_of({ class = "org.kde.kate", tags = {}, at = at, size = size, fullscreen = 0 })
+          == "screenshot window 100,100 640x514", "a picture of a window has its title bar")
+    check(picture_of({ class = "firefox", tags = { "kirkshell-no-title-bar" }, at = at, size = size, fullscreen = 0 })
+          == "screenshot window 100,134 640x480", "one that draws its own is all in the window")
+    check(picture_of({ class = "org.kde.kate", tags = {}, at = at, size = size, fullscreen = 2 })
+          == "screenshot window 100,134 640x480", "and one in full screen has none")
+    check(picture_of(nil) == "screenshot window", "without a window, Meta+Print takes the whole screen")
+end
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json",
       '{ "withTitleBar": ["Firefox"], "noTitleBar": ["Code", "my.app (x)", 3] }')
 load_config({ hyprbars = true, kirkshell = tb_plugin })
