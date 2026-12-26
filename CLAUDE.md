@@ -548,7 +548,8 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   over the panel) only with `blur_popups`.
 - Hyprland's window shadow fades only outside its own box, so with an offset
   a band of that height is at full strength below the window. A `scale` a
-  little under 1 tucks it under the window (`look.lua`).
+  little under 1 tucks it under the window (`look.lua`), but by a part of the
+  window's height: look at a small one (`kdialog --msgbox`) too.
 - Hyprland's blur keeps the brightness of what is behind it, for every layer
   the same (`decoration.blur.brightness`, 1.0 unless set): a white window
   turned a dark pop-up so light that gray words on it had a contrast of 3 to
