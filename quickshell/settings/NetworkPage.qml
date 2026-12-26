@@ -195,7 +195,7 @@ SettingsPage {
             visible: Networking.wifiEnabled && Net.networks.length > 0
 
             Repeater {
-                model: Net.networks
+                model: ScriptModel { values: Net.networks }
 
                 Item {
                     id: wifiRow
