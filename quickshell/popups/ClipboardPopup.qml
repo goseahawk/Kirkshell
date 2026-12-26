@@ -25,8 +25,11 @@ PanelPopup {
         search.text = "";
         list.currentIndex = 0;
         Clipboard.refresh();
+        pointer.forget();
         search.forceFocus();
     }
+
+    PointerWatch { id: pointer }
 
     function copy(e) {
         Clipboard.copy(e);
@@ -100,7 +103,11 @@ PanelPopup {
                     id: rowMouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    onContainsMouseChanged: if (containsMouse) list.currentIndex = row.index
+                    onEntered: point()
+                    onPositionChanged: point()
+                    function point() {
+                        if (pointer.moves(this) || list.moving) list.currentIndex = row.index;
+                    }
                     onClicked: root.copy(row.modelData)
                 }
 

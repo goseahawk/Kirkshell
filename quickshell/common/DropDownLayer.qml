@@ -85,6 +85,8 @@ Item {
         if (pickFn) pickFn(o.value);
     }
 
+    PointerWatch { id: pointer }
+
     FontMetrics {
         id: metrics
         font.family: Theme.fontFamily
@@ -159,7 +161,7 @@ Item {
 
                 HoverRect {
                     anchors.fill: parent
-                    hovered: mouse.containsMouse || list.currentIndex === entry.index
+                    hovered: list.currentIndex === entry.index
                     pressed: mouse.pressed
                 }
 
@@ -194,7 +196,11 @@ Item {
                     id: mouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    onEntered: list.currentIndex = entry.index
+                    onEntered: point()
+                    onPositionChanged: point()
+                    function point() {
+                        if (pointer.moves(this) || list.moving) list.currentIndex = entry.index;
+                    }
                     onClicked: root.pick(entry.index)
                 }
             }
