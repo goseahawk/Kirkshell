@@ -150,8 +150,8 @@ ShellRoot {
     // (letting go of Alt does this, so it comes as "released")
     Shortcut { name: "switcher-accept"; description: "Switch to the selected window"; onPressed: Switcher.accept(); onReleased: Switcher.accept() }
     Shortcut { name: "switcher-cancel"; description: "Cancel switching windows"; onPressed: Switcher.cancel() }
-    Shortcut { name: "volume-up"; description: "Turn the volume up"; onPressed: Audio.volumeKey(1) }
-    Shortcut { name: "volume-down"; description: "Turn the volume down"; onPressed: Audio.volumeKey(-1) }
+    Shortcut { name: "volume-up"; description: "Turn the volume up"; onPressed: Audio.changeVolume(1) }
+    Shortcut { name: "volume-down"; description: "Turn the volume down"; onPressed: Audio.changeVolume(-1) }
     Shortcut { name: "volume-mute"; description: "Mute or unmute the speakers"; onPressed: Audio.muteKey() }
     Shortcut { name: "mic-mute"; description: "Mute or unmute the microphone"; onPressed: Audio.micMuteKey() }
     Shortcut { name: "brightness-up"; description: "Make the screen brighter"; onPressed: Brightness.key(1) }
