@@ -455,7 +455,7 @@ Singleton {
         if (code === 0) return "";
         if (code === 3) return "There is already a file with that name.";
         const msg = String(err || "").trim().split("\n").pop();
-        return msg !== "" ? msg.replace(/^[^:]*: /, "") : "That did not work.";
+        return msg !== "" ? msg.replace(/^[^:]*: /, "") : "That didn't work.";
     }
 
     // Run a command, then done(exit code, output, errors)

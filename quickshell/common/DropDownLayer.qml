@@ -10,6 +10,8 @@ Item {
     property var options: []
     property var current
     property var pickFn: null
+    // Where the keyboard was: the box, when it was opened with a key
+    property Item backTo: null
     // Long lists (time zones, languages) get a box to type in, to find what
     // you're after
     property bool searching: false
@@ -45,6 +47,7 @@ Item {
         root.options = options;
         root.current = current;
         root.pickFn = pick;
+        root.backTo = box.activeFocus ? box : null;
         const p = box.mapToItem(root, 0, 0);
         // as wide as its longest line; at the box's right end when the box
         // is on the right
@@ -76,6 +79,8 @@ Item {
 
     function close() {
         shown = false;
+        if (backTo) backTo.forceActiveFocus();
+        backTo = null;
     }
 
     function pick(i) {

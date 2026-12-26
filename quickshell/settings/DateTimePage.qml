@@ -36,6 +36,7 @@ SettingsPage {
     // The time now
     ColumnLayout {
         Layout.fillWidth: true
+        Layout.leftMargin: 4
         spacing: 0
 
         KText {

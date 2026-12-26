@@ -230,6 +230,9 @@ FloatingWindow {
             anchors.fill: parent
             visible: displaysPage.confirming
             color: Theme.alpha(Theme.window, 0.6)
+            // Enter and Esc both go back, for a picture you can't see
+            onVisibleChanged: if (visible) revertButton.forceActiveFocus()
+            Keys.onEscapePressed: displaysPage.revert()
 
             MouseArea {
                 anchors.fill: parent
@@ -271,6 +274,7 @@ FloatingWindow {
                         Item { Layout.fillWidth: true }
 
                         KButton {
+                            id: revertButton
                             text: "Revert"
                             onClicked: displaysPage.revert()
                         }

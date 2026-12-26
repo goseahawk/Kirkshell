@@ -89,7 +89,6 @@ ShellRoot {
         description: "Open the application launcher"
         onPressed: {
             if (Session.locked) return;
-            Ui.launcherSearch = false;
             Ui.openFromShortcut("launcher", "left");
         }
     }
@@ -105,7 +104,6 @@ ShellRoot {
             if (now - last < 400) return;
             last = now;
             if (Session.locked) return;
-            Ui.launcherSearch = false;
             Ui.openFromShortcut("launcher", "left");
         }
         onPressed: tapped()
@@ -121,7 +119,6 @@ ShellRoot {
         description: "Search apps, files and commands"
         onPressed: {
             if (Session.locked) return;
-            Ui.launcherSearch = true;
             Ui.openFromShortcut("launcher", "left");
         }
     }
@@ -183,8 +180,8 @@ ShellRoot {
     // For the kirkshell command (kirkshell launcher, kirkshell lock, ...)
     IpcHandler {
         target: "shell"
-        function launcher(): void { Ui.launcherSearch = false; Ui.openFromShortcut("launcher", "left"); }
-        function search(): void { Ui.launcherSearch = true; Ui.openFromShortcut("launcher", "left"); }
+        function launcher(): void { Ui.openFromShortcut("launcher", "left"); }
+        function search(): void { Ui.openFromShortcut("launcher", "left"); }
         function clipboard(): void { Ui.openFromShortcut("clipboard", "right"); }
         function notifications(): void { Ui.openFromShortcut("notifications", "right"); }
         function closePopups(): void { Ui.close(); }

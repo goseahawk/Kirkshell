@@ -136,7 +136,7 @@ Item {
         target: row.network
         function onConnectionFailed(reason) {
             row.wrongPassword = reason === ConnectionFailReason.NoSecrets;
-            row.error = row.wrongPassword ? "Wrong password" : "Couldn't connect";
+            row.error = row.wrongPassword ? "Wrong password" : "Could not connect";
             row.requestOpen(true);
         }
         function onConnectedChanged() {
