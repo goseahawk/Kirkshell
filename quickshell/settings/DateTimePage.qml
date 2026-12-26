@@ -30,6 +30,7 @@ SettingsPage {
 
     SystemClock {
         id: clock
+        enabled: page.visible
         precision: SystemClock.Seconds
     }
 
