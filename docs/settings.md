@@ -98,8 +98,9 @@ System Settings. Changes apply straight away, unless it says otherwise.
   screens).
 - **About**: the computer's name (what other devices on your network see),
   its maker and model, processor, memory, graphics and disk, and the versions
-  of Arch, Kirkshell, Hyprland and Quickshell. **Copy Details** copies it all,
-  for asking for help.
+  of Arch, Kirkshell, Hyprland and Quickshell, with the date and time your
+  version of Kirkshell was released. **Copy Details** copies it all, for asking
+  for help.
 
 Changes to the whole computer (adding a language, the time zone, the login
 screen, someone else's account, setting up printing and so on) ask for an
